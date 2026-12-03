@@ -46,6 +46,8 @@ export interface HighScoreEntry {
 export interface HighScoreTable {
   gameId: string;
   lowerIsBetter: boolean;
+  /** Since Stage 5 polish; older tables show plain numbers. */
+  scoreUnit?: GameResult['scoreUnit'];
   entries: HighScoreEntry[]; // best first, at most HIGH_SCORE_LIMIT
 }
 

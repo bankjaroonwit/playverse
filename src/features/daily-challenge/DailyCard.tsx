@@ -17,9 +17,10 @@ export function DailyCard() {
   const roster = useRosterPlayers();
   const startSession = useSession((s) => s.start);
   const date = localDateKey();
-  const challenge = useMemo(() => dailyChallenge(registry.list(), date), [date]);
-  const game = challenge ? registry.get(challenge.gameId) : undefined;
   const [today, setToday] = useState<DailyRecord | null>(null);
+  // Today's game is locked once someone has a score for it (see dailyChallenge).
+  const challenge = useMemo(() => dailyChallenge(registry.list(), date, today?.gameId), [date, today]);
+  const game = challenge ? registry.get(challenge.gameId) : undefined;
   const [streak, setStreak] = useState(0);
   const [who, setWho] = useState<string | null>(null);
   const player = roster.find((p) => p.key === who) ?? roster[0];

@@ -11,8 +11,10 @@ import { useRecentHistory } from '@/features/history/useHistory';
 import { GameCard } from '@/features/library/GameCard';
 import { useRosterPlayers } from '@/features/players/useRosterPlayers';
 import { pickQuickGame, quickSession } from '@/features/quickplay/quickStart';
+import { formatScore } from '@/core/score';
 import { useSession } from '@/stores/session';
-import { Avatar, Button, ButtonLink, Card, Icon, StageNotice } from '@/ui';
+import { CATEGORIES } from '@/core/game/contract';
+import { Avatar, Button, ButtonLink, CATEGORY_STYLE, Card, Icon, StageNotice } from '@/ui';
 
 /** Day number at app load: the featured game rotates daily. */
 const TODAY = Math.floor(Date.now() / 86_400_000);
@@ -115,6 +117,22 @@ export default function HomePage() {
         <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink-soft">{t.home.noGamesYet}</p>
       )}
 
+      <section>
+        <h2 className="mb-2 text-xl">{t.home.browse}</h2>
+        <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4">
+          {CATEGORIES.filter((c) => realGames.some((g) => g.category === c)).map((c) => (
+            <Link
+              key={c}
+              to={`/library?cat=${c}`}
+              className="flex shrink-0 items-center gap-1.5 rounded-pill border-2 border-ink px-3.5 py-2 text-sm font-medium"
+              style={{ backgroundColor: `${CATEGORY_STYLE[c].hex}26` }}
+            >
+              {CATEGORY_STYLE[c].emoji} {t.category[c]}
+            </Link>
+          ))}
+        </div>
+      </section>
+
       {featured && (
         <section>
           <h2 className="mb-3 text-2xl">{t.home.featured}</h2>
@@ -150,6 +168,7 @@ export default function HomePage() {
             const game = registry.get(h.gameId);
             const winnerIds = h.result.rankings.filter((r) => r.placement === 1).map((r) => r.playerId);
             const winners = h.players.filter((p) => winnerIds.includes(p.id));
+            const solo = h.players.length === 1 && h.result.rankings[0];
             return (
               <li key={h.id}>
                 <Link
@@ -160,7 +179,9 @@ export default function HomePage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-display">{game ? l(game.name) : h.gameId}</span>
                     <span className="text-sm text-ink-soft">
-                      {t.home.wonBy(winners.map((w) => w.name).join(' & '))}
+                      {solo
+                        ? t.home.soloScore(h.players[0]!.name, formatScore(solo.rawScore, h.result.scoreUnit))
+                        : t.home.wonBy(winners.map((w) => w.name).join(' & '))}
                     </span>
                   </span>
                   <span className="flex -space-x-2">

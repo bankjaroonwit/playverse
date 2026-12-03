@@ -212,10 +212,13 @@ function Config({ game }: { game: GameManifest }) {
         </section>
       )}
 
-      <Button size="lg" block disabled={!mode} onClick={start}>
-        <Icon name="play" />
-        {mode ? t.configure.start : t.configure.modeNeeds(t.common.players(minForGame, maxForGame))}
-      </Button>
+      {/* Always reachable: the start button sticks above the bottom navigation. */}
+      <div className="sticky bottom-[calc(3.625rem+max(env(safe-area-inset-bottom),0.75rem))] z-10 -mx-4 bg-canvas/95 px-4 pt-2 pb-3 backdrop-blur">
+        <Button size="lg" block disabled={!mode} onClick={start}>
+          <Icon name="play" />
+          {mode ? t.configure.start : t.configure.modeNeeds(t.common.players(minForGame, maxForGame))}
+        </Button>
+      </div>
     </div>
   );
 }

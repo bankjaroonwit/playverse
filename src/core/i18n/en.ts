@@ -51,6 +51,8 @@ export const en: Dictionary = {
     trending: 'Trending',
     recent: 'Recently played',
     dailyChallenge: 'Daily Challenge',
+    browse: 'Browse by category',
+    soloScore: (name, score) => `${name} scored ${score}`,
     dailyHint: 'Same game and setup all day — retry as often as you like, your best counts',
     dailyPlay: "Play today's challenge",
     dailyWho: 'Who plays?',
@@ -67,11 +69,15 @@ export const en: Dictionary = {
     title: 'All games',
     all: 'All',
     empty: 'No games in this category',
+    fitsGroup: (n) => `Fits this group (${n})`,
+    count: (n) => `${n} games`,
   },
   details: {
     modes: 'Modes',
     orientations: 'Orientation',
     length: 'Length',
+    highScores: '🏅 High scores',
+    noScores: 'No scores yet — be the first!',
     notFound: 'Game not found',
   },
   setup: {
@@ -218,7 +224,7 @@ export const en: Dictionary = {
     touchNotTested: 'Not tested yet',
     data: 'Data on this device',
     dataHint:
-      'Profiles, history and high scores are stored only on this device. You can back them up to a file.',
+      'Profiles, history, high scores, tournaments and Daily Challenge results are stored only on this device. You can back them up to a file.',
     exportData: 'Back up to a file',
     importData: 'Restore from a backup',
     confirmImport: 'Restore this file? All current data on this device will be replaced.',

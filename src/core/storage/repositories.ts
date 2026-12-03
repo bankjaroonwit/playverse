@@ -77,6 +77,7 @@ export const highScoresRepo = {
       lowerIsBetter: !!result.lowerIsBetter,
       entries: [],
     };
+    table.scoreUnit = result.scoreUnit;
     let best = -1;
     for (const r of result.rankings) {
       const p = players.find((x) => x.id === r.playerId);

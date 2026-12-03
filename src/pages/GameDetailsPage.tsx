@@ -1,7 +1,10 @@
+import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 import { registry } from '@/app/registry';
 import { MODES } from '@/core/game/contract';
 import { useI18n } from '@/core/i18n';
+import { formatScore } from '@/core/score';
+import { highScoresRepo, type HighScoreTable } from '@/core/storage';
 import { usePlayers } from '@/stores/players';
 import { Badge, ButtonLink, CATEGORY_STYLE, Card, Icon } from '@/ui';
 import { PageHeader } from './PageHeader';
@@ -11,6 +14,18 @@ export default function GameDetailsPage() {
   const { t, l } = useI18n();
   const game = registry.get(id);
   const hasRoster = usePlayers((s) => s.roster.length > 0);
+  const [scores, setScores] = useState<HighScoreTable | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void highScoresRepo
+      .get(id)
+      .then((t) => alive && setScores(t ?? null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [id]);
 
   if (!game) {
     return (
@@ -70,6 +85,25 @@ export default function GameDetailsPage() {
             </p>
           </div>
         </div>
+      </Card>
+
+      <Card className="shadow-none">
+        <h2 className="mb-2 text-lg">{t.details.highScores}</h2>
+        {!scores?.entries.length ? (
+          <p className="text-sm text-ink-soft">{t.details.noScores}</p>
+        ) : (
+          <ol className="flex flex-col gap-1">
+            {scores.entries.slice(0, 5).map((e, i) => (
+              <li key={`${e.at}-${i}`} className="flex items-center gap-3">
+                <span className="w-6 font-display text-ink-soft">{i + 1}</span>
+                <span className="flex-1 truncate">{e.name}</span>
+                <span className="font-display tabular-nums">
+                  {scores.scoreUnit ? formatScore(e.score, scores.scoreUnit) : e.score}
+                </span>
+              </li>
+            ))}
+          </ol>
+        )}
       </Card>
 
       <ButtonLink to={hasRoster ? `/configure/${game.id}` : `/setup/${game.id}`} size="lg" icon="play" block>

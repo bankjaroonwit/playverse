@@ -63,6 +63,14 @@ describe('daily challenge', () => {
     expect(ids.size).toBe(pool.length);
   });
 
+  it("keeps a day's game once it has been played, even if games are added", () => {
+    const today = dailyChallenge(manifests, '2026-12-03')!;
+    const other = dailyPool(manifests).find((g) => g.id !== today.gameId)!;
+    const locked = dailyChallenge(manifests, '2026-12-03', other.id)!;
+    expect(locked.gameId).toBe(other.id);
+    expect(dailyChallenge(manifests, '2026-12-03', 'not-a-game')!.gameId).toBe(today.gameId);
+  });
+
   it('counts streaks', () => {
     const dates = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-11-20'];
     expect(dailyStreak(dates, '2026-12-03')).toBe(3);

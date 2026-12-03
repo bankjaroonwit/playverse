@@ -142,6 +142,11 @@ export function GameHost({
 
   const c = () => controllerRef.current;
   const showPauseMenu = state === 'paused' && !wrongOrientation;
+  // Keep every player's chip on screen: shorter names from 3 players; just the player's
+  // colour shape + score from 5 players, or from 3 when the timer also needs room.
+  const playerCount = session.players.length;
+  const compact = playerCount >= 3;
+  const tiny = playerCount >= 5 || (compact && timerMs !== null);
 
   return (
     <div
@@ -151,20 +156,29 @@ export function GameHost({
     >
       {/* HUD — outside the play area */}
       <header className="pt-safe px-safe flex items-center gap-2 pb-2">
-        <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto">
+        <div
+          className={cx('scrollbar-none flex min-w-0 flex-1 overflow-x-auto', compact ? 'gap-1' : 'gap-1.5')}
+        >
           {session.players.map((p) => (
             <div
               key={p.id}
               aria-current={turnId === p.id && session.mode !== 'sameScreen' && session.players.length > 1}
               className={cx(
-                'flex shrink-0 items-center gap-1.5 rounded-pill border-2 border-ink py-1 pr-3 pl-1.5 transition-colors',
+                'flex shrink-0 items-center rounded-pill border-2 border-ink py-1 pl-1.5 transition-colors',
+                compact ? 'gap-1 pr-2' : 'gap-1.5 pr-3',
                 turnId === p.id && session.mode !== 'sameScreen' && session.players.length > 1
                   ? 'bg-sun'
                   : 'bg-surface',
               )}
             >
-              <Shape shape={p.color.shape} color={p.color.hex} size={18} />
-              <span className="max-w-24 truncate text-sm">{p.name}</span>
+              {tiny ? (
+                <Avatar id={p.avatarId} color={p.color.hex} size={22} />
+              ) : (
+                <Shape shape={p.color.shape} color={p.color.hex} size={18} />
+              )}
+              {!tiny && (
+                <span className={cx('truncate text-sm', compact ? 'max-w-12' : 'max-w-24')}>{p.name}</span>
+              )}
               {manifest.hudScores !== false && (
                 <span className="font-display text-base tabular-nums" aria-label={t.play.score}>
                   {scores[p.id] ?? 0}

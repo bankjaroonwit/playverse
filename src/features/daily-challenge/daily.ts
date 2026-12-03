@@ -37,14 +37,22 @@ export function dailyPool(games: readonly GameManifest[]): GameManifest[] {
 /**
  * The challenge for a date. Games rotate through a fixed shuffled order so the same game
  * never comes back until every other solo game has had its day.
+ *
+ * `lockedGameId`: the game already played today (from today's saved results). Adding new
+ * games to the library reshuffles the rotation, so once a day has scores its game stays put.
  */
-export function dailyChallenge(games: readonly GameManifest[], date: string): DailyChallenge | null {
+export function dailyChallenge(
+  games: readonly GameManifest[],
+  date: string,
+  lockedGameId?: string,
+): DailyChallenge | null {
   const pool = dailyPool(games);
   if (pool.length === 0) return null;
   const day = dayNumber(date);
   const cycle = Math.floor(day / pool.length);
   const order = createRng(seedFromString(`daily-order:${cycle}`)).shuffle(pool);
-  const game = order[((day % pool.length) + pool.length) % pool.length]!;
+  const game =
+    pool.find((g) => g.id === lockedGameId) ?? order[((day % pool.length) + pool.length) % pool.length]!;
   const rng = createRng(seedFromString(`daily:${date}`));
   const settings = Object.fromEntries(
     (game.settings ?? []).map((s) => [s.id, rng.pick(s.options).value] as const),

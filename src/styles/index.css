@@ -113,6 +113,14 @@
 
 /* Applied by GameHost only: lock the play surface against browser gestures
    (docs/LOCAL_MULTIPLAYER.md §4). Normal pages keep default behaviour. */
+/* Horizontal chip rows: still scrollable, without a scrollbar line under them. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @utility play-surface {
   touch-action: none;
   user-select: none;
