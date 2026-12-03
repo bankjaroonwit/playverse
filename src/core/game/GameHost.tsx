@@ -165,9 +165,11 @@ export function GameHost({
             >
               <Shape shape={p.color.shape} color={p.color.hex} size={18} />
               <span className="max-w-24 truncate text-sm">{p.name}</span>
-              <span className="font-display text-base tabular-nums" aria-label={t.play.score}>
-                {scores[p.id] ?? 0}
-              </span>
+              {manifest.hudScores !== false && (
+                <span className="font-display text-base tabular-nums" aria-label={t.play.score}>
+                  {scores[p.id] ?? 0}
+                </span>
+              )}
             </div>
           ))}
         </div>

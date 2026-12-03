@@ -89,3 +89,15 @@ export function combineStandings(results: { rankings: Rankings }[]): Standing[] 
     placement: r.placement,
   }));
 }
+
+/** Display a raw score with its unit (units are language-neutral). */
+export function formatScore(value: number, unit: GameResult['scoreUnit']): string {
+  switch (unit) {
+    case 'ms':
+      return `${Math.round(value)} ms`;
+    case 'level':
+      return `Lv ${value}`;
+    default:
+      return String(value);
+  }
+}

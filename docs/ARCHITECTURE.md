@@ -105,14 +105,16 @@ playverse/
 │  │                        Countdown, ScoreBar, RotatePrompt …
 │  ├─ games/
 │  │  ├─ _dev/              เกมทดสอบสำหรับนักพัฒนา (ไม่ใช่ 20 เกม, ซ่อนใน production)
-│  │  ├─ _shared/           helper ที่หลายเกมใช้ร่วม (สร้างเมื่อมีเกมจริงตั้งแต่ Stage 3)
+│  │  ├─ _shared/           helper ที่หลายเกมใช้ร่วม: react.tsx (mountReact — สะพาน React ↔ lifecycle),
+│  │  │                     ZoneBox.tsx (วาง element ตาม zone + หมุนตามทิศผู้เล่น), hooks.ts, text.ts
 │  │  ├─ index.ts           รายการ manifest (แหล่งข้อมูลของ registry)
-│  │  └─ <game-id>/
+│  │  └─ <game-id>/         เช่น reaction-rush, quiz-mayhem, physics-chaos, draw-guess
 │  │     ├─ manifest.ts     metadata อย่างเดียว โหลดเสมอ
 │  │     ├─ index.ts        export function mount() — lazy-load
-│  │     ├─ logic/          กติกาและการให้คะแนนแบบ pure function มี unit test
-│  │     ├─ view/           React component หรือ Canvas renderer
-│  │     ├─ content/        th.json / en.json
+│  │     ├─ logic.ts        กติกาและการให้คะแนนแบบ pure function + logic.test.ts
+│  │     ├─ App.tsx         หน้าจอเกม (React) หรือ canvas renderer ใน index.ts (+ sim.ts สำหรับ physics)
+│  │     ├─ text.ts         ข้อความในเกม ไทย/อังกฤษ
+│  │     ├─ content/        content pack เป็นไฟล์ .ts สองภาษา (คำถาม, คลังคำ)
 │  │     └─ README.md       กติกา โหมด การให้คะแนน modifiers
 │  └─ styles/
 └─ tests/e2e/

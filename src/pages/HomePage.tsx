@@ -10,12 +10,16 @@ import { pickQuickGame, quickSession } from '@/features/quickplay/quickStart';
 import { useSession } from '@/stores/session';
 import { Avatar, Button, Card, Icon, StageNotice } from '@/ui';
 
+/** Day number at app load: the featured game rotates daily. */
+const TODAY = Math.floor(Date.now() / 86_400_000);
+
 export default function HomePage() {
   const { t, l } = useI18n();
   const navigate = useNavigate();
   const games = registry.list();
   const realGames = games.filter((g) => !g.dev);
-  const featured = realGames[0] ?? games[0];
+  const featured = realGames.length ? realGames[TODAY % realGames.length] : games[0];
+  const partyGames = realGames.filter((g) => g.category === 'party');
   const roster = useRosterPlayers();
   const choices = useSession((s) => s.choices);
   const startSession = useSession((s) => s.start);
@@ -90,7 +94,15 @@ export default function HomePage() {
 
       <section>
         <h2 className="mb-3 text-2xl">{t.home.partyGames}</h2>
-        <StageNotice stage={3} />
+        {partyGames.length ? (
+          <div className="grid grid-cols-2 gap-3">
+            {partyGames.map((g) => (
+              <GameCard key={g.id} game={g} />
+            ))}
+          </div>
+        ) : (
+          <StageNotice stage={3} />
+        )}
       </section>
 
       <section>

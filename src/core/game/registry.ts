@@ -2,7 +2,7 @@ import { CATEGORIES, MODES, type GameManifest, type Mode, type Orientation } fro
 
 /**
  * Most players that can share the screen at once (docs/LOCAL_MULTIPLAYER.md §2).
- * Recommended value pending confirmation as D-007 before Stage 3.
+ * Decided in D-007 (product owner, 2026-12-03).
  */
 export const SAME_SCREEN_MAX_PLAYERS = 4;
 export const MAX_PLAYERS = 8;

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { registry } from '@/app/registry';
 import { useI18n } from '@/core/i18n';
+import { formatScore } from '@/core/score';
 import { playSound } from '@/core/services';
 import { useSession } from '@/stores/session';
 import { useSettings } from '@/stores/settings';
@@ -48,7 +49,11 @@ export default function ResultsPage() {
             </span>
           ))}
         </div>
-        <h2 className="mt-2 text-3xl">{t.results.winner(winners.map((p) => p.name).join(' & '))}</h2>
+        <h2 className="mt-2 text-3xl">
+          {ranked.length === 1 && winners[0]
+            ? t.results.soloScore(winners[0].name, formatScore(ranked[0]!.rawScore, last.result.scoreUnit))
+            : t.results.winner(winners.map((p) => p.name).join(' & '))}
+        </h2>
         {game && <p className="text-ink-soft">{l(game.name)}</p>}
         {last.highScoreRank === 0 && (
           <p className="mt-2 inline-block rounded-pill bg-pop px-3 py-1 font-display text-white">
@@ -69,7 +74,9 @@ export default function ResultsPage() {
               {p && <Avatar id={p.avatarId} color={p.color.hex} size={36} />}
               {p && <Shape shape={p.color.shape} color={p.color.hex} size={14} />}
               <span className="flex-1 truncate">{p?.name}</span>
-              <span className="font-display text-2xl tabular-nums">{r.rawScore}</span>
+              <span className="font-display text-2xl tabular-nums">
+                {formatScore(r.rawScore, last.result.scoreUnit)}
+              </span>
             </li>
           );
         })}

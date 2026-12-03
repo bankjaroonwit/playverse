@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { createRng } from '@/core/services';
+import { QUESTIONS } from './content/questions';
+import { BASE_POINTS, SPEED_BONUS, buildResult, choiceOrders, pickQuestions, scoreAnswer } from './logic';
+
+describe('content pack', () => {
+  it('has unique ids, four parallel choices and a valid answer in both languages', () => {
+    const ids = new Set(QUESTIONS.map((q) => q.id));
+    expect(ids.size).toBe(QUESTIONS.length);
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(40);
+    for (const q of QUESTIONS) {
+      expect(q.q.th.trim()).not.toBe('');
+      expect(q.q.en.trim()).not.toBe('');
+      expect(q.choices.th).toHaveLength(4);
+      expect(q.choices.en).toHaveLength(4);
+      expect(new Set(q.choices.th).size).toBe(4);
+      expect(new Set(q.choices.en).size).toBe(4);
+      expect([0, 1, 2, 3]).toContain(q.answer);
+    }
+  });
+});
+
+describe('quiz rules', () => {
+  it('picks distinct questions reproducibly', () => {
+    const a = pickQuestions(createRng(3), QUESTIONS, 10);
+    expect(new Set(a.map((q) => q.id)).size).toBe(10);
+    expect(pickQuestions(createRng(3), QUESTIONS, 10)).toEqual(a);
+    expect(pickQuestions(createRng(3), QUESTIONS, 999)).toHaveLength(QUESTIONS.length);
+  });
+
+  it('gives every player the same order unless shuffle is on', () => {
+    const same = choiceOrders(createRng(1), ['a', 'b'], false);
+    expect(same.a).toEqual(same.b);
+    expect([...same.a!].sort()).toEqual([0, 1, 2, 3]);
+    let differs = false;
+    const rng = createRng(2);
+    for (let i = 0; i < 20 && !differs; i++) {
+      const o = choiceOrders(rng, ['a', 'b'], true);
+      differs = o.a!.join() !== o.b!.join();
+    }
+    expect(differs).toBe(true);
+  });
+
+  it('scores correctness and speed', () => {
+    expect(scoreAnswer({ correct: false, elapsedMs: 0, limitMs: 10000, double: false })).toBe(0);
+    expect(scoreAnswer({ correct: true, elapsedMs: 0, limitMs: 10000, double: false })).toBe(
+      BASE_POINTS + SPEED_BONUS,
+    );
+    expect(scoreAnswer({ correct: true, elapsedMs: 5000, limitMs: 10000, double: false })).toBe(125);
+    expect(scoreAnswer({ correct: true, elapsedMs: 12000, limitMs: 10000, double: false })).toBe(BASE_POINTS);
+    expect(scoreAnswer({ correct: true, elapsedMs: 5000, limitMs: 10000, double: true })).toBe(250);
+  });
+
+  it('ranks by points', () => {
+    const r = buildResult({ a: 300, b: 450 }, { a: 2, b: 3 });
+    expect(r.rankings[0]).toMatchObject({ playerId: 'b', placement: 1 });
+    expect(r.stats).toEqual({ bestCorrect: 3 });
+  });
+});

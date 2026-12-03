@@ -31,7 +31,7 @@
 
 | เรื่อง | ทางเลือก | คำแนะนำ |
 |---|---|---|
-| Physics engine (D-006) | Matter.js / Planck.js / Phaser | แนะนำไม่ใช้ Phaser — Phaser หนัก ~300KB+ gzip และไม่มีเกมไหนต้องการ scene/tilemap เลือกระหว่าง Matter.js กับ Planck.js ตอนทำ Physics Chaos ใน Stage 3 |
+| Physics engine (D-006 ✅) | **Planck.js** (Canvas 2D) | product owner เลือก — แม่นยำกว่า Matter.js, ไม่ใช้ Phaser เพราะหนัก ~300KB+ gzip ติดตั้งแล้ว **planck 1.5.1** (MIT) อยู่เฉพาะ chunk ของ Physics Chaos ~51 KB gzip |
 
 ## 3. ไม่ใช้ (โดยตั้งใจ)
 

@@ -35,6 +35,7 @@ interface GameManifest {
   modifiers?: ModifierDef[];                    // { id, name, description }
   sessionLengthSec: [min: number, max: number];
   emoji: string;                                // ใช้บนการ์ดจนกว่าจะมีภาพจริง
+  hudScores?: boolean;                          // false = ซ่อนคะแนนในแถบผู้เล่นของ HUD (เช่น เกมที่คะแนนเป็นเวลา)
   dev?: boolean;                                // เกมทดสอบ ซ่อนใน production
   load: () => Promise<GameModule>;              // dynamic import → chunk แยก
 }
@@ -140,6 +141,17 @@ interface GameResult {
 - **High score** ของแต่ละเกมใช้ `rawScore`
 - **ทัวร์นาเมนต์และคะแนนรวมข้ามเกม** ใช้ placement points เท่านั้น: อันดับ 1 ได้ N คะแนน (N = จำนวนผู้เล่น) ลดลงทีละ 1
 - **เสมอ:** ผู้เล่นที่เสมอได้อันดับเดียวกันและได้ค่าเฉลี่ยของคะแนนช่วงอันดับนั้น เช่น 2 คนเสมออันดับ 1 ใน 4 คน → ได้คนละ (4+3)/2 = 3.5
+
+แพลตฟอร์มแสดงคะแนนในหน้าผลด้วย `formatScore(rawScore, scoreUnit)` (`ms` → "123 ms", `level` → "Lv 3") ถ้ามีผู้เล่นคนเดียว หัวข้อจะเป็น "X ทำได้ …" แทน "X ชนะ!" helper `resultFromScores()` ใน `@/core/score` จัดอันดับแบบแข่งขัน (เสมอได้อันดับเดียวกัน)
+
+### เกมที่เขียนด้วย React (Stage 3)
+
+เกมแบบ DOM ใช้ `mountReact(App)` จาก `@/games/_shared/react` แทนการเขียน `mount()` เอง: สะพานนี้แปลง lifecycle เป็น `life = { phase: 'ready' | 'running' | 'paused', epoch }` แล้ว `reset()` เพิ่ม epoch เพื่อ remount แอปใหม่ทั้งก้อน กติกาสำหรับ App:
+- เริ่มเอฟเฟกต์ของเกมเมื่อ `life.phase !== 'ready'` เท่านั้น
+- ใช้ `ctx.timer` (หยุดตามการ pause) ไม่ใช้ `setTimeout` ตรง ๆ
+- ไม่ใช้ `StrictMode` เพราะ `ctx.turns.handoff()` ที่ถูกเรียกซ้ำยกเลิกไม่ได้
+
+เกม canvas (เช่น Physics Chaos) เขียน `mount()` เองและใช้ `ctx.onFrame` + `ctx.input.bindZones`
 
 ## 6. Definition of Done ของแต่ละเกม
 

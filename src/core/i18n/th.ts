@@ -130,6 +130,7 @@ export const th = {
     newRecord: 'สถิติใหม่!',
     topTen: (n: number) => `ติดอันดับ ${n} ของเกมนี้`,
     winner: (name: string) => `${name} ชนะ!`,
+    soloScore: (name: string, score: string) => `${name} ทำได้ ${score}`,
     rematch: 'เล่นอีกรอบ',
     toLibrary: 'เลือกเกมอื่น',
     none: 'ยังไม่มีผลการแข่งขัน',

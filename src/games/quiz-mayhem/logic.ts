@@ -1,0 +1,52 @@
+import type { GameResult } from '@/core/game/contract';
+import type { SeededRng } from '@/core/services';
+import { resultFromScores } from '@/core/score';
+import type { Question } from './content/questions';
+
+/** Quiz Mayhem rules (pure, unit-tested). See README.md. */
+export const BASE_POINTS = 100;
+export const SPEED_BONUS = 50;
+export const BLACKOUT_MS = 3000;
+
+export function pickQuestions(rng: SeededRng, bank: readonly Question[], count: number): Question[] {
+  return rng.shuffle(bank).slice(0, Math.min(count, bank.length));
+}
+
+/**
+ * Display order of the four choices for each player. Choices are always shuffled
+ * (the bank lists the answer first); with the "shuffle" modifier every player gets
+ * their own order so neighbours can't copy on a shared screen.
+ */
+export function choiceOrders(
+  rng: SeededRng,
+  playerIds: readonly string[],
+  perPlayer: boolean,
+): Record<string, number[]> {
+  const shared = rng.shuffle([0, 1, 2, 3]);
+  return Object.fromEntries(playerIds.map((id) => [id, perPlayer ? rng.shuffle([0, 1, 2, 3]) : shared]));
+}
+
+export interface AnswerInput {
+  correct: boolean;
+  elapsedMs: number;
+  limitMs: number;
+  double: boolean;
+}
+
+/** Correct answers earn 100 plus up to 50 for speed; the "double" final doubles it. */
+export function scoreAnswer({ correct, elapsedMs, limitMs, double }: AnswerInput): number {
+  if (!correct) return 0;
+  const remaining = Math.min(1, Math.max(0, 1 - elapsedMs / limitMs));
+  const points = BASE_POINTS + Math.round(SPEED_BONUS * remaining);
+  return double ? points * 2 : points;
+}
+
+export function buildResult(
+  totals: Readonly<Record<string, number>>,
+  correctCounts: Readonly<Record<string, number>>,
+): GameResult {
+  return {
+    ...resultFromScores(totals, { scoreUnit: 'points' }),
+    stats: { bestCorrect: Math.max(0, ...Object.values(correctCounts)) },
+  };
+}

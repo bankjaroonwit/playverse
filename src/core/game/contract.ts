@@ -74,6 +74,8 @@ export interface GameManifest {
   modifiers?: ModifierDef[];
   /** Typical session length in seconds: [min, max]. */
   sessionLengthSec: [number, number];
+  /** Show live per-player scores in the HUD (default true). Off for e.g. time-based games. */
+  hudScores?: boolean;
   /** Emoji used on cards until real artwork exists. */
   emoji: string;
   /** Developer test fixture — never shown in production builds. */

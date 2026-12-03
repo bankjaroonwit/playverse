@@ -130,6 +130,7 @@ export const en: Dictionary = {
     newRecord: 'New record!',
     topTen: (n) => `#${n} on this game's leaderboard`,
     winner: (name) => `${name} wins!`,
+    soloScore: (name, score) => `${name} scored ${score}`,
     rematch: 'Rematch',
     toLibrary: 'Pick another game',
     none: 'No results yet',

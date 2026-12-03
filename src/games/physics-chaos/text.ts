@@ -1,0 +1,26 @@
+export const TEXT = {
+  th: {
+    dash: 'แตะ = พุ่ง',
+    howTo: 'ลูกศรหมุนตลอด แตะเพื่อพุ่งไปทางลูกศร ชนคนอื่นให้ตกเวที!',
+    soloHowTo: 'แตะที่ไหนก็ได้เพื่อพุ่ง ชนบอทให้ตกเวที อย่าตกเอง!',
+    round: (n: number) => `รอบ ${n}`,
+    go: 'สู้!',
+    roundWin: (name: string) => `${name} ชนะรอบนี้!`,
+    draw: 'ตกพร้อมกัน — ไม่มีใครได้แต้ม',
+    shrinking: 'เวทีกำลังหด!',
+    knockouts: (n: number) => `ชนตก ${n}`,
+    firstTo: (n: number) => `ใครชนะ ${n} รอบก่อนชนะ`,
+  },
+  en: {
+    dash: 'Tap = dash',
+    howTo: 'Your arrow keeps spinning — tap to dash that way. Knock everyone off!',
+    soloHowTo: "Tap anywhere to dash. Knock the bots off — don't fall yourself!",
+    round: (n: number) => `Round ${n}`,
+    go: 'Fight!',
+    roundWin: (name: string) => `${name} wins the round!`,
+    draw: 'Everyone fell — no point',
+    shrinking: 'The arena is shrinking!',
+    knockouts: (n: number) => `KOs ${n}`,
+    firstTo: (n: number) => `First to ${n} round wins`,
+  },
+} as const;

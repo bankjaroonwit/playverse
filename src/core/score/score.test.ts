@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { combineStandings, placementPoints, rankScores, resultFromScores } from '.';
+import { combineStandings, formatScore, placementPoints, rankScores, resultFromScores } from '.';
 
 describe('rankScores', () => {
   it('uses competition ranking with ties', () => {
@@ -71,5 +71,13 @@ describe('combineStandings', () => {
     const s = combineStandings([g1, g2, g3]);
     expect(s[0]).toEqual({ playerId: 'a', points: 5, wins: 2, placement: 1 });
     expect(s[1]).toEqual({ playerId: 'b', points: 4, wins: 1, placement: 2 });
+  });
+});
+
+describe('formatScore', () => {
+  it('adds units where they help', () => {
+    expect(formatScore(211.4, 'ms')).toBe('211 ms');
+    expect(formatScore(3, 'level')).toBe('Lv 3');
+    expect(formatScore(12, 'points')).toBe('12');
   });
 });
