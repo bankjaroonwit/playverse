@@ -149,7 +149,13 @@ export default function ResultsPage() {
         </Card>
       )}
       {ctx?.kind === 'tournament' ? (
-        <ButtonLink to={`/tournament?id=${ctx.tournamentId}`} size="lg" icon="trophy" className="mt-2">
+        <ButtonLink
+          to={`/tournament?id=${ctx.tournamentId}`}
+          replace
+          size="lg"
+          icon="trophy"
+          className="mt-2"
+        >
           {t.results.toTable}
         </ButtonLink>
       ) : (
@@ -165,7 +171,7 @@ export default function ResultsPage() {
               {ctx?.kind === 'daily' ? t.results.dailyRetry : t.results.rematch}
             </Button>
           ) : (
-            <ButtonLink to={`/configure/${last.gameId}`} size="lg" icon="restart">
+            <ButtonLink to={`/configure/${last.gameId}`} replace size="lg" icon="restart">
               {t.results.rematch}
             </ButtonLink>
           )}

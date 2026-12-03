@@ -226,7 +226,9 @@ function TournamentView({
     const session = matchSession(tour, next, nextGame, choices[nextGame.id]);
     if (!session) return void onChange(skipMatch(tour, next, now()));
     startSession(session);
-    navigate(`/play/${nextGame.id}`);
+    // Replace: the results page then replaces the game, so Back never bounces between
+    // standings and results after a few games.
+    navigate(`/play/${nextGame.id}`, { replace: true });
   };
 
   return (

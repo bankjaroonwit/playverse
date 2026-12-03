@@ -1,0 +1,435 @@
+/* eslint-disable react-refresh/only-export-components -- hasArt() lives beside the art it describes */
+import type { ReactNode } from 'react';
+
+/**
+ * Cover art for game cards: a tiny scene of how each game plays, drawn in the app's
+ * sticker style (ink outlines, flat colours). 160 × 96 artboard; games without art
+ * (dev fixtures) fall back to their emoji.
+ */
+const I = '#231942';
+const PINK = '#ff4d8d';
+const SUN = '#ffc93c';
+const PAPER = '#fff6e9';
+const GREEN = '#2ec27e';
+const BLUE = '#3a86ff';
+const PURPLE = '#8b5cf6';
+const ORANGE = '#ff6b3d';
+const RED = '#e5383b';
+const W = { stroke: I, strokeWidth: 2.5, strokeLinejoin: 'round' as const, strokeLinecap: 'round' as const };
+
+const Txt = ({
+  x,
+  y,
+  size = 16,
+  fill = I,
+  children,
+}: {
+  x: number;
+  y: number;
+  size?: number;
+  fill?: string;
+  children: ReactNode;
+}) => (
+  <text
+    x={x}
+    y={y}
+    fontSize={size}
+    fontFamily="Mitr, Kanit, sans-serif"
+    fontWeight={600}
+    fill={fill}
+    textAnchor="middle"
+  >
+    {children}
+  </text>
+);
+
+const ART: Record<string, ReactNode> = {
+  // Reaction Rush: wait for green, then slap
+  'reaction-rush': (
+    <>
+      <rect x="50" y="12" width="60" height="74" rx="14" fill={PAPER} {...W} />
+      <circle cx="80" cy="32" r="11" fill="#d9d3e6" {...W} />
+      <circle cx="80" cy="64" r="15" fill={GREEN} {...W} />
+      <path d="M84 54 l-9 12 h8 l-5 11 12 -15 h-8 z" fill={SUN} {...W} strokeWidth={2} />
+      <path d="M30 30 l-12 -6 M28 48 h-14 M30 66 l-12 6 M130 30 l12 -6 M132 48 h14 M130 66 l12 6" {...W} />
+    </>
+  ),
+  // Quiz Mayhem: four colour answers
+  'quiz-mayhem': (
+    <>
+      <rect x="34" y="8" width="92" height="22" rx="8" fill={PAPER} {...W} />
+      <Txt x={80} y={25}>
+        ? ? ?
+      </Txt>
+      {[
+        [34, 38, RED, 'A'],
+        [84, 38, BLUE, 'B'],
+        [34, 64, SUN, 'C'],
+        [84, 64, GREEN, 'D'],
+      ].map(([x, y, c, l]) => (
+        <g key={l as string}>
+          <rect x={x as number} y={y as number} width="42" height="22" rx="7" fill={c as string} {...W} />
+          <Txt x={(x as number) + 21} y={(y as number) + 16} size={14} fill="#fff">
+            {l}
+          </Txt>
+        </g>
+      ))}
+    </>
+  ),
+  // Physics Chaos: balls bumping on a shrinking arena
+  'physics-chaos': (
+    <>
+      <ellipse cx="80" cy="64" rx="62" ry="22" fill={PAPER} {...W} />
+      <circle cx="60" cy="52" r="13" fill={PINK} {...W} />
+      <circle cx="98" cy="50" r="13" fill={BLUE} {...W} />
+      <circle cx="82" cy="72" r="11" fill={SUN} {...W} />
+      <path d="M74 40 l4 -9 M80 42 l7 -8 M70 44 l-3 -9" {...W} />
+      <path d="M118 40 h12 M116 50 h16" {...W} />
+    </>
+  ),
+  // Draw & Guess: a doodle and a pencil
+  'draw-guess': (
+    <>
+      <rect x="22" y="10" width="92" height="76" rx="10" fill="#fff" {...W} />
+      <path d="M40 66 l18 -20 18 20 z M44 66 v12 h28 v-12" fill="none" {...W} />
+      <circle cx="94" cy="32" r="9" fill={SUN} {...W} />
+      <g transform="rotate(35 128 50)">
+        <rect x="120" y="22" width="14" height="48" rx="3" fill={SUN} {...W} />
+        <path d="M120 70 l7 14 7 -14 z" fill={PAPER} {...W} />
+      </g>
+      <Txt x={138} y={24} size={20} fill={PINK}>
+        ?
+      </Txt>
+    </>
+  ),
+  // Hot Potato: a bomb with a lit fuse
+  'hot-potato': (
+    <>
+      <circle cx="78" cy="56" r="28" fill="#3b2f5c" {...W} />
+      <rect x="84" y="22" width="14" height="10" rx="3" fill="#6b5b95" {...W} transform="rotate(25 91 27)" />
+      <path d="M98 22 q8 -10 18 -6" fill="none" {...W} />
+      <path d="M118 8 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2 z" fill={SUN} {...W} strokeWidth={2} />
+      <circle cx="68" cy="48" r="5" fill="#fff" opacity={0.5} />
+      <path d="M24 70 q-8 -16 8 -26 M136 70 q8 -16 -8 -26" fill="none" {...W} />
+      <path d="M28 40 l4 4 -6 2 M132 40 l-4 4 6 2" fill="none" {...W} />
+    </>
+  ),
+  // Bluff It: truth or lie bubbles
+  'bluff-it': (
+    <>
+      <path
+        d="M18 14 h56 a8 8 0 0 1 8 8 v26 a8 8 0 0 1 -8 8 h-34 l-10 10 v-10 h-4 a8 8 0 0 1 -8 -8 v-26 a8 8 0 0 1 8 -8 z"
+        fill={GREEN}
+        {...W}
+      />
+      <Txt x={47} y={44} size={22} fill="#fff">
+        ✓
+      </Txt>
+      <path
+        d="M86 30 h56 a8 8 0 0 1 8 8 v26 a8 8 0 0 1 -8 8 h-4 v10 l-10 -10 h-34 a8 8 0 0 1 -8 -8 v-26 a8 8 0 0 1 8 -8 z"
+        fill={PINK}
+        {...W}
+      />
+      <Txt x={115} y={60} size={22} fill="#fff">
+        ✗
+      </Txt>
+    </>
+  ),
+  // Memory Flip: card grid with a matching pair
+  'memory-flip': (
+    <>
+      {[0, 1, 2, 3].map((c) =>
+        [0, 1].map((r) => {
+          const x = 22 + c * 30;
+          const y = 12 + r * 38;
+          const open = (c === 0 && r === 1) || (c === 3 && r === 0);
+          return (
+            <g key={`${c}${r}`}>
+              <rect x={x} y={y} width="26" height="34" rx="5" fill={open ? '#fff' : PURPLE} {...W} />
+              {open && <circle cx={x + 13} cy={y + 17} r="7" fill={RED} {...W} strokeWidth={2} />}
+              {!open && (
+                <Txt x={x + 13} y={y + 22} size={14} fill="#fff">
+                  ?
+                </Txt>
+              )}
+            </g>
+          );
+        }),
+      )}
+    </>
+  ),
+  // One Wrong Choice: three doors
+  'one-wrong-choice': (
+    <>
+      {[30, 68, 106].map((x, i) => (
+        <g key={x}>
+          <rect x={x} y="16" width="26" height="66" rx="4" fill={i === 1 ? '#3b2f5c' : '#c2865a'} {...W} />
+          <circle cx={x + 20} cy="50" r="2.5" fill={SUN} {...W} strokeWidth={1.5} />
+        </g>
+      ))}
+      <Txt x={81} y={56} size={20} fill={SUN}>
+        ?
+      </Txt>
+    </>
+  ),
+  // Aim Panic: targets and a crosshair
+  'aim-panic': (
+    <>
+      <circle cx="60" cy="50" r="28" fill="#fff" {...W} />
+      <circle cx="60" cy="50" r="19" fill={PINK} {...W} />
+      <circle cx="60" cy="50" r="9" fill="#fff" {...W} />
+      <circle cx="122" cy="30" r="12" fill={SUN} {...W} />
+      <circle cx="122" cy="30" r="5" fill="#fff" {...W} strokeWidth={2} />
+      <circle cx="118" cy="70" r="9" fill="#3b2f5c" {...W} />
+      <path d="M60 14 v14 M60 72 v14 M24 50 h14 M82 50 h14" {...W} />
+    </>
+  ),
+  // Dodge Master: falling rocks, a runner below
+  'dodge-master': (
+    <>
+      <path d="M40 18 l12 -6 10 8 -4 12 -14 2 z" fill="#8d7b68" {...W} />
+      <path d="M96 30 l14 -4 8 10 -8 10 -14 -4 z" fill="#8d7b68" {...W} />
+      <path d="M128 10 l8 -2 4 6 -6 6 -7 -3 z" fill="#8d7b68" {...W} />
+      <path d="M52 34 v8 M108 48 v8" {...W} />
+      <circle cx="80" cy="64" r="9" fill={SUN} {...W} />
+      <path d="M72 88 q8 -14 16 0" fill={PINK} {...W} />
+      <path d="M20 90 h120" {...W} />
+    </>
+  ),
+  // Perfect Stack: wobbly cake layers
+  'perfect-stack': (
+    <>
+      <rect x="44" y="70" width="72" height="16" rx="4" fill={PINK} {...W} />
+      <rect x="50" y="54" width="62" height="16" rx="4" fill={SUN} {...W} />
+      <rect x="58" y="38" width="50" height="16" rx="4" fill="#fff" {...W} />
+      <rect x="72" y="14" width="44" height="14" rx="4" fill={GREEN} {...W} />
+      <path d="M60 22 h6 M122 20 h6" {...W} />
+    </>
+  ),
+  // Obstacle Panic: runner jumping a block
+  'obstacle-panic': (
+    <>
+      <path d="M10 82 h140" {...W} />
+      <rect x="92" y="60" width="18" height="22" rx="3" fill={ORANGE} {...W} />
+      <rect x="126" y="66" width="14" height="16" rx="3" fill={ORANGE} {...W} />
+      <circle cx="62" cy="28" r="10" fill={SUN} {...W} />
+      <path d="M62 38 l-4 16 M58 54 l-12 6 M58 54 l12 8 M60 44 l-12 -4 M60 44 l12 -6" fill="none" {...W} />
+      <path d="M26 40 h14 M22 50 h14" {...W} />
+    </>
+  ),
+  // Number Mayhem: number tiles
+  'number-mayhem': (
+    <>
+      {[
+        [14, 16, '3', SUN],
+        [50, 16, '5', '#fff'],
+        [86, 16, '2', BLUE],
+        [32, 52, '7', PINK],
+        [68, 52, '8', GREEN],
+      ].map(([x, y, n, c]) => (
+        <g key={`${x}${y}`}>
+          <rect x={x as number} y={y as number} width="30" height="28" rx="7" fill={c as string} {...W} />
+          <Txt x={(x as number) + 15} y={(y as number) + 21} size={18}>
+            {n}
+          </Txt>
+        </g>
+      ))}
+      <Txt x={130} y={74} size={22}>
+        =10
+      </Txt>
+    </>
+  ),
+  // Word Scramble: shuffled letter tiles
+  'word-scramble': (
+    <>
+      {['ก', 'ล', 'า', 'ม'].map((l, i) => (
+        <g key={l} transform={`rotate(${[-10, 8, -4, 12][i]} ${30 + i * 34} 48)`}>
+          <rect
+            x={14 + i * 34}
+            y="32"
+            width="30"
+            height="32"
+            rx="7"
+            fill={[SUN, '#fff', PINK, BLUE][i]}
+            {...W}
+          />
+          <Txt x={29 + i * 34} y={56} size={18}>
+            {l}
+          </Txt>
+        </g>
+      ))}
+      <path d="M40 80 q40 14 80 0" fill="none" {...W} strokeDasharray="4 6" />
+    </>
+  ),
+  // Logic Trap: a little maze with a tricky exit
+  'logic-trap': (
+    <>
+      <rect x="30" y="10" width="100" height="76" rx="8" fill="#fff" {...W} />
+      <path d="M30 34 h50 M100 10 v40 M54 58 h76 M54 58 v-12 M80 86 v-14" fill="none" {...W} />
+      <circle cx="42" cy="22" r="6" fill={PINK} {...W} />
+      <path d="M116 70 l4 -8 4 8 z" fill={SUN} {...W} />
+      <Txt x={66} y={78} size={16} fill={PURPLE}>
+        ?
+      </Txt>
+    </>
+  ),
+  // Clickageddon: the big red button and coins
+  clickageddon: (
+    <>
+      <ellipse cx="74" cy="70" rx="40" ry="12" fill="#6b5b95" {...W} />
+      <path d="M40 66 v-12 a34 12 0 0 1 68 0 v12" fill={RED} {...W} />
+      <ellipse cx="74" cy="54" rx="34" ry="12" fill="#ff6b6b" {...W} />
+      {[
+        [124, 24],
+        [138, 48],
+        [116, 60],
+      ].map(([x, y]) => (
+        <g key={x}>
+          <circle cx={x} cy={y} r="9" fill={SUN} {...W} />
+          <Txt x={x!} y={y! + 5} size={12}>
+            ฿
+          </Txt>
+        </g>
+      ))}
+    </>
+  ),
+  // Falling Floor: tiles cracking under the players
+  'falling-floor': (
+    <>
+      {[0, 1, 2, 3, 4].map((c) =>
+        [0, 1, 2].map((r) =>
+          (c === 1 && r === 2) || (c === 3 && r === 0) ? null : (
+            <rect
+              key={`${c}${r}`}
+              x={20 + c * 24}
+              y={14 + r * 24}
+              width="22"
+              height="22"
+              rx="4"
+              fill={c === 2 && r === 1 ? '#e0c9a6' : PAPER}
+              {...W}
+              strokeWidth={2}
+            />
+          ),
+        ),
+      )}
+      <path d="M68 40 l6 6 -4 4 6 6" fill="none" {...W} strokeWidth={2} />
+      <circle cx="56" cy="26" r="7" fill={PINK} {...W} />
+      <circle cx="104" cy="50" r="7" fill={BLUE} {...W} />
+    </>
+  ),
+  // Random Disaster: island, volcano and a meteor
+  'random-disaster': (
+    <>
+      <path d="M6 76 q74 -10 148 0 v16 h-148 z" fill={BLUE} {...W} />
+      <path
+        d="M20 84 q6 -4 12 0 M120 86 q6 -4 12 0"
+        fill="none"
+        stroke="#fff"
+        strokeWidth={2}
+        strokeLinecap="round"
+      />
+      <path d="M30 78 l26 -36 h14 l26 36 z" fill="#8d6e63" {...W} />
+      <path d="M56 42 q7 -14 14 0" fill={ORANGE} {...W} />
+      <circle cx="124" cy="24" r="10" fill={ORANGE} {...W} />
+      <path d="M116 32 l-14 14 M120 36 l-8 10 M130 32 l-6 10" {...W} />
+      <circle cx="104" cy="70" r="6" fill={SUN} {...W} />
+    </>
+  ),
+  // Unstable Tower: a crane dropping a block on a wobbly stack
+  'unstable-tower': (
+    <>
+      <path d="M30 12 h96 M78 12 v14" {...W} />
+      <rect x="66" y="26" width="26" height="14" rx="3" fill={SUN} {...W} />
+      <rect x="56" y="70" width="44" height="14" rx="3" fill={PINK} {...W} />
+      <rect x="62" y="56" width="34" height="14" rx="3" fill={BLUE} {...W} transform="rotate(-6 79 63)" />
+      <rect x="64" y="44" width="28" height="12" rx="3" fill={GREEN} {...W} transform="rotate(8 78 50)" />
+      <path d="M40 86 h80" {...W} />
+    </>
+  ),
+  // Rage Quit: spikes, a jumper and the flag
+  'rage-quit': (
+    <>
+      <path d="M10 80 h40 M70 80 h80" {...W} />
+      <path d="M50 80 l5 -10 5 10 5 -10 5 10" fill="#cfd8dc" {...W} />
+      <rect x="98" y="58" width="22" height="22" fill="#6b5b95" {...W} />
+      <path d="M134 80 v-34" {...W} />
+      <path d="M134 46 l14 6 -14 6 z" fill={GREEN} {...W} />
+      <rect x="54" y="30" width="14" height="16" rx="3" fill={RED} {...W} />
+      <path d="M44 50 l-6 4 M76 50 l6 4" {...W} />
+      <Txt x={30} y={36} size={18} fill={RED}>
+        !!
+      </Txt>
+    </>
+  ),
+  // Ohana Cards: a fan of cards
+  'ohana-cards': (
+    <>
+      {[-24, -8, 8, 24].map((a, i) => (
+        <g key={a} transform={`rotate(${a} 80 96)`}>
+          <rect
+            x="62"
+            y="18"
+            width="36"
+            height="52"
+            rx="6"
+            fill={i === 3 ? '#fff' : i % 2 ? '#ff7aa8' : PINK}
+            {...W}
+          />
+        </g>
+      ))}
+      <g transform="rotate(24 80 96)">
+        <Txt x={72} y={38} size={13} fill={RED}>
+          K
+        </Txt>
+        <circle cx="80" cy="50" r="7" fill={PINK} {...W} strokeWidth={2} />
+        <circle cx="80" cy="50" r="2.5" fill={SUN} />
+      </g>
+    </>
+  ),
+  // Song Snap: headphones and notes
+  'song-snap': (
+    <>
+      <path d="M48 62 v-14 a32 32 0 0 1 64 0 v14" fill="none" {...W} strokeWidth={5} />
+      <rect x="38" y="54" width="18" height="28" rx="7" fill={PINK} {...W} />
+      <rect x="104" y="54" width="18" height="28" rx="7" fill={PINK} {...W} />
+      <path d="M74 50 v-18 l14 -4 v18" fill="none" {...W} />
+      <circle cx="71" cy="51" r="4" fill={I} />
+      <circle cx="85" cy="47" r="4" fill={I} />
+      <rect x="124" y="12" width="26" height="16" rx="8" fill={SUN} {...W} />
+      <Txt x={137} y={25} size={11}>
+        2s
+      </Txt>
+    </>
+  ),
+  // Lyric Guess: a microphone and a speech bubble
+  'lyric-guess': (
+    <>
+      <rect x="34" y="16" width="22" height="34" rx="11" fill="#cfd8dc" {...W} />
+      <path d="M28 40 a17 17 0 0 0 34 0 M45 57 v14 M36 72 h18" fill="none" {...W} />
+      <path
+        d="M74 18 h66 a8 8 0 0 1 8 8 v28 a8 8 0 0 1 -8 8 h-46 l-12 12 v-12 h-8 a8 8 0 0 1 -8 -8 v-28 a8 8 0 0 1 8 -8 z"
+        fill="#fff"
+        {...W}
+      />
+      <path d="M84 32 h46 M84 44 h32" {...W} />
+      <circle cx="130" cy="44" r="2" fill={I} />
+      <circle cx="137" cy="44" r="2" fill={I} />
+    </>
+  ),
+};
+
+export function hasArt(id: string): boolean {
+  return id in ART;
+}
+
+/** The cover art for a game, or its emoji when there is none. */
+export function GameArt({ id, emoji, className }: { id: string; emoji: string; className?: string }) {
+  const art = ART[id];
+  if (!art) return <span className={className}>{emoji}</span>;
+  return (
+    <svg viewBox="0 0 160 96" className={className} role="img" aria-hidden="true">
+      {art}
+    </svg>
+  );
+}

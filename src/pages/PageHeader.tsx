@@ -8,7 +8,16 @@ export function PageHeader({ title, back, action }: { title: string; back?: bool
   const { t } = useI18n();
   return (
     <header className="mb-4 flex items-center gap-3">
-      {back && <IconButton icon="back" label={t.common.back} onClick={() => navigate(-1)} />}
+      {back && (
+        <IconButton
+          icon="back"
+          label={t.common.back}
+          // Opened straight from a link (first page of the visit)? Go home instead of leaving the app.
+          onClick={() =>
+            (window.history.state as { idx?: number } | null)?.idx ? navigate(-1) : navigate('/')
+          }
+        />
+      )}
       <h1 className="flex-1 text-3xl">{title}</h1>
       {action}
     </header>

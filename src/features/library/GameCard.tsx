@@ -3,6 +3,7 @@ import type { GameManifest } from '@/core/game/contract';
 import { playerRange } from '@/core/game/registry';
 import { useI18n } from '@/core/i18n';
 import { Badge, CATEGORY_STYLE, Icon, cx } from '@/ui';
+import { GameArt, hasArt } from './GameArt';
 
 export function GameCard({ game, size = 'md' }: { game: GameManifest; size?: 'md' | 'lg' }) {
   const { t, l } = useI18n();
@@ -20,7 +21,14 @@ export function GameCard({ game, size = 'md' }: { game: GameManifest; size?: 'md
         className={cx('flex items-center justify-center', size === 'lg' ? 'h-36 text-7xl' : 'h-24 text-5xl')}
         style={{ backgroundColor: `${cat.hex}26` }}
       >
-        <span className="transition-transform group-hover:scale-110">{game.emoji}</span>
+        <GameArt
+          id={game.id}
+          emoji={game.emoji}
+          className={cx(
+            'transition-transform group-hover:scale-105',
+            hasArt(game.id) && 'h-full w-full p-1.5',
+          )}
+        />
       </div>
       <div className="flex flex-1 flex-col gap-1 border-t-2 border-ink p-3">
         <h3 className={cx('leading-tight', size === 'lg' ? 'text-xl' : 'text-base')}>{l(game.name)}</h3>

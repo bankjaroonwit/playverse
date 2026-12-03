@@ -14,7 +14,7 @@ import { pickQuickGame, quickSession } from '@/features/quickplay/quickStart';
 import { formatScore } from '@/core/score';
 import { useSession } from '@/stores/session';
 import { CATEGORIES } from '@/core/game/contract';
-import { Avatar, Button, ButtonLink, CATEGORY_STYLE, Card, Icon, StageNotice } from '@/ui';
+import { Avatar, Button, ButtonLink, CATEGORY_STYLE, Card, Icon, Logo, StageNotice } from '@/ui';
 
 /** Day number at app load: the featured game rotates daily. */
 const TODAY = Math.floor(Date.now() / 86_400_000);
@@ -67,9 +67,9 @@ export default function HomePage() {
   return (
     <div className="flex flex-col gap-6">
       <section className="pt-2">
-        <p className="font-display text-4xl tracking-tight">
-          PLAY<span className="text-pop">VERSE</span>
-        </p>
+        <h1>
+          <Logo />
+        </h1>
         <p className="mt-1 text-ink-soft">{t.common.tagline}</p>
       </section>
 

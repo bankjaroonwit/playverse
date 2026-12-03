@@ -5,6 +5,7 @@ import { MODES } from '@/core/game/contract';
 import { useI18n } from '@/core/i18n';
 import { formatScore } from '@/core/score';
 import { highScoresRepo, type HighScoreTable } from '@/core/storage';
+import { GameArt } from '@/features/library/GameArt';
 import { usePlayers } from '@/stores/players';
 import { Badge, ButtonLink, CATEGORY_STYLE, Card, Icon } from '@/ui';
 import { PageHeader } from './PageHeader';
@@ -45,10 +46,10 @@ export default function GameDetailsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader title={l(game.name)} back />
       <Card
-        className="flex items-center justify-center py-10 text-8xl"
+        className="flex h-48 items-center justify-center text-8xl"
         style={{ backgroundColor: `${cat.hex}26` }}
       >
-        {game.emoji}
+        <GameArt id={game.id} emoji={game.emoji} className="h-full w-full max-w-sm" />
       </Card>
       <div className="flex flex-wrap gap-2">
         <Badge color={cat.hex}>

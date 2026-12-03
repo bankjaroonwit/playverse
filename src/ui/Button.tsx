@@ -35,9 +35,10 @@ export function ButtonLink({
   block,
   className,
   children,
-}: CommonProps & { to: string }) {
+  replace,
+}: CommonProps & { to: string; replace?: boolean }) {
   return (
-    <Link to={to} className={buttonClass({ variant, size, block, className })}>
+    <Link to={to} replace={replace} className={buttonClass({ variant, size, block, className })}>
       {icon && <Icon name={icon} size={size === 'lg' ? 24 : 20} />}
       {children}
     </Link>
