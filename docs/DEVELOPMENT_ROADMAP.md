@@ -2,7 +2,7 @@
 
 แผนนี้เป็นโครงสร้างการวางแผน ไม่ใช่ใบอนุญาตให้ข้ามการทดสอบ ทุกขั้นต้องผ่าน **เกณฑ์ผ่าน** และ **ได้รับอนุมัติจาก product owner** ก่อนเริ่มขั้นถัดไป
 
-**ขั้นปัจจุบัน: Stage 4 กำลังพัฒนา** — ชุดที่ 1 (ปาร์ตี้) และ 2 (รีเฟล็กซ์) ทำครบ รอ product owner ลองเล่น (Stage 0–3 อนุมัติแล้ว 2026-12-03)
+**ขั้นปัจจุบัน: Stage 4 กำลังพัฒนา** — ชุดที่ 1–3 ทำครบ (16/20 เกม) รอ product owner ลองเล่น (Stage 0–3 อนุมัติแล้ว 2026-12-03)
 
 | Stage | งาน | เกณฑ์ผ่าน |
 |---|---|---|
@@ -65,7 +65,7 @@
 |---|---|---|
 | 1 · ปาร์ตี้ (DOM) | Hot Potato, Bluff It, Memory Flip, One Wrong Choice | ✅ ทำครบ · ⏳ รอ product owner ลองเล่น |
 | 2 · รีเฟล็กซ์ | Aim Panic, Dodge Master, Perfect Stack, Obstacle Panic | ✅ ทำครบ · ⏳ รอ product owner ลองเล่น |
-| 3 · ปริศนา | Number Mayhem, Word Scramble, Logic Trap, Clickageddon | รอ |
+| 3 · ปริศนา | Number Mayhem, Word Scramble, Logic Trap, Clickageddon | ✅ ทำครบ · ⏳ รอ product owner ลองเล่น |
 | 4 · ฟิสิกส์/ป่วน (Planck.js) | Falling Floor, Unstable Tower, Random Disaster, Rage Quit | รอ |
 
 ลำดับชุดเลือกโดย product owner (2026-12-03: เริ่มชุดปาร์ตี้)
@@ -96,6 +96,19 @@
 | ออกจากเกมไม่มีของค้าง, ไม่มี error ใน console | ✅ `liveGames` = 0 | |
 | play-test รอบ 1 โดย product owner | ✅ ได้ feedback → แก้แล้ว (D-029) | Obstacle Panic แนวตั้งอุปสรรคโผล่ใกล้เกิน (บั๊ก), Aim Panic ง่ายไป |
 | **ลองเล่นอีกรอบบนมือถือจริงโดย product owner** | ⏳ รอ | |
+
+## ผลตรวจ Stage 4 ชุดที่ 3 (2026-12-03)
+
+| เกณฑ์ | ผล | วิธีตรวจ |
+|---|---|---|
+| unit test | ✅ 165 test ผ่าน (เพิ่ม 19) | รวม Logic Trap ตรวจโจทย์ 2,000 ข้อว่ามีคำตอบเดียว, Number Mayhem ตรวจว่าเป้าทำได้จริง |
+| typecheck / lint / build | ✅ ไม่มี error | |
+| Number Mayhem: ทำได้ 4 ครั้งติด, เวลาเพิ่ม, สตรีค, กระดานเติมใหม่ | ✅ ผ่าน | เบราว์เซอร์จำลองมือถือ |
+| Word Scramble ภาษาไทย: ตัวอักษรแยกถูก (สระติดพยัญชนะ), คำใบ้, ทำได้ → คำใหม่ | ✅ ผ่าน | |
+| Logic Trap: แสดงโจทย์และการ์ด, ถูก/ผิด/หมดเวลา, คำใบ้ | ✅ ผ่าน | |
+| Clickageddon: กด, ซื้ออัปเกรดทั้ง 3, ฟีเวอร์/สรรพากร/ปุ่มหนี, จบรอบ | ✅ ผ่าน · ◐ ฝนเหรียญยังไม่เห็นบนจอ (สุ่มไม่ออก) | |
+| ออกจากเกมไม่มีของค้าง, ไม่มี error ใน console | ✅ `liveGames` = 0 | |
+| **ลองเล่นบนมือถือจริงโดย product owner** | ⏳ รอ | |
 
 ## เรื่องที่ต้องตัดสินใจก่อนแต่ละขั้น
 

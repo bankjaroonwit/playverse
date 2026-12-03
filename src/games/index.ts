@@ -2,16 +2,20 @@ import type { GameManifest } from '@/core/game/contract';
 import { devManifests } from './_dev/manifests';
 import { aimPanic } from './aim-panic/manifest';
 import { bluffIt } from './bluff-it/manifest';
+import { clickageddon } from './clickageddon/manifest';
 import { dodgeMaster } from './dodge-master/manifest';
 import { drawGuess } from './draw-guess/manifest';
 import { hotPotato } from './hot-potato/manifest';
+import { logicTrap } from './logic-trap/manifest';
 import { memoryFlip } from './memory-flip/manifest';
+import { numberMayhem } from './number-mayhem/manifest';
 import { obstaclePanic } from './obstacle-panic/manifest';
 import { oneWrongChoice } from './one-wrong-choice/manifest';
 import { perfectStack } from './perfect-stack/manifest';
 import { physicsChaos } from './physics-chaos/manifest';
 import { quizMayhem } from './quiz-mayhem/manifest';
 import { reactionRush } from './reaction-rush/manifest';
+import { wordScramble } from './word-scramble/manifest';
 
 /**
  * Registry source: every game's manifest. Implementations are lazy-loaded via manifest.load().
@@ -32,5 +36,10 @@ export const manifests: GameManifest[] = [
   dodgeMaster,
   perfectStack,
   obstaclePanic,
+  // Stage 4, batch 3 (puzzle)
+  numberMayhem,
+  wordScramble,
+  logicTrap,
+  clickageddon,
   ...devManifests,
 ];

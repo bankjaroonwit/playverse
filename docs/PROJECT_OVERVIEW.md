@@ -62,7 +62,7 @@
 | 17 | Random Disaster | Weird & Random | เหตุการณ์สุ่ม กติกาเปลี่ยนกลางเกม | Solo, Same-screen | แนวนอน |
 | 18 | One Wrong Choice | Weird & Random | เลือกผิดครั้งเดียวจบ | Solo, Pass & Play | แนวตั้ง |
 | 19 | Rage Quit | Weird & Random | platformer ยากแบบแม่นยำ | Solo, Pass & Play | แนวนอน |
-| 20 | Clickageddon | Weird & Random | กดสะสม อัปเกรด modifiers วุ่นวาย | Solo, Same-screen (ยังรอตัดสิน) | แนวตั้ง |
+| 20 | Clickageddon | Weird & Random | กดสะสม อัปเกรด modifiers วุ่นวาย | Solo, Pass & Play (D-030) | แนวตั้ง |
 
 ข้อกำหนดของทุกเกม: ต้องมี gameplay loop กติกา การให้คะแนน feedback และความน่าเล่นซ้ำเป็นของตัวเอง ห้ามเป็น placeholder ห้ามเป็นเกมเดียวกันที่แค่เปลี่ยนหน้าตา
 
