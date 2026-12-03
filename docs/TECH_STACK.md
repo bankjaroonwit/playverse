@@ -42,5 +42,5 @@
 ## 4. Hosting
 
 - ระหว่างพัฒนา: dev server ของ Vite บนวง LAN สำหรับลองบนมือถือ
-- ภายหลัง: GitHub + Netlify แผนฟรี (D-005) เพื่อทดสอบบนมือถือผ่าน HTTPS (Service Worker ต้องใช้ HTTPS นอก localhost)
-- ข้อควรระวัง: Netlify แผนฟรีมีโควต้า build minutes ต่อเดือน ไม่ควร deploy ทุกการแก้เล็ก ๆ
+- เว็บจริง: GitHub Pages (D-033) ที่ https://bankjaroonwit.github.io/playverse/ deploy อัตโนมัติทุกครั้งที่ push `main` ผ่าน `.github/workflows/pages.yml` (ได้ HTTPS ซึ่ง Service Worker ต้องใช้)
+- build สำหรับ Pages ต้องตั้ง `BASE_PATH=/playverse/` · `public/_redirects` เหลือจากแผน Netlify เดิม ไม่มีผลบน Pages

@@ -27,8 +27,15 @@
 
 ### D-005 · Version control และ hosting: git ตั้งแต่ตอนนี้, ภายหลัง GitHub + Netlify ฟรี ✅
 - **วันที่:** 2026-12-03 · **ผู้ตัดสิน:** product owner
-- **สถานะการดำเนินการ:** สร้าง git repository ในเครื่องแล้ว (branch `main`) ยังไม่ได้ push ขึ้น GitHub และยังไม่ได้ตั้ง Netlify — จะทำเมื่อต้องทดสอบบนมือถือผ่าน HTTPS และจะขออนุญาตก่อน
+- **สถานะการดำเนินการ:** push ขึ้น GitHub แล้ว (repo สาธารณะ `playverse`) · hosting เปลี่ยนจาก Netlify เป็น GitHub Pages ดู D-033
 - **ค่าใช้จ่าย:** ใช้แผนฟรีทั้งหมด ข้อควรระวังคือโควต้า build minutes ของ Netlify
+
+### D-033 · Hosting: GitHub Pages แทน Netlify ✅
+- **วันที่:** 2026-12-03 · **ผู้ตัดสิน:** product owner
+- **เหตุผล:** product owner ไม่ต้องการใช้ Netlify ให้เปิดเว็บผ่าน GitHub แทน (repo สาธารณะ ใช้ GitHub Pages ได้ฟรี)
+- **วิธีทำ:** workflow `.github/workflows/pages.yml` รัน test → build ด้วย `BASE_PATH=/playverse/` → คัดลอก `index.html` เป็น `404.html` เพื่อให้รีเฟรชหน้าย่อยของ SPA ได้ → deploy ทุกครั้งที่ push `main`
+- **ผลกระทบในโค้ด:** `vite.config.ts` อ่าน `base` จาก `BASE_PATH` (dev ยังเป็น `/`), router ใช้ `basename: import.meta.env.BASE_URL`
+- **ค่าใช้จ่าย:** ฟรี (Actions ไม่จำกัดนาทีสำหรับ repo สาธารณะ) · หน้า 404 ของ SPA ตอบสถานะ 404 แต่แสดงแอปได้ปกติ
 
 ### D-014 · ฟอนต์: Mitr (หัวข้อ) + Kanit (เนื้อหา) ✅
 - **วันที่:** 2026-12-03 · **ผู้ตัดสิน:** ทีมพัฒนา (ขอบเขตที่ product owner มอบให้เลือกใน Stage 1 ตาม UX_SPECIFICATION)

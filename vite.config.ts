@@ -6,6 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
+  // GitHub Pages serves the site under /playverse/ (set by the deploy workflow).
+  base: process.env.BASE_PATH ?? '/',
   plugins: [react(), tailwindcss()],
   define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   resolve: {

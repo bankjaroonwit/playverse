@@ -14,7 +14,7 @@ export function ErrorPage() {
       <pre className="max-w-full overflow-auto rounded-xl bg-surface-2 p-3 text-left text-xs text-ink-soft">
         {message}
       </pre>
-      <a href="/" className={buttonClass({})}>
+      <a href={import.meta.env.BASE_URL} className={buttonClass({})}>
         {t.nav.home}
       </a>
     </div>

@@ -71,6 +71,8 @@ npm install
 npm run dev
 ```
 
+เว็บจริง: https://bankjaroonwit.github.io/playverse/ (อัปเดตเองทุกครั้งที่ push `main`)
+
 เปิด http://localhost:5173 บนคอมพิวเตอร์ ถ้าจะลองบนมือถือที่ต่อ Wi-Fi วงเดียวกัน ให้ใช้ที่อยู่ `Network:` ที่ terminal แสดง
 
 | คำสั่ง | ทำอะไร |
