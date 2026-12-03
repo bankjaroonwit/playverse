@@ -31,7 +31,7 @@
 
 | เรื่อง | ทางเลือก | คำแนะนำ |
 |---|---|---|
-| Physics engine (D-006 ✅) | **Planck.js** (Canvas 2D) | product owner เลือก — แม่นยำกว่า Matter.js, ไม่ใช้ Phaser เพราะหนัก ~300KB+ gzip ติดตั้งแล้ว **planck 1.5.1** (MIT) อยู่เฉพาะ chunk ของ Physics Chaos ~51 KB gzip |
+| Physics engine (D-006 ✅) | **Planck.js** (Canvas 2D) | product owner เลือก — แม่นยำกว่า Matter.js, ไม่ใช้ Phaser เพราะหนัก ~300KB+ gzip ติดตั้งแล้ว **planck 1.5.1** (MIT) แยกเป็น chunk `planck` ~45 KB gzip โหลดเฉพาะตอนเปิด Physics Chaos, Random Disaster หรือ Unstable Tower (Falling Floor และ Rage Quit ใช้ฟิสิกส์เขียนเอง ไม่โหลด Planck) |
 
 ## 3. ไม่ใช้ (โดยตั้งใจ)
 

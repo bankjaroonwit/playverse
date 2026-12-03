@@ -5,6 +5,7 @@ import { bluffIt } from './bluff-it/manifest';
 import { clickageddon } from './clickageddon/manifest';
 import { dodgeMaster } from './dodge-master/manifest';
 import { drawGuess } from './draw-guess/manifest';
+import { fallingFloor } from './falling-floor/manifest';
 import { hotPotato } from './hot-potato/manifest';
 import { logicTrap } from './logic-trap/manifest';
 import { memoryFlip } from './memory-flip/manifest';
@@ -14,7 +15,10 @@ import { oneWrongChoice } from './one-wrong-choice/manifest';
 import { perfectStack } from './perfect-stack/manifest';
 import { physicsChaos } from './physics-chaos/manifest';
 import { quizMayhem } from './quiz-mayhem/manifest';
+import { rageQuit } from './rage-quit/manifest';
+import { randomDisaster } from './random-disaster/manifest';
 import { reactionRush } from './reaction-rush/manifest';
+import { unstableTower } from './unstable-tower/manifest';
 import { wordScramble } from './word-scramble/manifest';
 
 /**
@@ -41,5 +45,10 @@ export const manifests: GameManifest[] = [
   wordScramble,
   logicTrap,
   clickageddon,
+  // Stage 4, batch 4 (physics & chaos)
+  fallingFloor,
+  randomDisaster,
+  unstableTower,
+  rageQuit,
   ...devManifests,
 ];
