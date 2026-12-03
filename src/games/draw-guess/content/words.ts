@@ -1,3 +1,5 @@
+import { WORDS2 } from './words2';
+
 /**
  * Draw & Guess word pack v1 — concrete, drawable, family friendly (D-011).
  * level 1 = easy, level 2 = harder (worth more points).
@@ -11,7 +13,7 @@ export interface Word {
 
 const W = (id: string, th: string, en: string, level: 1 | 2 = 1): Word => ({ id, th, en, level });
 
-export const WORDS: Word[] = [
+const PACK1: Word[] = [
   // Animals
   W('cat', 'แมว', 'Cat'),
   W('dog', 'หมา', 'Dog'),
@@ -96,3 +98,6 @@ export const WORDS: Word[] = [
   W('fishing', 'ตกปลา', 'Fishing', 2),
   W('sneeze', 'จาม', 'Sneezing', 2),
 ];
+
+/** All words: pack v1 + pack v2. */
+export const WORDS: Word[] = [...PACK1, ...WORDS2];

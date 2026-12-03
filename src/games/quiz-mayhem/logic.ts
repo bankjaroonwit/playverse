@@ -1,6 +1,7 @@
 import type { GameResult } from '@/core/game/contract';
 import type { SeededRng } from '@/core/services';
 import { resultFromScores } from '@/core/score';
+import { pickFresh } from '@/games/_shared/recent';
 import type { Question } from './content/questions';
 
 /** Quiz Mayhem rules (pure, unit-tested). See README.md. */
@@ -8,8 +9,16 @@ export const BASE_POINTS = 100;
 export const SPEED_BONUS = 50;
 export const BLACKOUT_MS = 3000;
 
-export function pickQuestions(rng: SeededRng, bank: readonly Question[], count: number): Question[] {
-  return rng.shuffle(bank).slice(0, Math.min(count, bank.length));
+/** Questions asked in recent games are remembered so they don't come back soon. */
+export const RECENT_CAP = 150;
+
+export function pickQuestions(
+  rng: SeededRng,
+  bank: readonly Question[],
+  count: number,
+  recent: readonly string[] = [],
+): Question[] {
+  return pickFresh(rng, bank, count, recent);
 }
 
 /**

@@ -11,8 +11,8 @@ describe('word pack', () => {
       expect(w.th.trim()).not.toBe('');
       expect(w.en.trim()).not.toBe('');
     }
-    expect(WORDS.filter((w) => w.level === 1).length).toBeGreaterThanOrEqual(24);
-    expect(WORDS.filter((w) => w.level === 2).length).toBeGreaterThanOrEqual(24);
+    expect(WORDS.filter((w) => w.level === 1).length).toBeGreaterThanOrEqual(100);
+    expect(WORDS.filter((w) => w.level === 2).length).toBeGreaterThanOrEqual(100);
   });
 });
 

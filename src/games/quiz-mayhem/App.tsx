@@ -3,8 +3,11 @@ import type { SessionPlayer } from '@/core/game/contract';
 import { useGameOrientation } from '../_shared/hooks';
 import type { GameAppProps } from '../_shared/react';
 import { ZoneBox } from '../_shared/ZoneBox';
+import { loadRecent, rememberRecent } from '@/games/_shared/recent';
 import { QUESTIONS } from './content/questions';
-import { BLACKOUT_MS, buildResult, choiceOrders, pickQuestions, scoreAnswer } from './logic';
+import { BLACKOUT_MS, RECENT_CAP, buildResult, choiceOrders, pickQuestions, scoreAnswer } from './logic';
+
+const RECENT_KEY = 'quiz-mayhem';
 import { SLOTS, TEXT } from './text';
 
 type Stage =
@@ -34,7 +37,12 @@ export function QuizMayhem({ ctx, life }: GameAppProps) {
 
   // Fixed for the whole game (and identical for every player in pass & play).
   const [plan] = useState(() => {
-    const questions = pickQuestions(ctx.rng, QUESTIONS, count);
+    const questions = pickQuestions(ctx.rng, QUESTIONS, count, loadRecent(RECENT_KEY));
+    rememberRecent(
+      RECENT_KEY,
+      questions.map((q) => q.id),
+      RECENT_CAP,
+    );
     const ids = ctx.players.map((p) => p.id);
     return { questions, orders: questions.map(() => choiceOrders(ctx.rng, ids, mods.shuffle)) };
   });

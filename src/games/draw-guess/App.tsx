@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Avatar } from '@/ui';
 import type { GameAppProps } from '../_shared/react';
+import { loadRecent, rememberRecent } from '../_shared/recent';
 import { WORDS, type Word } from './content/words';
 import { buildResult, guessPoints, totalTurns, wordChoices } from './logic';
-import { DrawPad } from './pad';
+import { DrawPad, ERASER } from './pad';
 import { COLORS, TEXT } from './text';
 
 type Stage =
@@ -20,8 +21,13 @@ type Stage =
     };
 
 const REVEAL_MS = 3400;
+const RECENT_KEY = 'draw-guess';
+/** About 70% of the pack: enough to avoid repeats without ever running dry. */
+const RECENT_CAP = 180;
 const FADE_MS = 4000;
-const SIZES = { thin: 0.012, thick: 0.035, tiny: 0.007 };
+/** Brush widths as a fraction of the canvas width. */
+const SIZES = [0.008, 0.016, 0.032, 0.06] as const;
+const TINY = 0.006;
 const INK = '#231942';
 
 const btn: React.CSSProperties = {
@@ -34,6 +40,19 @@ const btn: React.CSSProperties = {
   fontSize: 18,
   boxShadow: `0 3px 0 ${INK}`,
   touchAction: 'manipulation',
+};
+
+const tool: React.CSSProperties = {
+  ...btn,
+  width: 36,
+  height: 38,
+  padding: 0,
+  fontSize: 17,
+  flexShrink: 0,
+  display: 'grid',
+  placeItems: 'center',
+  borderRadius: 12,
+  boxShadow: `0 2px 0 ${INK}`,
 };
 
 export function DrawGuess({ ctx, life }: GameAppProps) {
@@ -55,14 +74,15 @@ export function DrawGuess({ ctx, life }: GameAppProps) {
   const attachCanvas = useCallback((el: HTMLCanvasElement | null) => pad.attach(el), [pad]);
   const [stage, setStage] = useState<Stage>({ kind: 'handoff', turn: 0 });
   const [color, setColor] = useState(COLORS[0]!);
-  const [size, setSize] = useState<'thin' | 'thick'>('thin');
+  const [size, setSize] = useState(1);
   const [picking, setPicking] = useState(false);
   const [peek, setPeek] = useState(false);
   const [totals, setTotals] = useState<Record<string, number>>(() =>
     Object.fromEntries(ctx.players.map((p) => [p.id, 0])),
   );
   const totalsRef = useRef(totals);
-  const used = useRef(new Set<string>());
+  // Words offered in recent games are skipped too (they come back once the pack runs low).
+  const [used] = useState(() => new Set(loadRecent(RECENT_KEY)));
   const guessedCount = useRef(0);
   const drawStart = useRef(0);
   const revealedTurn = useRef(-1);
@@ -101,7 +121,7 @@ export function DrawGuess({ ctx, life }: GameAppProps) {
     let alive = true;
     void ctx.turns.handoff(drawer.id, { message: t.secret }).then(() => {
       if (!alive) return;
-      setStage({ kind: 'choose', turn: stage.turn, options: wordChoices(ctx.rng, WORDS, used.current) });
+      setStage({ kind: 'choose', turn: stage.turn, options: wordChoices(ctx.rng, WORDS, used) });
     });
     return () => {
       alive = false;
@@ -140,8 +160,13 @@ export function DrawGuess({ ctx, life }: GameAppProps) {
 
   const choose = (word: Word) => {
     if (stage.kind !== 'choose') return;
-    used.current.add(stage.options[0].id);
-    used.current.add(stage.options[1].id);
+    used.add(stage.options[0].id);
+    used.add(stage.options[1].id);
+    rememberRecent(
+      RECENT_KEY,
+      stage.options.map((w) => w.id),
+      RECENT_CAP,
+    );
     ctx.audio.play('tap');
     setStage({ kind: 'ready', turn: stage.turn, word });
   };
@@ -150,13 +175,13 @@ export function DrawGuess({ ctx, life }: GameAppProps) {
     if (stage.kind !== 'ready') return;
     pad.clear();
     setColor(COLORS[0]!);
-    setSize('thin');
+    setSize(1);
     ctx.audio.play('go');
     setStage({ kind: 'draw', turn: stage.turn, word: stage.word });
   };
 
   const canDraw = stage.kind === 'draw' && !picking && running;
-  const strokeSize = mods.tiny ? SIZES.tiny : SIZES[size];
+  const strokeSize = mods.tiny ? TINY : color === ERASER ? SIZES[size]! * 1.6 : SIZES[size]!;
   const word = stage.kind === 'ready' || stage.kind === 'draw' || stage.kind === 'reveal' ? stage.word : null;
   const wordText = word ? word[ctx.locale] : '';
 
@@ -385,8 +410,15 @@ export function DrawGuess({ ctx, life }: GameAppProps) {
 
       {stage.kind === 'draw' && (
         <>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-            {(mods.mono ? [COLORS[0]!] : COLORS).map((c) => (
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: `repeat(${mods.mono ? 2 : 8}, minmax(0, 1fr))`,
+              gap: 6,
+              maxWidth: mods.mono ? 90 : 420,
+            }}
+          >
+            {(mods.mono ? [COLORS[0]!, '#ffffff'] : COLORS).map((c) => (
               <button
                 key={c}
                 type="button"
@@ -394,39 +426,66 @@ export function DrawGuess({ ctx, life }: GameAppProps) {
                 aria-pressed={color === c}
                 onClick={() => setColor(c)}
                 style={{
-                  width: 34,
-                  height: 34,
+                  aspectRatio: '1',
+                  maxHeight: 34,
                   borderRadius: '50%',
                   background: c,
                   border: color === c ? `4px solid ${INK}` : '2px solid #fff',
-                  boxShadow: `0 0 0 2px ${INK}`,
+                  boxShadow: color === c ? `0 0 0 2px #fff, 0 0 0 4px ${INK}` : `0 0 0 2px ${INK}`,
+                  transform: color === c ? 'scale(1.08)' : undefined,
                   touchAction: 'manipulation',
+                  padding: 0,
                 }}
               />
             ))}
-            <span style={{ flex: 1 }} />
-            {!mods.tiny && (
-              <button
-                type="button"
-                onClick={() => setSize(size === 'thin' ? 'thick' : 'thin')}
-                style={{ ...btn, padding: '6px 10px', fontSize: 15 }}
-              >
-                {size === 'thin' ? '✏️' : '🖌️'}
-              </button>
-            )}
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+            {!mods.tiny &&
+              SIZES.map((_, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  aria-label={`${t.size} ${i + 1}`}
+                  aria-pressed={size === i}
+                  onClick={() => setSize(i)}
+                  style={{ ...tool, background: size === i ? '#ffe9a8' : '#fff' }}
+                >
+                  <span
+                    style={{
+                      width: 5 + i * 5,
+                      height: 5 + i * 5,
+                      borderRadius: '50%',
+                      background: color === ERASER ? '#bbb' : color,
+                      border: color === '#ffffff' ? `1px solid ${INK}` : undefined,
+                      display: 'block',
+                    }}
+                  />
+                </button>
+              ))}
             <button
               type="button"
-              onClick={() => pad.undo()}
-              style={{ ...btn, padding: '6px 10px', fontSize: 15 }}
+              aria-label={t.eraser}
+              aria-pressed={color === ERASER}
+              onClick={() => setColor(ERASER)}
+              style={{ ...tool, background: color === ERASER ? '#ffe9a8' : '#fff' }}
             >
-              ↶ {t.undo}
+              🧽
             </button>
             <button
               type="button"
-              onClick={() => pad.clear()}
-              style={{ ...btn, padding: '6px 10px', fontSize: 15 }}
+              aria-label={t.fill}
+              disabled={color === ERASER}
+              onClick={() => pad.fillBackground(color)}
+              style={{ ...tool, opacity: color === ERASER ? 0.4 : 1 }}
             >
-              🗑 {t.clear}
+              🪣
+            </button>
+            <span style={{ flex: 1 }} />
+            <button type="button" aria-label={t.undo} onClick={() => pad.undo()} style={tool}>
+              ↶
+            </button>
+            <button type="button" aria-label={t.clear} onClick={() => pad.clear()} style={tool}>
+              🗑
             </button>
           </div>
           <div style={{ display: 'flex', gap: 8 }}>

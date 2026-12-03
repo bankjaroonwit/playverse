@@ -14,6 +14,9 @@ export const TEXT = {
     cancel: 'ยกเลิก',
     giveUp: 'ยอมแพ้',
     undo: 'ย้อน',
+    eraser: 'ยางลบ',
+    fill: 'เทสีพื้นหลัง',
+    size: 'ขนาดหัวแปรง',
     clear: 'ล้าง',
     answer: (w: string) => `คำตอบคือ "${w}"`,
     nobody: 'ไม่มีใครทายถูก',
@@ -36,6 +39,9 @@ export const TEXT = {
     cancel: 'Cancel',
     giveUp: 'Give up',
     undo: 'Undo',
+    eraser: 'Eraser',
+    fill: 'Fill background',
+    size: 'Brush size',
     clear: 'Clear',
     answer: (w: string) => `The word was "${w}"`,
     nobody: 'Nobody guessed it',
@@ -45,4 +51,22 @@ export const TEXT = {
   },
 } as const;
 
-export const COLORS = ['#231942', '#e63946', '#1d6fe0', '#2a9d55', '#f4a300', '#8a5a44', '#ff7eb6'];
+/** 16-colour palette (two rows of 8 on a phone). */
+export const COLORS = [
+  '#231942',
+  '#6c757d',
+  '#e63946',
+  '#ff7a1a',
+  '#ffd23f',
+  '#9ad13a',
+  '#2a9d55',
+  '#1fb5a8',
+  '#5bc0f8',
+  '#1d6fe0',
+  '#7b4fd6',
+  '#ff7eb6',
+  '#c2185b',
+  '#8a5a44',
+  '#f2c29b',
+  '#ffffff',
+];

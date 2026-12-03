@@ -1,8 +1,8 @@
 export const TEXT = {
   th: {
-    dash: 'แตะ = พุ่ง',
-    howTo: 'ลูกศรหมุนตลอด แตะเพื่อพุ่งไปทางลูกศร ชนคนอื่นให้ตกเวที!',
-    soloHowTo: 'แตะที่ไหนก็ได้เพื่อพุ่ง ชนบอทให้ตกเวที อย่าตกเอง!',
+    dash: 'กดค้าง = ชาร์จ · ปล่อย = พุ่ง',
+    howTo: 'ลูกศรหมุนเอง กดค้างให้ลูกศรหยุดแล้วชาร์จ ปล่อยเพื่อพุ่ง ชนคนอื่นให้ตกเวที!\nเก็บไอเท็มบนเวทีด้วยนะ',
+    soloHowTo: 'กดค้างที่ไหนก็ได้ = ชาร์จ ปล่อย = พุ่ง\nชนบอทให้ตกเวที อย่าตกเอง! เก็บไอเท็มด้วย',
     round: (n: number) => `รอบ ${n}`,
     go: 'สู้!',
     roundWin: (name: string) => `${name} ชนะรอบนี้!`,
@@ -10,11 +10,15 @@ export const TEXT = {
     shrinking: 'เวทีกำลังหด!',
     knockouts: (n: number) => `ชนตก ${n}`,
     firstTo: (n: number) => `ใครชนะ ${n} รอบก่อนชนะ`,
+    ko: 'ตก!',
+    hazard: { none: '', bumpers: 'กันชนเด้งโผล่มา!', sweeper: 'ระวังไม้กวาดยักษ์!' },
+    power: { big: 'ตัวโต!', turbo: 'เทอร์โบ!', heavy: 'ตัวหนัก!', boom: 'ตูม!' },
   },
   en: {
-    dash: 'Tap = dash',
-    howTo: 'Your arrow keeps spinning — tap to dash that way. Knock everyone off!',
-    soloHowTo: "Tap anywhere to dash. Knock the bots off — don't fall yourself!",
+    dash: 'Hold = charge · Release = dash',
+    howTo:
+      'Your arrow spins. Hold to freeze it and charge, release to dash. Knock everyone off!\nGrab the power-ups too',
+    soloHowTo: "Hold anywhere to charge, release to dash.\nKnock the bots off — don't fall! Grab power-ups",
     round: (n: number) => `Round ${n}`,
     go: 'Fight!',
     roundWin: (name: string) => `${name} wins the round!`,
@@ -22,5 +26,8 @@ export const TEXT = {
     shrinking: 'The arena is shrinking!',
     knockouts: (n: number) => `KOs ${n}`,
     firstTo: (n: number) => `First to ${n} round wins`,
+    ko: 'KO!',
+    hazard: { none: '', bumpers: 'Bumpers appear!', sweeper: 'Watch the sweeper!' },
+    power: { big: 'Big!', turbo: 'Turbo!', heavy: 'Heavy!', boom: 'Boom!' },
   },
 } as const;

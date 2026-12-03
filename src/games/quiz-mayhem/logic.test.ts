@@ -7,7 +7,7 @@ describe('content pack', () => {
   it('has unique ids, four parallel choices and a valid answer in both languages', () => {
     const ids = new Set(QUESTIONS.map((q) => q.id));
     expect(ids.size).toBe(QUESTIONS.length);
-    expect(QUESTIONS.length).toBeGreaterThanOrEqual(40);
+    expect(QUESTIONS.length).toBeGreaterThanOrEqual(200);
     for (const q of QUESTIONS) {
       expect(q.q.th.trim()).not.toBe('');
       expect(q.q.en.trim()).not.toBe('');
@@ -21,6 +21,14 @@ describe('content pack', () => {
 });
 
 describe('quiz rules', () => {
+  it('avoids recently asked questions, then brings back the oldest first', () => {
+    const recent = QUESTIONS.slice(0, QUESTIONS.length - 5).map((q) => q.id);
+    const fresh = new Set(QUESTIONS.slice(-5).map((q) => q.id));
+    const picked = pickQuestions(createRng(1), QUESTIONS, 8, recent);
+    expect(picked.slice(0, 5).every((q) => fresh.has(q.id))).toBe(true);
+    expect(picked.slice(5).map((q) => q.id)).toEqual(recent.slice(0, 3));
+  });
+
   it('picks distinct questions reproducibly', () => {
     const a = pickQuestions(createRng(3), QUESTIONS, 10);
     expect(new Set(a.map((q) => q.id)).size).toBe(10);

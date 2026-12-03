@@ -5,8 +5,13 @@ import { fadeAlpha } from './logic';
  * survives resizes, and can be undone or faded. One drawing finger at a time —
  * extra pointers (a resting palm) are ignored.
  */
+export const ERASER = 'eraser';
+
 export interface Stroke {
+  /** A colour, or ERASER (paints the background colour). */
   color: string;
+  /** Background fill instead of a line (undoable like a stroke, never fades). */
+  fill?: boolean;
   /** Width as a fraction of the canvas width. */
   size: number;
   points: number[];
@@ -88,6 +93,12 @@ export class DrawPad {
     this.redraw();
   }
 
+  /** Paint the background under the drawing. */
+  fillBackground(color: string): void {
+    this.strokes.push({ color, size: 0, points: [], at: this.now(), fill: true });
+    this.redraw();
+  }
+
   clear(): void {
     this.strokes = [];
     this.redraw();
@@ -100,16 +111,21 @@ export class DrawPad {
     const w = c.width;
     const h = c.height;
     g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#ffffff';
+    const now = this.now();
+    if (this.fadeMs)
+      this.strokes = this.strokes.filter((s) => s.fill || fadeAlpha(now - s.at, this.fadeMs!) > 0);
+    const bg = this.strokes.findLast((s) => s.fill)?.color ?? '#ffffff';
+    g.globalAlpha = 1;
+    g.fillStyle = bg;
     g.fillRect(0, 0, w, h);
     g.lineCap = 'round';
     g.lineJoin = 'round';
-    const now = this.now();
-    if (this.fadeMs) this.strokes = this.strokes.filter((s) => fadeAlpha(now - s.at, this.fadeMs!) > 0);
     for (const s of this.strokes) {
+      if (s.fill) continue;
       g.globalAlpha = this.fadeMs ? fadeAlpha(now - s.at, this.fadeMs) : 1;
-      g.strokeStyle = s.color;
-      g.fillStyle = s.color;
+      const color = s.color === ERASER ? bg : s.color;
+      g.strokeStyle = color;
+      g.fillStyle = color;
       g.lineWidth = s.size * w;
       const p = s.points;
       if (p.length === 2) {

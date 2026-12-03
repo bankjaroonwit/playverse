@@ -1,9 +1,12 @@
+import { PACK2, type Row } from './pack2';
+
 /**
  * Quiz Mayhem content pack v1 — family friendly (D-011), Thai and English.
  * `answer` is the index of the correct choice in BOTH languages (choices are parallel).
  * The game shuffles choice order at runtime, so the correct answer is often listed first here.
  */
-export type QuestionCategory = 'science' | 'nature' | 'world' | 'math' | 'everyday';
+export type QuestionCategory =
+  'science' | 'nature' | 'world' | 'math' | 'everyday' | 'thai' | 'food' | 'sports';
 
 export interface Question {
   id: string;
@@ -23,7 +26,7 @@ const Q = (
   answer: Question['answer'] = 0,
 ): Question => ({ id, category, q: { th, en }, choices: { th: choicesTh, en: choicesEn }, answer });
 
-export const QUESTIONS: Question[] = [
+const PACK1: Question[] = [
   // Science
   Q(
     'sci-jupiter',
@@ -443,3 +446,10 @@ export const QUESTIONS: Question[] = [
     ['East', 'West', 'South', 'North'],
   ),
 ];
+
+const split4 = (s: string) => s.split('|') as [string, string, string, string];
+const fromRow = ([id, category, th, en, cth, cen]: Row): Question =>
+  Q(id, category as QuestionCategory, th, en, split4(cth), split4(cen));
+
+/** All questions: pack v1 + pack v2. */
+export const QUESTIONS: Question[] = [...PACK1, ...PACK2.map(fromRow)];

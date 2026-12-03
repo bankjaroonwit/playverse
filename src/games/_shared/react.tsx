@@ -63,7 +63,9 @@ export function mountReact(
     pause: () => store.set({ phase: 'paused' }),
     resume: () => store.set({ phase: 'running' }),
     reset: () => store.set({ phase: 'ready', epoch: store.get().epoch + 1 }),
-    dispose: () => root.unmount(),
+    // dispose() is called from the platform's own React commit (GameHost unmounting);
+    // unmounting a second root synchronously there makes React warn about a race.
+    dispose: () => queueMicrotask(() => root.unmount()),
   };
 }
 

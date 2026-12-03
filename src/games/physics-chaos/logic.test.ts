@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARENA_RADIUS,
+  CHARGE_MS,
+  DASH_MAX,
+  DASH_MIN,
   MIN_ARENA_RADIUS,
+  assistAim,
+  dashSpeed,
+  powerSpot,
+  roundHazard,
+  soloHazard,
+  teetering,
   SHRINK_DELAY_S,
   SHRINK_DURATION_S,
   arenaRadiusAt,
@@ -89,5 +98,52 @@ describe('rounds and results', () => {
       for (const z of zones) expect(z.x === 0 || z.x + z.w === 1).toBe(true);
     }
     expect(buttonZones(1)[0]).toMatchObject({ w: 1, h: 1 });
+  });
+});
+
+describe('v2 controls and hazards', () => {
+  it('charges dash speed between min and max, turbo boosts it', () => {
+    expect(dashSpeed(0)).toBe(DASH_MIN);
+    expect(dashSpeed(CHARGE_MS * 5)).toBe(DASH_MAX);
+    expect(dashSpeed(CHARGE_MS / 2)).toBeCloseTo((DASH_MIN + DASH_MAX) / 2);
+    expect(dashSpeed(0, true)).toBeCloseTo(DASH_MIN * 1.35);
+  });
+
+  it('snaps aim to a nearby opponent only inside the cone', () => {
+    const self = { x: 0, y: 0 };
+    expect(assistAim(self, 0.3, [{ x: 5, y: 0 }])).toBeCloseTo(0);
+    expect(assistAim(self, 1.2, [{ x: 5, y: 0 }])).toBe(1.2);
+    // Picks the one closest in angle.
+    expect(
+      assistAim(self, 0.2, [
+        { x: 5, y: 0 },
+        { x: 5, y: 1.2 },
+      ]),
+    ).toBeCloseTo(Math.atan2(1.2, 5));
+  });
+
+  it('teeters only near the edge while moving outwards', () => {
+    expect(teetering({ x: 9, y: 0 }, { x: 2, y: 0 }, 10)).toBe(true);
+    expect(teetering({ x: 9, y: 0 }, { x: -2, y: 0 }, 10)).toBe(false);
+    expect(teetering({ x: 3, y: 0 }, { x: 2, y: 0 }, 10)).toBe(false);
+  });
+
+  it('keeps round 1 plain and honours the bumpers modifier', () => {
+    expect(roundHazard(1, 0.1, false)).toBe('none');
+    expect(roundHazard(2, 0.1, false)).toBe('sweeper');
+    expect(roundHazard(1, 0.1, true)).toBe('bumpers');
+    expect(soloHazard(0, false)).toBe('none');
+    expect(soloHazard(3, false)).toBe('bumpers');
+    expect(soloHazard(9, false)).toBe('sweeper');
+  });
+
+  it('places power-ups inside the platform', () => {
+    for (const [a, b] of [
+      [0, 1],
+      [0.5, 0.99],
+      [0.9, 0],
+    ] as const) {
+      expect(Math.hypot(powerSpot(a, b, 10).x, powerSpot(a, b, 10).y)).toBeLessThanOrEqual(5.5 + 1e-9);
+    }
   });
 });

@@ -15,9 +15,74 @@ export const MIN_ARENA_RADIUS = 4.5;
 /** Seconds before the platform starts shrinking, and how long it takes to reach the minimum. */
 export const SHRINK_DELAY_S = 15;
 export const SHRINK_DURATION_S = 20;
-export const SPIN_RAD_PER_S = 2.8;
-export const DASH_SPEED = 14;
+/** Slower than v1 (2.8) after play-testing: easier to time. */
+export const SPIN_RAD_PER_S = 1.9;
+/** A quick tap dashes at DASH_MIN; holding charges up to DASH_MAX over CHARGE_MS. */
+export const DASH_MIN = 8;
+export const DASH_MAX = 15;
+export const CHARGE_MS = 700;
 export const DASH_COOLDOWN_MS = 450;
+/** Aim assist: a dash snaps to the nearest opponent within this angle of the arrow. */
+export const ASSIST_ANGLE = 0.42;
+/** Outer band of the platform (fraction of radius) where fighters "teeter" and slow down. */
+export const EDGE_BAND = 0.86;
+export const POWER_DURATION_MS = 6000;
+export const POWER_EVERY_MS = 6500;
+
+export type PowerKind = 'big' | 'turbo' | 'heavy' | 'boom';
+export const POWER_KINDS: readonly PowerKind[] = ['big', 'turbo', 'heavy', 'boom'];
+export type Hazard = 'none' | 'bumpers' | 'sweeper';
+
+/** Dash speed from how long the button was held; turbo adds 35%. */
+export function dashSpeed(chargeMs: number, turbo = false): number {
+  const k = Math.min(1, Math.max(0, chargeMs / CHARGE_MS));
+  return (DASH_MIN + (DASH_MAX - DASH_MIN) * k) * (turbo ? 1.35 : 1);
+}
+
+/** Snap the dash direction to the closest-in-angle target inside the assist cone. */
+export function assistAim(self: Vec, aim: number, targets: readonly Vec[], maxAngle = ASSIST_ANGLE): number {
+  let best = aim;
+  let bestDiff = maxAngle;
+  for (const t of targets) {
+    const a = Math.atan2(t.y - self.y, t.x - self.x);
+    const d = Math.abs(wrapAngle(a - aim));
+    if (d <= bestDiff) {
+      bestDiff = d;
+      best = a;
+    }
+  }
+  return best;
+}
+
+/** True when a fighter is in the outer band and moving outwards (it gets extra grip). */
+export function teetering(pos: Vec, vel: Vec, arenaRadius: number): boolean {
+  const d = Math.hypot(pos.x, pos.y);
+  if (d < arenaRadius * EDGE_BAND) return false;
+  return pos.x * vel.x + pos.y * vel.y > 0;
+}
+
+/**
+ * Hazard for a multiplayer round: round 1 is plain so everyone learns the controls,
+ * then it varies. The "bumpers" modifier keeps bumpers in every round.
+ */
+export function roundHazard(round: number, roll: number, bumpersModifier: boolean): Hazard {
+  if (bumpersModifier) return round > 1 && roll < 0.5 ? 'sweeper' : 'bumpers';
+  if (round <= 1) return 'none';
+  return roll < 0.4 ? 'sweeper' : roll < 0.75 ? 'bumpers' : 'none';
+}
+
+/** Solo hazard grows with knockouts. */
+export function soloHazard(knockouts: number, bumpersModifier: boolean): Hazard {
+  if (knockouts >= 6) return 'sweeper';
+  return bumpersModifier || knockouts >= 3 ? 'bumpers' : 'none';
+}
+
+/** Random power-up spot inside the inner part of the platform. */
+export function powerSpot(r1: number, r2: number, arenaRadius: number): Vec {
+  const a = r1 * Math.PI * 2;
+  const d = Math.sqrt(r2) * arenaRadius * 0.55;
+  return { x: Math.cos(a) * d, y: Math.sin(a) * d };
+}
 
 /** Platform radius `t` seconds into a round (constant in solo). */
 export function arenaRadiusAt(t: number, shrinks: boolean): number {
@@ -97,7 +162,7 @@ export function soloResult(playerId: string, knockouts: number): GameResult {
  * Solo: the whole screen is the button.
  */
 export function buttonZones(count: number): ZoneRect[] {
-  const w = 0.2;
+  const w = 0.22;
   if (count === 1) return [{ index: 0, x: 0, y: 0, w: 1, h: 1, rotate: 0 }];
   if (count === 2)
     return [
