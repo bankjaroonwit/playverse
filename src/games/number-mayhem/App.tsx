@@ -43,6 +43,8 @@ function Play({ ctx, running, onScore, onEnd }: PlayProps) {
   // First target needs the first grid; pick it once.
   useEffect(() => {
     queueMicrotask(() => setTarget(solvableTarget(ctx.rng, grid, 0, mods.big)));
+    // The game clock keeps running across players' turns: count this run from now.
+    state.current.deadline = ctx.timer.now() + limit;
     const off = ctx.onFrame((_dt, now) => {
       const s = state.current;
       if (s.over) return;

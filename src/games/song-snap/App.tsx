@@ -27,10 +27,12 @@ const T = {
     ready: '▶ พร้อม!',
     listening: '🎧 ฟังดี ๆ…',
     whoGotIt: (p: number) => `ใครตอบถูก? แตะชื่อ (+${p} แต้ม)`,
+    shout: 'รู้แล้วตะโกนชื่อเพลงเลย! แล้วกดเฉลย',
+    reveal: '🎯 เฉลย!',
+    nobodyRight: 'ไม่มีใครตอบถูก',
     pick: (p: number) => `เพลงอะไร? (+${p} แต้ม)`,
     more: (s: number, p: number) => `▶ ฟัง ${s} วิ (${p} แต้ม)`,
     again: '↺ ฟังซ้ำ',
-    nobody: 'ไม่มีใครรู้ · เฉลย',
     giveUp: 'ไม่รู้ · เฉลย',
     gotIt: (name: string, p: number) => `${name} +${p} แต้ม!`,
     right: (p: number) => `ถูกต้อง! +${p} แต้ม`,
@@ -54,10 +56,12 @@ const T = {
     ready: '▶ Ready!',
     listening: '🎧 Listen…',
     whoGotIt: (p: number) => `Who got it? Tap them (+${p})`,
+    shout: 'Shout the title, then tap Reveal!',
+    reveal: '🎯 Reveal!',
+    nobodyRight: 'Nobody got it right',
     pick: (p: number) => `Which song? (+${p})`,
     more: (s: number, p: number) => `▶ Hear ${s} s (${p} pts)`,
     again: '↺ Replay',
-    nobody: 'Nobody knows · reveal',
     giveUp: 'No idea · reveal',
     gotIt: (name: string, p: number) => `${name} +${p}!`,
     right: (p: number) => `Correct! +${p}`,
@@ -153,6 +157,12 @@ export function SongSnap({ ctx, life }: GameAppProps) {
       ctx.haptics.vibrate(wrong ? 'error' : 'light');
       setOutcome({ points: 0, wrong });
     }
+    setStep('reveal');
+  };
+
+  /** Group mode: show the answer first; points are given after, so nobody can claim early. */
+  const reveal = () => {
+    setOutcome(null);
     setStep('reveal');
   };
 
@@ -254,6 +264,64 @@ export function SongSnap({ ctx, life }: GameAppProps) {
               ))}
             </div>
           ) : (
+            <>
+              <div style={{ color: SOFT, maxWidth: 300 }}>{t.shout}</div>
+              <button
+                type="button"
+                style={{ ...btn(PINK, '#fff'), fontSize: 24, padding: '12px 28px' }}
+                onClick={reveal}
+              >
+                {t.reveal}
+              </button>
+            </>
+          )}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button type="button" style={{ ...small, background: SUN }} onClick={more}>
+              {stage < CLIP_STAGES.length - 1
+                ? t.more(CLIP_STAGES[stage + 1]!, STAGE_POINTS[stage + 1]!)
+                : t.again}
+            </button>
+            {solo && (
+              <button type="button" style={small} onClick={() => award(null)}>
+                {t.giveUp}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {step === 'reveal' && (
+        <>
+          {outcome && (
+            <Title size={26}>
+              {winner
+                ? solo
+                  ? t.right(outcome!.points)
+                  : t.gotIt(winner.name, outcome!.points)
+                : outcome?.wrong
+                  ? t.wrong
+                  : solo
+                    ? t.giveUp
+                    : t.nobodyGot}
+            </Title>
+          )}
+          {preview.artwork && (
+            <img
+              src={preview.artwork}
+              alt=""
+              width={150}
+              height={150}
+              style={{ borderRadius: 14, border: `3px solid ${INK}` }}
+            />
+          )}
+          <div>
+            <div style={{ fontFamily: DISPLAY, fontSize: 26 }}>{song.title}</div>
+            <div style={{ color: SOFT }}>
+              {song.artist}
+              {song.year ? ` · ${song.year}` : ''}
+            </div>
+          </div>
+          {!outcome ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
               <b>{t.whoGotIt(STAGE_POINTS[stage]!)}</b>
               <div
@@ -278,58 +346,20 @@ export function SongSnap({ ctx, life }: GameAppProps) {
                   </button>
                 ))}
               </div>
+              <button type="button" style={small} onClick={() => award(null)}>
+                {t.nobodyRight}
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" style={small} onClick={() => void player.playOn().catch(() => undefined)}>
+                {t.listenOn}
+              </button>
+              <button type="button" style={btn(PINK, '#fff')} onClick={next}>
+                {round + 1 >= rounds ? t.finish : t.next}
+              </button>
             </div>
           )}
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-            <button type="button" style={{ ...small, background: SUN }} onClick={more}>
-              {stage < CLIP_STAGES.length - 1
-                ? t.more(CLIP_STAGES[stage + 1]!, STAGE_POINTS[stage + 1]!)
-                : t.again}
-            </button>
-            <button type="button" style={small} onClick={() => award(null)}>
-              {solo ? t.giveUp : t.nobody}
-            </button>
-          </div>
-        </>
-      )}
-
-      {step === 'reveal' && (
-        <>
-          <Title size={26}>
-            {winner
-              ? solo
-                ? t.right(outcome!.points)
-                : t.gotIt(winner.name, outcome!.points)
-              : outcome?.wrong
-                ? t.wrong
-                : solo
-                  ? t.giveUp
-                  : t.nobodyGot}
-          </Title>
-          {preview.artwork && (
-            <img
-              src={preview.artwork}
-              alt=""
-              width={150}
-              height={150}
-              style={{ borderRadius: 14, border: `3px solid ${INK}` }}
-            />
-          )}
-          <div>
-            <div style={{ fontFamily: DISPLAY, fontSize: 26 }}>{song.title}</div>
-            <div style={{ color: SOFT }}>
-              {song.artist}
-              {song.year ? ` · ${song.year}` : ''}
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button type="button" style={small} onClick={() => void player.playOn().catch(() => undefined)}>
-              {t.listenOn}
-            </button>
-            <button type="button" style={btn(PINK, '#fff')} onClick={next}>
-              {round + 1 >= rounds ? t.finish : t.next}
-            </button>
-          </div>
           {preview.link && (
             <a href={preview.link} target="_blank" rel="noreferrer" style={{ fontSize: 13, color: SOFT }}>
               {t.apple}

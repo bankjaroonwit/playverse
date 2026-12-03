@@ -89,6 +89,8 @@ function Play({ ctx, running, onScore, onEnd }: PlayProps) {
   const [solvedCount, setSolvedCount] = useState(0);
 
   useEffect(() => {
+    // The game clock keeps running across players' turns: count this run from now.
+    state.current.deadline = ctx.timer.now() + limit;
     const off = ctx.onFrame((_dt, now) => {
       const s = state.current;
       if (s.over) return;

@@ -13,6 +13,7 @@ import type { GameAppProps } from '../_shared/react';
 import { songPool, type Song, type SongFilter } from '../_shared/songs';
 import { DISPLAY, INK, PAPER, PINK, SOFT, SUN, Title, btn, center, shell } from '../_shared/ui';
 import { ClipPlayer, lookupPreviews, type Preview } from '../_shared/itunes';
+import { fetchLyrics, lyricsSearchUrl } from '../_shared/lyrics';
 
 /** How the DJ must deliver the lyrics this round (no singing the tune!). */
 const STYLES = {
@@ -56,6 +57,11 @@ const T = {
     next: 'เพลงต่อไป ➜',
     offline: 'เปิดเพลงไม่ได้ (ไม่มีอินเทอร์เน็ต) แต่เล่นต่อได้ปกติ',
     blocked: 'เพลงนี้ไม่มีตัวอย่างให้ฟัง',
+    lyrics: 'เนื้อเพลง (ดีเจดูคนเดียว)',
+    lyricsLoading: 'กำลังโหลดเนื้อเพลง…',
+    lyricsMissing: 'หาเนื้อเพลงในฐานข้อมูลไม่เจอ',
+    lyricsOffline: 'โหลดเนื้อเพลงไม่ได้ (ไม่มีอินเทอร์เน็ต)',
+    lyricsSearch: '🔎 ค้นหาเนื้อเพลงในเว็บ',
   },
   en: {
     howTo:
@@ -76,6 +82,11 @@ const T = {
     next: 'Next song ➜',
     offline: 'Can’t play the song (no internet) — the game still works',
     blocked: 'No preview for this song',
+    lyrics: 'Lyrics (DJ only)',
+    lyricsLoading: 'Loading lyrics…',
+    lyricsMissing: 'No lyrics found in the database',
+    lyricsOffline: 'Couldn’t load lyrics (no internet)',
+    lyricsSearch: '🔎 Search the lyrics on the web',
   },
 };
 
@@ -234,6 +245,16 @@ export function LyricGuess({ ctx, life }: GameAppProps) {
           <div style={{ fontFamily: DISPLAY, fontSize: 18 }}>{style}</div>
         </div>
       )}
+      {step !== 'reveal' && (
+        <Lyrics
+          key={song.itunes}
+          title={song.title}
+          artist={song.artist}
+          locale={ctx.locale}
+          t={t}
+          tall={step === 'brief'}
+        />
+      )}
       {step === 'brief' && (
         <>
           <button type="button" style={btn(PINK, '#fff')} onClick={begin}>
@@ -303,6 +324,74 @@ export function LyricGuess({ ctx, life }: GameAppProps) {
             {t.next}
           </button>
         </>
+      )}
+    </div>
+  );
+}
+
+/** The DJ's lyrics sheet (fetched at play time; see _shared/lyrics.ts). */
+function Lyrics({
+  title,
+  artist,
+  locale,
+  t,
+  tall,
+}: {
+  title: string;
+  artist: string;
+  locale: 'th' | 'en';
+  t: (typeof T)['th'];
+  tall: boolean;
+}) {
+  const [text, setText] = useState<string | null | undefined>(undefined);
+  const [offline, setOffline] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetchLyrics(title, artist)
+      .then((l) => alive && setText(l))
+      .catch(() => {
+        if (!alive) return;
+        setOffline(true);
+        setText(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [title, artist]);
+  return (
+    <div
+      style={{
+        width: 'min(94vw, 420px)',
+        flex: '1 1 auto',
+        minHeight: tall ? 160 : 120,
+        maxHeight: tall ? '42%' : '34%',
+        overflowY: 'auto',
+        background: '#fff',
+        border: `2px solid ${INK}`,
+        borderRadius: 14,
+        padding: '8px 12px',
+        textAlign: 'center',
+        fontSize: 15,
+        lineHeight: 1.55,
+        whiteSpace: 'pre-line',
+      }}
+    >
+      <div style={{ fontSize: 12, color: SOFT, marginBottom: 4 }}>{t.lyrics}</div>
+      {text === undefined && <div style={{ color: SOFT }}>{t.lyricsLoading}</div>}
+      {text && <div>{text}</div>}
+      {text === null && (
+        <div style={{ color: SOFT }}>
+          {offline ? t.lyricsOffline : t.lyricsMissing}
+          <br />
+          <a
+            href={lyricsSearchUrl(title, artist, locale)}
+            target="_blank"
+            rel="noreferrer"
+            style={{ color: PINK }}
+          >
+            {t.lyricsSearch}
+          </a>
+        </div>
       )}
     </div>
   );

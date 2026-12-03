@@ -12,6 +12,7 @@ import {
   replacementSong,
   soloChoices,
 } from './music';
+import { bestLyrics } from './lyrics';
 import { SONGS, songPool } from './songs';
 
 describe('song catalogue', () => {
@@ -84,5 +85,29 @@ describe('music game rules', () => {
     expect(c).toHaveLength(4);
     expect(c.filter((s) => s.itunes === answer.itunes)).toHaveLength(1);
     expect(new Set(c.map((s) => s.itunes)).size).toBe(4);
+  });
+});
+
+describe('lyrics picker', () => {
+  const r = (trackName: string, artistName: string, plainLyrics: string | null) => ({
+    trackName,
+    artistName,
+    plainLyrics,
+  });
+
+  it('prefers the matching title by the right artist', () => {
+    const results = [
+      r('Song A', 'Someone Else', 'wrong artist'),
+      r('Song A (Live)', 'The Band', 'live version'),
+      r('Song A', 'The Band', 'right one'),
+    ];
+    expect(bestLyrics(results, 'Song A', 'The Band ft. Guest')).toBe('right one');
+  });
+
+  it('falls back to the same title by anyone, and null when nothing matches', () => {
+    expect(bestLyrics([r('Song A', 'Other', 'fallback')], 'Song A', 'Thai Name')).toBe('fallback');
+    expect(
+      bestLyrics([r('Song B', 'The Band', 'nope'), r('Song A', 'The Band', null)], 'Song A', 'The Band'),
+    ).toBeNull();
   });
 });
