@@ -1,0 +1,53 @@
+# PLAYVERSE
+
+> **ONE PHONE. MANY PLAYERS. TOTAL CHAOS.**
+
+PLAYVERSE คือ Web Game Hub แบบ mobile-first สำหรับเล่นปาร์ตี้กับเพื่อนบน **มือถือเครื่องเดียว** มีมินิเกม 20 เกม รองรับ 1–8 คน (แต่ละเกมกำหนดจำนวนเอง) เล่นได้ทั้งแบบส่งมือถือต่อกัน (Pass & Play) และแบบเล่นพร้อมกันบนจอเดียว ไม่มีระบบออนไลน์ ไม่ต้องสมัครบัญชี และเล่นออฟไลน์ได้หลังติดตั้ง
+
+## สถานะปัจจุบัน
+
+**Stage 1 — Foundation: สร้างเสร็จแล้ว รอ product owner อนุมัติ**
+
+สิ่งที่มีแล้ว: โครงแอป, ระบบดีไซน์, เมนูนำทาง, routing ครบ 10 หน้า, ระบบสองภาษา (ไทย/อังกฤษ), Game Registry / Contract / Loader / Lifecycle / GameHost และเกมทดสอบสำหรับนักพัฒนา
+ยังไม่มีเกมจริง (เริ่มใน Stage 3) หน้าที่ระบบยังไม่มาจะแสดงป้ายบอกว่าฟีเจอร์มาใน Stage ไหน
+
+## วิธีรัน
+
+ต้องมี Node.js 22 ขึ้นไป
+
+```powershell
+npm install
+```
+
+```powershell
+npm run dev
+```
+
+เปิด http://localhost:5173 บนคอมพิวเตอร์ ถ้าจะลองบนมือถือที่ต่อ Wi-Fi วงเดียวกัน ให้ใช้ที่อยู่ `Network:` ที่ terminal แสดง
+
+| คำสั่ง | ทำอะไร |
+|---|---|
+| `npm run dev` | dev server (เปิดให้เครื่องในวง LAN เข้าได้) |
+| `npm run build` | ตรวจ type แล้ว build เวอร์ชันจริงลง `dist/` |
+| `npm test` | unit test (Vitest) |
+| `npm run lint` | ESLint รวมกฎขอบเขตการ import ของเกม |
+| `npm run typecheck` | ตรวจ type อย่างเดียว |
+
+เกมทดสอบ (Lifecycle Lab, Landscape Probe, Broken Probe) แสดงเฉพาะตอน `npm run dev` หรือ build ด้วย `VITE_DEV_GAMES=1`
+
+## เอกสาร
+
+| เอกสาร | เนื้อหา |
+|---|---|
+| [PROJECT_OVERVIEW.md](docs/PROJECT_OVERVIEW.md) | ตัวตนของโปรดักต์ ประสบการณ์หลัก และรายชื่อ 20 เกม |
+| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | โครงสร้างระบบ ระบบย่อย และโครงสร้างโฟลเดอร์ |
+| [GAME_CONTRACT.md](docs/GAME_CONTRACT.md) | สัญญาระหว่างแพลตฟอร์มกับเกม (manifest, lifecycle, ผลลัพธ์) |
+| [LOCAL_MULTIPLAYER.md](docs/LOCAL_MULTIPLAYER.md) | การเล่นหลายคนบนเครื่องเดียว ข้อจำกัด multi-touch และข้อจำกัดของอุปกรณ์ |
+| [UX_SPECIFICATION.md](docs/UX_SPECIFICATION.md) | หน้าต่าง ๆ flow การใช้งาน และแนวทางดีไซน์ |
+| [TECH_STACK.md](docs/TECH_STACK.md) | เทคโนโลยีที่เลือก เวอร์ชัน และเหตุผล |
+| [DEVELOPMENT_ROADMAP.md](docs/DEVELOPMENT_ROADMAP.md) | ขั้นตอนการพัฒนาและเกณฑ์ผ่านของแต่ละขั้น |
+| [DECISIONS.md](docs/DECISIONS.md) | บันทึกการตัดสินใจ และเรื่องที่ยังรอตัดสินใจ |
+
+## ค่าใช้จ่าย
+
+ทุกอย่างใช้เครื่องมือฟรีและโอเพนซอร์ส ไม่มี backend ไม่มี API แบบเสียเงิน

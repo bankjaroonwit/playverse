@@ -1,0 +1,78 @@
+import { useParams } from 'react-router';
+import { registry } from '@/app/registry';
+import { MODES } from '@/core/game/contract';
+import { useI18n } from '@/core/i18n';
+import { Badge, ButtonLink, CATEGORY_STYLE, Card, Icon } from '@/ui';
+import { PageHeader } from './PageHeader';
+
+export default function GameDetailsPage() {
+  const { id = '' } = useParams();
+  const { t, l } = useI18n();
+  const game = registry.get(id);
+
+  if (!game) {
+    return (
+      <div>
+        <PageHeader title={t.details.notFound} back />
+        <ButtonLink to="/library" variant="secondary">
+          {t.results.toLibrary}
+        </ButtonLink>
+      </div>
+    );
+  }
+
+  const cat = CATEGORY_STYLE[game.category];
+  const [minS, maxS] = game.sessionLengthSec;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <PageHeader title={l(game.name)} back />
+      <Card
+        className="flex items-center justify-center py-10 text-8xl"
+        style={{ backgroundColor: `${cat.hex}26` }}
+      >
+        {game.emoji}
+      </Card>
+      <div className="flex flex-wrap gap-2">
+        <Badge color={cat.hex}>
+          {cat.emoji} {t.category[game.category]}
+        </Badge>
+        {game.dev && <Badge className="bg-ink text-white">{t.common.devOnly}</Badge>}
+      </div>
+      <p className="text-lg">{l(game.description)}</p>
+
+      <Card className="grid gap-3 shadow-none">
+        <div>
+          <h2 className="text-sm text-ink-soft">{t.details.modes}</h2>
+          <ul className="mt-1 flex flex-wrap gap-2">
+            {MODES.filter((m) => game.modes[m]).map((m) => {
+              const s = game.modes[m]!;
+              return (
+                <li key={m} className="rounded-pill bg-surface-2 px-3 py-1 text-sm">
+                  {t.mode[m]} · {t.common.players(s.minPlayers, s.maxPlayers)}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+        <div className="flex gap-8">
+          <div>
+            <h2 className="text-sm text-ink-soft">{t.details.orientations}</h2>
+            <p>{game.orientations.map((o) => t.orientation[o]).join(' / ')}</p>
+          </div>
+          <div>
+            <h2 className="text-sm text-ink-soft">{t.details.length}</h2>
+            <p className="inline-flex items-center gap-1">
+              <Icon name="clock" size={18} />
+              {t.common.minutes(Math.max(1, Math.round(minS / 60)), Math.max(1, Math.round(maxS / 60)))}
+            </p>
+          </div>
+        </div>
+      </Card>
+
+      <ButtonLink to={`/play/${game.id}`} size="lg" icon="play" block>
+        {t.common.play}
+      </ButtonLink>
+    </div>
+  );
+}

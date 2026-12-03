@@ -1,0 +1,75 @@
+# PROJECT OVERVIEW
+
+## 1. ตัวตนของโปรดักต์
+
+- **ชื่อ:** PLAYVERSE
+- **Tagline:** ONE PHONE. MANY PLAYERS. TOTAL CHAOS.
+- **ประเภท:** Mobile-first Web Game Hub / Local Party Gaming Platform
+- **หลักการสุดท้าย:** ที่ที่คนรวมตัวกันรอบมือถือเครื่องเดียวแล้วสนุกด้วยกัน — เข้าใจง่าย เริ่มเร็ว ตลก แข่งได้เมื่ออยากแข่ง คาดเดาไม่ได้แต่ยังยุติธรรม
+
+ประสบการณ์หลัก 3 แบบ (เรียงตามความสำคัญ):
+
+1. **Party & Friends** — ตัวตนหลักของโปรดักต์
+2. **Competitive** — คะแนน ทัวร์นาเมนต์ ความสำเร็จ (achievements)
+3. **Casual & Chaos** — เกมสั้น ตลก คาดเดาไม่ได้
+
+ต้องไม่รู้สึกเหมือนแคตตาล็อกเกมทั่วไป
+
+## 2. ข้อกำหนดที่ห้ามเปลี่ยน
+
+| หัวข้อ | ข้อกำหนด |
+|---|---|
+| แพลตฟอร์ม | เว็บแอปบนเบราว์เซอร์, mobile-first, รองรับเดสก์ท็อป, responsive, PWA, สัมผัสเป็นหลัก |
+| ธีม | Light theme เป็นค่าเริ่มต้น |
+| ภาษา | ไทย (หลัก) และอังกฤษ — ดู [DECISIONS.md](DECISIONS.md) D-002 |
+| ผู้เล่น | เล่นคนเดียวได้ และเล่นหลายคน 2–8 คน **บนมือถือเครื่องเดียว** แต่ละเกมกำหนดช่วงจำนวนผู้เล่นต่อโหมดเอง |
+| โหมด | Pass & Play (ผลัดตา), Same-screen (พร้อมกันบนจอเดียว), Hybrid |
+| ห้ามมี | Online matchmaking, ห้องออนไลน์, sync ระยะไกล, บัญชีบังคับ |
+| ออฟไลน์ | หลังแคชแอปแล้ว การเล่นหลักต้องไม่ต้องใช้อินเทอร์เน็ต |
+| แนวจอ | ทั้งแนวตั้งและแนวนอน — **แต่ละเกมประกาศแนวที่รองรับเอง** |
+| คลังเกม | 20 เกมที่ต่างกันจริงในรุ่นแรก และเพิ่มเกมได้โดยไม่ต้องแก้แกนกลาง |
+
+## 3. ประสบการณ์หลักของแพลตฟอร์ม
+
+**A. Party & Friends:** ตั้งผู้เล่นได้เร็ว, ผู้เล่นขาจร (guest), ชื่อ/อวาตาร์/สีประจำตัว, หน้าส่งมือถือระหว่างตา, การควบคุมบนจอเดียวกัน, รีแมตช์ทันที, ปาร์ตี้หลายเกมต่อเนื่อง
+
+**B. Competitive:** ตารางคะแนน, high score ต่อเกม, ประวัติการเล่น, โหมดทัวร์นาเมนต์, คะแนนรวมข้ามเกม, achievements, ประกาศผู้ชนะ
+
+**C. Casual & Chaos:** Instant Play, สุ่มเกม, Daily Challenge, ตัวปรับกติกาแบบสุ่ม (modifiers), เกมสั้น, เริ่มใหม่ง่าย, หาเกมตามหมวดได้
+
+## 4. คลังเกม 20 เกม
+
+ตารางด้านล่างคือ **ร่างเบื้องต้น** ของโหมดและแนวจอ ค่าจริงจะยืนยันตอนออกแบบกติกาของแต่ละเกม และบันทึกไว้ใน manifest ของเกมนั้น ช่วงจำนวนผู้เล่นแบบ same-screen ต้องไม่เกินเพดานใน [LOCAL_MULTIPLAYER.md](LOCAL_MULTIPLAYER.md)
+
+| # | เกม | หมวด | แก่นการเล่น | โหมดที่คาดไว้ (ร่าง) | แนวจอ (ร่าง) |
+|---|---|---|---|---|---|
+| 1 | Physics Chaos | Chaos & Physics | ควบคุมตัวละครฟิสิกส์ที่คุมยาก | Solo, Same-screen | แนวนอน |
+| 2 | Falling Floor | Chaos & Physics | พื้นหายไปเรื่อย ๆ เอาตัวรอด | Solo, Same-screen | แนวนอน |
+| 3 | Obstacle Panic | Chaos & Physics | อุปสรรคสุ่ม วัดรีเฟล็กซ์ | Solo, Pass & Play | ทั้งสองแนว |
+| 4 | Unstable Tower | Chaos & Physics | ซ้อนของให้สมดุล | Solo, Pass & Play | แนวตั้ง |
+| 5 | Draw & Guess | Party & Social | ผลัดกันวาด คนอื่นทาย | Hybrid | แนวตั้ง |
+| 6 | Quiz Mayhem | Party & Social | ควิซ จับเวลา + modifiers ตลก ๆ | Same-screen, Pass & Play | ทั้งสองแนว |
+| 7 | Bluff It | Party & Social | หลอกกัน ทาย จับโกหก | Pass & Play / Hybrid | แนวตั้ง |
+| 8 | Hot Potato | Party & Social | ส่งมือถือต่อกันแข่งกับเวลา | Pass & Play | แนวตั้ง |
+| 9 | Reaction Rush | Skill & Reflex | วัดเวลาตอบสนอง | Solo, Same-screen, Pass & Play | ทั้งสองแนว |
+| 10 | Aim Panic | Skill & Reflex | แตะเป้าให้แม่นในเวลาจำกัด | Solo, Pass & Play | ทั้งสองแนว |
+| 11 | Dodge Master | Skill & Reflex | หลบสิ่งกีดขวาง เอาตัวรอด | Solo, Pass & Play | แนวตั้ง |
+| 12 | Perfect Stack | Skill & Reflex | ซ้อนให้ตรงด้วยจังหวะ | Solo, Pass & Play | แนวตั้ง |
+| 13 | Number Mayhem | Brain & Puzzle | รวมตัวเลข ไต่ high score | Solo, Pass & Play | แนวตั้ง |
+| 14 | Memory Flip | Brain & Puzzle | จับคู่การ์ดความจำ ผลัดตา | Solo, Pass & Play | ทั้งสองแนว |
+| 15 | Word Scramble | Brain & Puzzle | เรียงคำใหม่แข่งกับเวลา | Solo, Pass & Play | แนวตั้ง |
+| 16 | Logic Trap | Brain & Puzzle | ปริศนาตรรกะ คำใบ้หลอก | Solo, Pass & Play | แนวตั้ง |
+| 17 | Random Disaster | Weird & Random | เหตุการณ์สุ่ม กติกาเปลี่ยนกลางเกม | Solo, Same-screen | แนวนอน |
+| 18 | One Wrong Choice | Weird & Random | เลือกผิดครั้งเดียวจบ | Solo, Pass & Play | แนวตั้ง |
+| 19 | Rage Quit | Weird & Random | platformer ยากแบบแม่นยำ | Solo, Pass & Play | แนวนอน |
+| 20 | Clickageddon | Weird & Random | กดสะสม อัปเกรด modifiers วุ่นวาย | Solo, Same-screen (ยังรอตัดสิน) | แนวตั้ง |
+
+ข้อกำหนดของทุกเกม: ต้องมี gameplay loop กติกา การให้คะแนน feedback และความน่าเล่นซ้ำเป็นของตัวเอง ห้ามเป็น placeholder ห้ามเป็นเกมเดียวกันที่แค่เปลี่ยนหน้าตา
+
+ข้อควรระวังเรื่องความคล้าย: Number Mayhem (แนวรวมตัวเลข) และ Perfect Stack (แนวซ้อนตึก) เป็นกลไกแนวเกมทั่วไปที่ใช้ได้ แต่ต้องมีหน้าตา กติกาพิเศษ และเอกลักษณ์ของตัวเอง ไม่ลอกงานภาพหรือเลย์เอาต์ของเกมใดเกมหนึ่ง
+
+## 5. นอกขอบเขต (รุ่นแรก)
+
+- การเล่นออนไลน์ทุกรูปแบบ
+- Backend, ระบบบัญชี, cloud sync
+- การซื้อในแอปหรือโฆษณา
