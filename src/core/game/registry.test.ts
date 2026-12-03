@@ -45,6 +45,16 @@ describe('validateManifest', () => {
     };
     expect(validateManifest(m)).toHaveLength(1);
   });
+
+  it('requires setting and modifier text in both languages', () => {
+    const half = { th: 'ไทย', en: '' };
+    const m = {
+      ...valid,
+      settings: [{ id: 's', label: half, options: [{ value: 'a', label: half }], default: 'a' }],
+      modifiers: [{ id: 'x', name: valid.name, description: half }],
+    };
+    expect(validateManifest(m)).toHaveLength(3);
+  });
 });
 
 describe('supports', () => {

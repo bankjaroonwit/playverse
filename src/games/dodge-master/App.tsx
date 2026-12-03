@@ -213,7 +213,11 @@ function Play({ ctx, player, running, onScore, onEnd }: PlayProps) {
     <canvas
       ref={canvas}
       onPointerDown={(e) => {
-        e.currentTarget.setPointerCapture?.(e.pointerId);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          /* the pointer may already be gone (very quick tap); steering still works */
+        }
         move(e);
       }}
       onPointerMove={(e) => (e.buttons !== 0 || e.pointerType === 'touch' ? move(e) : undefined)}

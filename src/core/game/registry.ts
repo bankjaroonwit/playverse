@@ -43,8 +43,16 @@ export function validateManifest(m: GameManifest): string[] {
   const [lo, hi] = m.sessionLengthSec;
   if (!(lo > 0 && hi >= lo)) at('sessionLengthSec must be [min > 0, max >= min]');
 
+  const bilingual = (t: { th?: string; en?: string } | undefined) => !!t?.th?.trim() && !!t.en?.trim();
   for (const s of m.settings ?? []) {
     if (!s.options.some((o) => o.value === s.default)) at(`setting "${s.id}" default is not an option`);
+    if (!bilingual(s.label)) at(`setting "${s.id}" label needs both th and en`);
+    for (const o of s.options)
+      if (!bilingual(o.label)) at(`setting "${s.id}" option "${o.value}" needs both th and en`);
+  }
+  for (const mod of m.modifiers ?? []) {
+    if (!bilingual(mod.name) || !bilingual(mod.description))
+      at(`modifier "${mod.id}" needs name and description in both th and en`);
   }
   return errors;
 }
