@@ -2,6 +2,9 @@ import type { GameResult } from '@/core/game/contract';
 import { getDb } from './db';
 import {
   HIGH_SCORE_LIMIT,
+  type DailyEntry,
+  type DailyRecord,
+  type TournamentRecord,
   type HighScoreEntry,
   type HighScoreTable,
   type HistoryEntry,
@@ -90,5 +93,65 @@ export const highScoresRepo = {
     await tx.store.put(table);
     await tx.done;
     return best;
+  },
+};
+
+export const tournamentsRepo = {
+  async put(t: TournamentRecord): Promise<void> {
+    await (await getDb()).put('tournaments', t);
+  },
+  async get(id: string): Promise<TournamentRecord | undefined> {
+    return (await getDb()).get('tournaments', id);
+  },
+  /** Newest first. */
+  async all(): Promise<TournamentRecord[]> {
+    const all = await (await getDb()).getAll('tournaments');
+    return all.sort((a, b) => b.createdAt - a.createdAt);
+  },
+  async remove(id: string): Promise<void> {
+    await (await getDb()).delete('tournaments', id);
+  },
+};
+
+/** Keep one entry per player (profile id, or name for guests) with their best score. */
+export function mergeDailyEntry(record: DailyRecord, entry: DailyEntry): boolean {
+  const same = (e: DailyEntry) =>
+    entry.profileId ? e.profileId === entry.profileId : !e.profileId && e.name === entry.name;
+  const better = (a: number, b: number) => (record.lowerIsBetter ? a < b : a > b);
+  const i = record.entries.findIndex(same);
+  if (i >= 0 && !better(entry.score, record.entries[i]!.score)) return false;
+  if (i >= 0) record.entries.splice(i, 1);
+  record.entries.push(entry);
+  record.entries.sort((a, b) => (record.lowerIsBetter ? a.score - b.score : b.score - a.score));
+  return true;
+}
+
+export const dailyRepo = {
+  async get(date: string): Promise<DailyRecord | undefined> {
+    return (await getDb()).get('daily', date);
+  },
+  async all(): Promise<DailyRecord[]> {
+    return (await getDb()).getAll('daily');
+  },
+  /** Record a Daily Challenge score; returns true if it is the player's new best for the day. */
+  async record(
+    date: string,
+    gameId: string,
+    result: Pick<GameResult, 'lowerIsBetter' | 'scoreUnit'>,
+    entry: DailyEntry,
+  ): Promise<boolean> {
+    const db = await getDb();
+    const tx = db.transaction('daily', 'readwrite');
+    const rec: DailyRecord = (await tx.store.get(date)) ?? {
+      date,
+      gameId,
+      lowerIsBetter: !!result.lowerIsBetter,
+      scoreUnit: result.scoreUnit,
+      entries: [],
+    };
+    const improved = Number.isFinite(entry.score) && mergeDailyEntry(rec, entry);
+    if (improved) await tx.store.put(rec);
+    await tx.done;
+    return improved;
   },
 };

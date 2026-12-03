@@ -1,17 +1,24 @@
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { registry } from '@/app/registry';
 import { useI18n } from '@/core/i18n';
 import { getOrientation } from '@/core/orientation';
 import { colorById } from '@/core/players';
+import { tournamentsRepo, type TournamentRecord } from '@/core/storage';
+import { fitsPlayerCount } from '@/core/session';
+import { DailyCard } from '@/features/daily-challenge/DailyCard';
 import { useRecentHistory } from '@/features/history/useHistory';
 import { GameCard } from '@/features/library/GameCard';
 import { useRosterPlayers } from '@/features/players/useRosterPlayers';
 import { pickQuickGame, quickSession } from '@/features/quickplay/quickStart';
 import { useSession } from '@/stores/session';
-import { Avatar, Button, Card, Icon, StageNotice } from '@/ui';
+import { Avatar, Button, ButtonLink, Card, Icon, StageNotice } from '@/ui';
 
 /** Day number at app load: the featured game rotates daily. */
 const TODAY = Math.floor(Date.now() / 86_400_000);
+
+/** Event-time helper (outside the component so render stays pure). */
+const randomItem = <T,>(list: readonly T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
 
 export default function HomePage() {
   const { t, l } = useI18n();
@@ -24,6 +31,18 @@ export default function HomePage() {
   const choices = useSession((s) => s.choices);
   const startSession = useSession((s) => s.start);
   const recent = useRecentHistory(5);
+  const [ongoing, setOngoing] = useState<TournamentRecord | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    void tournamentsRepo
+      .all()
+      .then((all) => alive && setOngoing(all.find((x) => x.finishedAt === null) ?? null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   /** Quick Play: random game that fits the current players and orientation, straight into play. */
   const quickPlay = () => {
@@ -35,8 +54,11 @@ export default function HomePage() {
     navigate(`/play/${pick.id}`);
   };
 
+  /** Random game: one the current players can play together when there is a roster. */
   const randomGame = () => {
-    const pick = games[Math.floor(Math.random() * games.length)];
+    const fitting = roster.length ? realGames.filter((g) => fitsPlayerCount(g, roster.length)) : [];
+    const pool = fitting.length ? fitting : realGames.length ? realGames : games;
+    const pick = randomItem(pool);
     if (pick) navigate(`/games/${pick.id}`);
   };
 
@@ -74,6 +96,21 @@ export default function HomePage() {
         </div>
       </Card>
 
+      {ongoing && (
+        <Card className="flex items-center gap-3 bg-surface-2">
+          <span className="text-4xl">🏟️</span>
+          <div className="min-w-0 flex-1">
+            <p className="font-display text-lg">{t.home.tournamentOngoing}</p>
+            <p className="text-sm text-ink-soft">
+              {t.tournament.summary(ongoing.matches.length, ongoing.players.length)}
+            </p>
+          </div>
+          <ButtonLink to="/tournament" icon="play">
+            {t.home.tournamentContinue}
+          </ButtonLink>
+        </Card>
+      )}
+
       {realGames.length === 0 && (
         <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink-soft">{t.home.noGamesYet}</p>
       )}
@@ -89,7 +126,7 @@ export default function HomePage() {
         <h2 className="mb-3 flex items-center gap-2 text-2xl">
           <Icon name="trophy" /> {t.home.dailyChallenge}
         </h2>
-        <StageNotice stage={5} />
+        <DailyCard />
       </section>
 
       <section>

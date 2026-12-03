@@ -1,12 +1,14 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { registry } from '@/app/registry';
 import { useI18n } from '@/core/i18n';
 import { formatScore } from '@/core/score';
 import { playSound } from '@/core/services';
+import { tournamentsRepo, type TournamentRecord } from '@/core/storage';
+import { achievementById } from '@/features/achievements/achievements';
 import { useSession } from '@/stores/session';
 import { useSettings } from '@/stores/settings';
-import { Avatar, Button, ButtonLink, Card, Shape } from '@/ui';
+import { Avatar, Badge, Button, ButtonLink, Card, Shape } from '@/ui';
 import { PageHeader } from './PageHeader';
 
 export default function ResultsPage() {
@@ -16,9 +18,24 @@ export default function ResultsPage() {
   const active = useSession((s) => s.active);
   const rematch = useSession((s) => s.rematch);
 
+  const [tour, setTour] = useState<TournamentRecord | null>(null);
+  const tournamentId = last?.context?.kind === 'tournament' ? last.context.tournamentId : null;
+
   useEffect(() => {
     if (last && useSettings.getState().sound) playSound('win');
   }, [last]);
+
+  useEffect(() => {
+    if (!tournamentId) return;
+    let alive = true;
+    void tournamentsRepo
+      .get(tournamentId)
+      .then((x) => alive && setTour(x ?? null))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [tournamentId]);
 
   if (!last) {
     return (
@@ -37,10 +54,25 @@ export default function ResultsPage() {
     .map((r) => byId.get(r.playerId))
     .filter((p) => !!p);
   const canRematch = active?.gameId === last.gameId;
+  const ctx = last.context;
+  const usedModifiers = last.modifiers
+    .map((id) => game?.modifiers?.find((m) => m.id === id))
+    .filter((m) => !!m);
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t.results.title} />
+      {ctx?.kind === 'daily' && (
+        <p className="-mt-2 font-display text-lg">
+          {t.results.dailyTitle}
+          {last.dailyImproved && <span className="ml-2 text-pop">· {t.results.dailyImproved}</span>}
+        </p>
+      )}
+      {ctx?.kind === 'tournament' && (
+        <p className="-mt-2 font-display text-lg">
+          {t.results.tournamentMatch(ctx.match + 1, tour?.matches.length ?? ctx.match + 1)}
+        </p>
+      )}
       <Card className="animate-pop-in bg-sun text-center">
         <div className="flex justify-center -space-x-3">
           {winners.map((p) => (
@@ -81,26 +113,67 @@ export default function ResultsPage() {
           );
         })}
       </ol>
-      <div className="mt-2 grid gap-3 sm:grid-cols-2">
-        {canRematch ? (
-          <Button
-            size="lg"
-            icon="restart"
-            onClick={() => {
-              if (rematch()) navigate(`/play/${last.gameId}`, { replace: true });
-            }}
-          >
-            {t.results.rematch}
-          </Button>
-        ) : (
-          <ButtonLink to={`/configure/${last.gameId}`} size="lg" icon="restart">
-            {t.results.rematch}
-          </ButtonLink>
-        )}
-        <ButtonLink to="/library" size="lg" variant="secondary" icon="grid">
-          {t.results.toLibrary}
+      {usedModifiers.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-ink-soft">{t.results.modifiers}:</span>
+          {usedModifiers.map((m) => (
+            <Badge key={m.id} className="bg-surface-2">
+              🌀 {l(m.name)}
+            </Badge>
+          ))}
+        </div>
+      )}
+      {last.unlocked.length > 0 && (
+        <Card className="animate-pop-in">
+          <h2 className="mb-2 text-xl">🎖️ {t.results.unlocked}</h2>
+          <ul className="flex flex-col gap-2">
+            {last.unlocked.flatMap((u) =>
+              u.achievementIds.map((id) => {
+                const a = achievementById(id);
+                return (
+                  a && (
+                    <li key={`${u.profileId}:${id}`} className="flex items-center gap-3">
+                      <span className="text-3xl">{a.emoji}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-display">
+                          {u.name} · {l(a.name)}
+                        </span>
+                        <span className="text-sm text-ink-soft">{l(a.description)}</span>
+                      </span>
+                    </li>
+                  )
+                );
+              }),
+            )}
+          </ul>
+        </Card>
+      )}
+      {ctx?.kind === 'tournament' ? (
+        <ButtonLink to={`/tournament?id=${ctx.tournamentId}`} size="lg" icon="trophy" className="mt-2">
+          {t.results.toTable}
         </ButtonLink>
-      </div>
+      ) : (
+        <div className="mt-2 grid gap-3 sm:grid-cols-2">
+          {canRematch ? (
+            <Button
+              size="lg"
+              icon="restart"
+              onClick={() => {
+                if (rematch()) navigate(`/play/${last.gameId}`, { replace: true });
+              }}
+            >
+              {ctx?.kind === 'daily' ? t.results.dailyRetry : t.results.rematch}
+            </Button>
+          ) : (
+            <ButtonLink to={`/configure/${last.gameId}`} size="lg" icon="restart">
+              {t.results.rematch}
+            </ButtonLink>
+          )}
+          <ButtonLink to="/library" size="lg" variant="secondary" icon="grid">
+            {t.results.toLibrary}
+          </ButtonLink>
+        </div>
+      )}
     </div>
   );
 }

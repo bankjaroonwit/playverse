@@ -1,35 +1,45 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { colorById } from '@/core/players';
 import type { Profile } from '@/core/storage';
 import { useI18n } from '@/core/i18n';
-import { useAllHistory } from '@/features/history/useHistory';
+import { overallPoints, profileStats, type ProgressData } from '@/features/achievements/achievements';
+import { ProfileDetail } from '@/features/achievements/ProfileDetail';
+import { loadProgress } from '@/features/achievements/progress';
 import { ProfileEditor } from '@/features/players/ProfileEditor';
 import { usePlayers } from '@/stores/players';
-import { Avatar, Button, Card } from '@/ui';
+import { Avatar, Button, Card, cx } from '@/ui';
 import { PageHeader } from './PageHeader';
 
 /** Player Profiles: saved players with stats from match history. */
 export default function ProfilesPage() {
   const { t } = useI18n();
   const profiles = usePlayers((s) => s.profiles);
-  const history = useAllHistory();
+  const [data, setData] = useState<ProgressData | null>(null);
   const [editing, setEditing] = useState<Profile | null>(null);
+  const [viewing, setViewing] = useState<Profile | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const stats = useMemo(() => {
-    const out = new Map<string, { games: number; wins: number }>();
-    for (const h of history ?? []) {
-      for (const p of h.players) {
-        if (!p.profileId) continue;
-        const s = out.get(p.profileId) ?? { games: 0, wins: 0 };
-        s.games += 1;
-        if (h.players.length > 1 && h.result.rankings.some((r) => r.playerId === p.id && r.placement === 1))
-          s.wins += 1;
-        out.set(p.profileId, s);
-      }
-    }
-    return out;
-  }, [history]);
+  useEffect(() => {
+    let alive = true;
+    void loadProgress()
+      .then((d) => alive && setData(d))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [profiles]);
+
+  const stats = useMemo(
+    () => new Map(profiles.map((p) => [p.id, data ? profileStats(p.id, data) : { games: 0, wins: 0 }])),
+    [profiles, data],
+  );
+  const overall = useMemo(() => {
+    const pts = overallPoints(data?.history ?? []);
+    return profiles
+      .filter((p) => pts.has(p.id))
+      .map((p) => ({ profile: p, points: pts.get(p.id)! }))
+      .sort((a, b) => b.points - a.points);
+  }, [profiles, data]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -46,6 +56,28 @@ export default function ProfilesPage() {
           {t.profiles.empty}
         </Card>
       )}
+      {overall.length > 0 && (
+        <section>
+          <h2 className="text-xl">{t.profiles.overall}</h2>
+          <p className="mb-2 text-sm text-ink-soft">{t.profiles.overallHint}</p>
+          <ol className="flex flex-col gap-1.5">
+            {overall.map(({ profile: p, points }, i) => (
+              <li
+                key={p.id}
+                className={cx(
+                  'flex items-center gap-3 rounded-2xl border-2 border-ink px-3 py-1.5',
+                  i === 0 ? 'bg-sun' : 'bg-surface',
+                )}
+              >
+                <span className="w-6 font-display text-ink-soft">{i + 1}</span>
+                <Avatar id={p.avatarId} color={colorById(p.colorId).hex} size={30} />
+                <span className="flex-1 truncate">{p.name}</span>
+                <span className="font-display tabular-nums">{t.tournament.points(points)}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {profiles.map((p) => {
           const s = stats.get(p.id) ?? { games: 0, wins: 0 };
@@ -53,7 +85,7 @@ export default function ProfilesPage() {
             <li key={p.id}>
               <button
                 type="button"
-                onClick={() => setEditing(p)}
+                onClick={() => setViewing(p)}
                 className="flex w-full flex-col items-center gap-1 rounded-card border-2 border-ink bg-surface p-4 shadow-pop active:translate-y-[3px] active:shadow-none"
               >
                 <Avatar id={p.avatarId} color={colorById(p.colorId).hex} size={72} />
@@ -66,6 +98,15 @@ export default function ProfilesPage() {
           );
         })}
       </ul>
+      <ProfileDetail
+        profile={viewing}
+        data={data}
+        onClose={() => setViewing(null)}
+        onEdit={(p) => {
+          setViewing(null);
+          setEditing(p);
+        }}
+      />
       <ProfileEditor open={creating} onClose={() => setCreating(false)} />
       <ProfileEditor open={!!editing} profile={editing ?? undefined} onClose={() => setEditing(null)} />
     </div>

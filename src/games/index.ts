@@ -11,6 +11,9 @@ import { logicTrap } from './logic-trap/manifest';
 import { memoryFlip } from './memory-flip/manifest';
 import { numberMayhem } from './number-mayhem/manifest';
 import { obstaclePanic } from './obstacle-panic/manifest';
+import { ohanaCards } from './ohana-cards/manifest';
+import { songSnap } from './song-snap/manifest';
+import { lyricGuess } from './lyric-guess/manifest';
 import { oneWrongChoice } from './one-wrong-choice/manifest';
 import { perfectStack } from './perfect-stack/manifest';
 import { physicsChaos } from './physics-chaos/manifest';
@@ -50,5 +53,9 @@ export const manifests: GameManifest[] = [
   randomDisaster,
   unstableTower,
   rageQuit,
+  // Post-Stage 4: requested by the product owner
+  ohanaCards,
+  songSnap,
+  lyricGuess,
   ...devManifests,
 ];

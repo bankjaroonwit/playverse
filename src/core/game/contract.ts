@@ -29,11 +29,19 @@ export type {
 
 export type Mode = 'solo' | 'passAndPlay' | 'sameScreen' | 'hybrid';
 export type Orientation = 'portrait' | 'landscape';
-export type Category = 'chaos' | 'party' | 'skill' | 'brain' | 'weird';
+export type Category = 'chaos' | 'party' | 'skill' | 'brain' | 'weird' | 'cards' | 'music';
 export type Engine = 'dom' | 'canvas2d' | 'physics';
 
 export const MODES: readonly Mode[] = ['solo', 'passAndPlay', 'sameScreen', 'hybrid'];
-export const CATEGORIES: readonly Category[] = ['chaos', 'party', 'skill', 'brain', 'weird'];
+export const CATEGORIES: readonly Category[] = [
+  'chaos',
+  'party',
+  'skill',
+  'brain',
+  'weird',
+  'cards',
+  'music',
+];
 
 export interface ModeSupport {
   minPlayers: number;

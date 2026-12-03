@@ -35,12 +35,12 @@ PLAYVERSE เป็น single-page app ที่ทำงานฝั่ง clie
 | *(สถานะ)* | ✅ = มีแล้ว · ◐ = มีบางส่วน (ระบุว่าส่วนไหนมาทีหลัง) | |
 | **Game Core** ✅ | Registry (รวม manifest), Loader (dynamic import + error/retry), Lifecycle (state machine), Configuration (ตรวจ mode/player/orientation ก่อนเริ่ม), Resource management (preload asset, ปล่อยทรัพยากรตอน dispose), GameHost (component ที่ mount เกม) | GAME_CONTRACT |
 | **Player System** ✅ (`core/players`, `stores/players`) | สร้างผู้เล่น, โปรไฟล์ถาวร + guest, ชื่อ, อวาตาร์ SVG, สีประจำตัว, ลำดับผู้เล่น | LOCAL_MULTIPLAYER, D-003, D-004 |
-| **Session System** ◐ (`core/session`, `stores/session` — session หลายเกมแบบ party: Stage 5) | เริ่ม session, ผูกผู้เล่นกับเกม, เก็บ config, จัดการรอบ, รวมผลลัพธ์ของ session (เช่น party หลายเกม) | — |
+| **Session System** ✅ (`core/session`, `stores/session` — `context` บอกว่าเกมนี้เป็นส่วนของทัวร์นาเมนต์หรือ Daily Challenge) | เริ่ม session, ผูกผู้เล่นกับเกม, เก็บ config, จัดการรอบ, รวมผลลัพธ์ของ session (เช่น party หลายเกม) | — |
 | **Input System** ✅ (`core/input` — ยังต้องทดสอบบนมือถือจริง) | Pointer Events, multi-touch, เจ้าของ touch ตาม zone, ป้องกัน gesture ของระบบ, ตรวจความสามารถอุปกรณ์ (จำนวนนิ้ว) | LOCAL_MULTIPLAYER |
 | **Turn System** ✅ (`core/turn` + หน้า handoff ใน GameHost — ตัวจับเวลาต่อตาใช้ `ctx.timer` + `ctx.hud.setTimer`) | ลำดับตา, ผู้เล่นปัจจุบัน, เปลี่ยนตา, ตัวจับเวลาต่อตา, หน้าส่งมือถือ (handoff) | LOCAL_MULTIPLAYER |
-| **Score System** ✅ (`core/score` — คะแนนทัวร์นาเมนต์ใช้จริงใน Stage 5) | คำนวณคะแนน, จัดอันดับ, จัดการคะแนนเสมอ, ผลแมตช์, คะแนนทัวร์นาเมนต์ (placement points) | GAME_CONTRACT §5 |
+| **Score System** ✅ (`core/score` — placement points ใช้ในทัวร์นาเมนต์และคะแนนรวม) | คำนวณคะแนน, จัดอันดับ, จัดการคะแนนเสมอ, ผลแมตช์, คะแนนทัวร์นาเมนต์ (placement points) | GAME_CONTRACT §5 |
 | **Orientation System** ◐ (ตรวจแนวจอ + หน้าหมุนจอ + หยุดเกมอัตโนมัติ) | layout แนวตั้ง/แนวนอน, ตอบสนองการหมุนจอ, safe area, หน้า "กรุณาหมุนจอ" | LOCAL_MULTIPLAYER §6 |
-| **Storage System** ◐ (`core/storage`: โปรไฟล์, ประวัติ, high score, migration, export/import — achievements และทัวร์นาเมนต์: Stage 5) | ผู้เล่น, ประวัติเกม, high score, achievements, settings, ทัวร์นาเมนต์, schema version + migration, export/import ไฟล์สำรอง | §5 ด้านล่าง |
+| **Storage System** ✅ (`core/storage`: โปรไฟล์, ประวัติ, high score, ทัวร์นาเมนต์, ผล Daily Challenge, migration v1→v2, export/import — achievements คำนวณจากข้อมูลเหล่านี้ทุกครั้ง ไม่เก็บแยก) | ผู้เล่น, ประวัติเกม, high score, achievements, settings, ทัวร์นาเมนต์, schema version + migration, export/import ไฟล์สำรอง | §5 ด้านล่าง |
 
 ## 4. การไหลของ state
 
@@ -62,7 +62,7 @@ Pages ──อ่าน/สั่ง──▶ Zustand stores (players, session,
 | ข้อมูล | ที่เก็บ |
 |---|---|
 | ภาษา, เสียง, การสั่น, รายชื่อผู้เล่นปัจจุบัน (roster), ตัวเลือกล่าสุดของแต่ละเกม | LocalStorage |
-| โปรไฟล์ผู้เล่น, ประวัติ, high score (top 10 ต่อเกม) — achievements, ทัวร์นาเมนต์: Stage 5 | IndexedDB `playverse` v1 (ผ่านไลบรารี `idb`) |
+| โปรไฟล์ผู้เล่น, ประวัติ, high score (top 10 ต่อเกม) ทัวร์นาเมนต์, ผล Daily Challenge (ดีที่สุดต่อคนต่อวัน) | IndexedDB `playverse` v2 (ผ่านไลบรารี `idb`) |
 
 - ฐานข้อมูลมี schema version และรายการ migration (`core/storage/db.ts`) ตั้งแต่วันแรก
 - ไฟล์สำรองมี `schemaVersion` ไฟล์จากเวอร์ชันที่ใหม่กว่าแอปจะถูกปฏิเสธ (ไม่เขียนทับข้อมูล)
@@ -100,7 +100,7 @@ playverse/
 │  │  ├─ services/          disposer, rng, clock (timer + frame loop), wakeLock, audio, haptics
 │  │  └─ i18n/              ชนิดข้อมูล dictionary, th.ts, en.ts
 │  ├─ stores/               Zustand stores: settings, players, session
-│  ├─ features/             library/, players/ (ตัวเลือกอวาตาร์/สี, ProfileEditor), history/, quickplay/ — tournament/ achievements/ daily-challenge/ history/ modifiers/ ใน Stage 5
+│  ├─ features/             library/, players/ (ตัวเลือกอวาตาร์/สี, ProfileEditor), history/, quickplay/ tournament/ (สร้าง/เล่น/ตาราง), daily-challenge/ (เกมประจำวันตาม seed วันที่), achievements/ (17 อัน + หน้ารายละเอียดโปรไฟล์)
 │  ├─ ui/                   Button, Card, Sheet, Avatar, PlayerChip, HandoffScreen,
 │  │                        Countdown, ScoreBar, RotatePrompt …
 │  ├─ games/

@@ -4,7 +4,10 @@ import type { GameResult, Mode, SessionPlayer } from '@/core/game/contract';
 import type { SessionConfig } from '@/core/game/controller';
 import { newId } from '@/core/players';
 import { randomSeed } from '@/core/services';
-import { highScoresRepo, historyRepo, type HistoryPlayer } from '@/core/storage';
+import { dailyRepo, highScoresRepo, historyRepo, tournamentsRepo, type HistoryPlayer } from '@/core/storage';
+import { unlockedAchievements } from '@/features/achievements/achievements';
+import { loadProgress } from '@/features/achievements/progress';
+import { recordMatch } from '@/features/tournament/tournament';
 import { PLAYER_COLORS } from '@/ui/tokens';
 
 /**
@@ -16,6 +19,19 @@ export interface ActiveSession {
   config: SessionConfig;
   /** session player id → saved profile id (null for guests), for history/high scores. */
   profileIds: Record<string, string | null>;
+  /** Where this game was started from, when it counts for more than itself. */
+  context?: SessionContext;
+  /** Incremented by rematch(): the game remounts even when the seed stays the same. */
+  retry?: number;
+}
+
+export type SessionContext =
+  { kind: 'tournament'; tournamentId: string; match: number } | { kind: 'daily'; date: string };
+
+export interface UnlockedNow {
+  profileId: string;
+  name: string;
+  achievementIds: string[];
 }
 
 export interface LastResult {
@@ -25,6 +41,12 @@ export interface LastResult {
   result: GameResult;
   /** 0-based best high-score rank reached in this game, or -1. */
   highScoreRank: number;
+  modifiers: string[];
+  context?: SessionContext;
+  /** Daily Challenge: whether someone beat their best for the day. */
+  dailyImproved?: boolean;
+  /** Achievements unlocked by this game, per saved profile. */
+  unlocked: UnlockedNow[];
 }
 
 export interface GameChoices {
@@ -53,6 +75,8 @@ export const useSession = create<SessionState>()(
 
       start(session) {
         const { mode, settings, modifiers } = session.config;
+        // The Daily Challenge picks its own settings: don't overwrite the player's usual ones.
+        if (session.context?.kind === 'daily') return set({ active: session });
         set({
           active: session,
           choices: { ...get().choices, [session.gameId]: { mode, settings, modifiers } },
@@ -61,13 +85,15 @@ export const useSession = create<SessionState>()(
 
       rematch() {
         const active = get().active;
-        if (!active) return false;
-        set({ active: { ...active, config: { ...active.config, seed: randomSeed() } } });
+        if (!active || active.context?.kind === 'tournament') return false;
+        // A daily retry keeps the day's seed; bump a counter so the game still remounts.
+        const seed = active.context?.kind === 'daily' ? active.config.seed : randomSeed();
+        set({ active: { ...active, config: { ...active.config, seed }, retry: (active.retry ?? 0) + 1 } });
         return true;
       },
 
       async recordResult(session, result) {
-        const { config, gameId, profileIds } = session;
+        const { config, gameId, profileIds, context } = session;
         const players: HistoryPlayer[] = config.players.map((p) => ({
           id: p.id,
           profileId: profileIds[p.id] ?? null,
@@ -75,22 +101,56 @@ export const useSession = create<SessionState>()(
           colorId: colorIdOf(p),
           avatarId: p.avatarId,
         }));
+        const profiles = players.filter((p) => p.profileId) as (HistoryPlayer & { profileId: string })[];
         let highScoreRank = -1;
+        let dailyImproved: boolean | undefined;
+        let unlocked: UnlockedNow[] = [];
         try {
-          await historyRepo.add({
-            id: newId(),
-            gameId,
-            mode: config.mode,
-            playedAt: Date.now(),
-            players,
-            result,
-          });
+          const before = profiles.length ? await loadProgress() : null;
+          const now = Date.now();
+          await historyRepo.add({ id: newId(), gameId, mode: config.mode, playedAt: now, players, result });
           highScoreRank = await highScoresRepo.record(gameId, result, players, config.mode);
+          if (context?.kind === 'daily') {
+            dailyImproved = false;
+            for (const r of result.rankings) {
+              const p = players.find((x) => x.id === r.playerId);
+              if (!p) continue;
+              const entry = { profileId: p.profileId, name: p.name, score: r.rawScore, at: now };
+              if (await dailyRepo.record(context.date, gameId, result, entry)) dailyImproved = true;
+            }
+          }
+          if (context?.kind === 'tournament') {
+            const t = await tournamentsRepo.get(context.tournamentId);
+            if (t && t.matches[context.match]?.rankings === null)
+              await tournamentsRepo.put(recordMatch(t, context.match, result.rankings, now));
+          }
+          if (before) {
+            const after = await loadProgress();
+            unlocked = profiles
+              .map((p) => {
+                const had = new Set(unlockedAchievements(p.profileId, before));
+                const ids = unlockedAchievements(p.profileId, after).filter((id) => !had.has(id));
+                return { profileId: p.profileId, name: p.name, achievementIds: ids };
+              })
+              .filter((u) => u.achievementIds.length > 0);
+          }
         } catch (error) {
           // Never lose the result screen because storage failed (private mode, quota…).
           console.error('[PLAYVERSE] could not save result', error);
         }
-        set({ lastResult: { gameId, mode: config.mode, players: config.players, result, highScoreRank } });
+        set({
+          lastResult: {
+            gameId,
+            mode: config.mode,
+            players: config.players,
+            result,
+            highScoreRank,
+            modifiers: config.modifiers,
+            context,
+            dailyImproved,
+            unlocked,
+          },
+        });
       },
     }),
     {

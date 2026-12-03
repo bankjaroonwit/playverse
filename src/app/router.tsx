@@ -14,46 +14,47 @@ const PlayerSetupPage = lazy(() => import('@/pages/PlayerSetupPage'));
 const GameConfigPage = lazy(() => import('@/pages/GameConfigPage'));
 const ProfilesPage = lazy(() => import('@/pages/ProfilesPage'));
 const TouchTestPage = lazy(() => import('@/pages/TouchTestPage'));
-const TournamentPage = lazy(() => import('@/pages/StubPages').then((m) => ({ default: m.TournamentPage })));
+const TournamentPage = lazy(() => import('@/features/tournament/TournamentPage'));
 
-export const router = createBrowserRouter([
-  {
-    errorElement: <ErrorPage />,
-    children: [
-      {
-        element: <AppShell />,
-        children: [
-          { index: true, element: <HomePage /> },
-          { path: 'library', element: <LibraryPage /> },
-          { path: 'games/:id', element: <GameDetailsPage /> },
-          { path: 'setup', element: <PlayerSetupPage /> },
-          { path: 'setup/:id', element: <PlayerSetupPage /> },
-          { path: 'configure/:id', element: <GameConfigPage /> },
-          { path: 'results', element: <ResultsPage /> },
-          { path: 'tournament', element: <TournamentPage /> },
-          { path: 'profiles', element: <ProfilesPage /> },
-          { path: 'settings', element: <SettingsPage /> },
-        ],
-      },
-      {
-        path: 'settings/touch',
-        element: (
-          <Suspense fallback={<PageFallback />}>
-            <TouchTestPage />
-          </Suspense>
-        ),
-      },
-      {
-        // Game Screen: full-screen, outside the navigation shell.
-        path: 'play/:id',
-        element: (
-          <Suspense fallback={<PageFallback />}>
-            <PlayPage />
-          </Suspense>
-        ),
-      },
-    ],
-  },
-],
+export const router = createBrowserRouter(
+  [
+    {
+      errorElement: <ErrorPage />,
+      children: [
+        {
+          element: <AppShell />,
+          children: [
+            { index: true, element: <HomePage /> },
+            { path: 'library', element: <LibraryPage /> },
+            { path: 'games/:id', element: <GameDetailsPage /> },
+            { path: 'setup', element: <PlayerSetupPage /> },
+            { path: 'setup/:id', element: <PlayerSetupPage /> },
+            { path: 'configure/:id', element: <GameConfigPage /> },
+            { path: 'results', element: <ResultsPage /> },
+            { path: 'tournament', element: <TournamentPage /> },
+            { path: 'profiles', element: <ProfilesPage /> },
+            { path: 'settings', element: <SettingsPage /> },
+          ],
+        },
+        {
+          path: 'settings/touch',
+          element: (
+            <Suspense fallback={<PageFallback />}>
+              <TouchTestPage />
+            </Suspense>
+          ),
+        },
+        {
+          // Game Screen: full-screen, outside the navigation shell.
+          path: 'play/:id',
+          element: (
+            <Suspense fallback={<PageFallback />}>
+              <PlayPage />
+            </Suspense>
+          ),
+        },
+      ],
+    },
+  ],
   { basename: import.meta.env.BASE_URL },
 );

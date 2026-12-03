@@ -1,8 +1,16 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { openDB } from 'idb';
 import { openPlayverseDb, setDbForTests } from './db';
 import { exportBackup, parseBackup, restoreBackup, BackupError } from './backup';
-import { highScoresRepo, historyRepo, insertHighScore, profilesRepo } from './repositories';
+import {
+  dailyRepo,
+  highScoresRepo,
+  historyRepo,
+  insertHighScore,
+  profilesRepo,
+  tournamentsRepo,
+} from './repositories';
 import type { HighScoreTable } from './schema';
 
 let n = 0;
@@ -123,5 +131,75 @@ describe('backup', () => {
         }),
       ),
     ).toThrow(BackupError);
+  });
+});
+
+const HI = { scoreUnit: 'points' as const };
+const LO = { scoreUnit: 'ms' as const, lowerIsBetter: true };
+
+describe('schema v2 (Stage 5)', () => {
+  it('upgrades a v1 database without losing data', async () => {
+    const name = `upgrade-${++n}`;
+    const v1 = await openDB(name, 1, {
+      upgrade(db) {
+        db.createObjectStore('profiles', { keyPath: 'id' }).createIndex('byName', 'name');
+        const h = db.createObjectStore('history', { keyPath: 'id' });
+        h.createIndex('byPlayedAt', 'playedAt');
+        h.createIndex('byGameId', 'gameId');
+        db.createObjectStore('highScores', { keyPath: 'gameId' });
+      },
+    });
+    await v1.put('profiles', {
+      id: 'old',
+      name: 'Old',
+      avatarId: 'owl',
+      colorId: 'p1',
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    v1.close();
+    setDbForTests(openPlayverseDb(name));
+    expect((await profilesRepo.list()).map((p) => p.id)).toEqual(['old']);
+    await tournamentsRepo.put({ id: 't', createdAt: 1, finishedAt: null, players: [], matches: [] });
+    expect(await tournamentsRepo.get('t')).toBeTruthy();
+  });
+
+  it("keeps each player's best Daily Challenge score", async () => {
+    const at = 0;
+    expect(await dailyRepo.record('2026-12-03', 'g', HI, { profileId: 'a', name: 'A', score: 5, at })).toBe(
+      true,
+    );
+    expect(await dailyRepo.record('2026-12-03', 'g', HI, { profileId: 'a', name: 'A', score: 3, at })).toBe(
+      false,
+    );
+    expect(await dailyRepo.record('2026-12-03', 'g', HI, { profileId: null, name: 'G', score: 9, at })).toBe(
+      true,
+    );
+    expect(await dailyRepo.record('2026-12-03', 'g', HI, { profileId: 'a', name: 'A', score: 8, at })).toBe(
+      true,
+    );
+    const rec = await dailyRepo.get('2026-12-03');
+    expect(rec!.entries.map((e) => `${e.name}:${e.score}`)).toEqual(['G:9', 'A:8']);
+  });
+
+  it('respects lower-is-better for daily scores', async () => {
+    await dailyRepo.record('d', 'g', LO, { profileId: 'a', name: 'A', score: 300, at: 0 });
+    expect(await dailyRepo.record('d', 'g', LO, { profileId: 'a', name: 'A', score: 250, at: 0 })).toBe(true);
+    expect(await dailyRepo.record('d', 'g', LO, { profileId: 'a', name: 'A', score: 400, at: 0 })).toBe(
+      false,
+    );
+  });
+
+  it('backs up tournaments and daily results, and still reads v1 backups', async () => {
+    await tournamentsRepo.put({ id: 't', createdAt: 1, finishedAt: 2, players: [], matches: [] });
+    await dailyRepo.record('d', 'g', HI, { profileId: null, name: 'G', score: 1, at: 0 });
+    const text = JSON.stringify(await exportBackup());
+    await tournamentsRepo.remove('t');
+    await restoreBackup(parseBackup(text));
+    expect(await tournamentsRepo.all()).toHaveLength(1);
+    expect(await dailyRepo.get('d')).toBeTruthy();
+    const v1 = { app: 'playverse', schemaVersion: 1, data: { profiles: [], history: [], highScores: [] } };
+    await restoreBackup(parseBackup(JSON.stringify(v1)));
+    expect(await tournamentsRepo.all()).toHaveLength(0);
   });
 });

@@ -16,19 +16,3 @@ export function useRecentHistory(limit = 5): HistoryEntry[] | null {
   }, [limit]);
   return entries;
 }
-
-/** All matches (for profile stats). */
-export function useAllHistory(): HistoryEntry[] | null {
-  const [entries, setEntries] = useState<HistoryEntry[] | null>(null);
-  useEffect(() => {
-    let alive = true;
-    historyRepo
-      .all()
-      .then((e) => alive && setEntries(e))
-      .catch(() => alive && setEntries([]));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return entries;
-}

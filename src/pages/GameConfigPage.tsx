@@ -3,6 +3,7 @@ import { Navigate, useNavigate, useParams } from 'react-router';
 import { registry } from '@/app/registry';
 import { MODES, type GameManifest, type Mode } from '@/core/game/contract';
 import { useI18n } from '@/core/i18n';
+import { createRng, randomSeed } from '@/core/services';
 import { buildSession, defaultMode, resolveSettings } from '@/core/session';
 import { useRosterPlayers } from '@/features/players/useRosterPlayers';
 import { usePlayers } from '@/stores/players';
@@ -162,20 +163,51 @@ function Config({ game }: { game: GameManifest }) {
 
       {(game.modifiers?.length ?? 0) > 0 && (
         <section>
-          <h2 className="mb-2 text-lg">{t.configure.modifiers}</h2>
-          <div className="flex flex-wrap gap-2">
-            {game.modifiers!.map((m) => (
-              <Chip
-                key={m.id}
-                active={modifiers.includes(m.id)}
-                title={l(m.description)}
-                onClick={() =>
-                  setModifiers((cur) => (cur.includes(m.id) ? cur.filter((x) => x !== m.id) : [...cur, m.id]))
-                }
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h2 className="text-lg">{t.configure.modifiers}</h2>
+            <div className="flex gap-1">
+              <Button
+                variant="ghost"
+                icon="dice"
+                className="min-h-9 px-2 text-sm"
+                onClick={() => {
+                  const rng = createRng(randomSeed());
+                  const all = rng.shuffle(game.modifiers!.map((m) => m.id));
+                  setModifiers(all.slice(0, rng.int(1, Math.min(2, all.length))));
+                }}
               >
-                {l(m.name)}
-              </Chip>
-            ))}
+                {t.configure.randomModifiers}
+              </Button>
+              {modifiers.length > 0 && (
+                <Button variant="ghost" className="min-h-9 px-2 text-sm" onClick={() => setModifiers([])}>
+                  {t.configure.clearModifiers}
+                </Button>
+              )}
+            </div>
+          </div>
+          <p className="mb-2 text-sm text-ink-soft">{t.configure.modifiersHint}</p>
+          <div className="grid gap-2">
+            {game.modifiers!.map((m) => {
+              const on = modifiers.includes(m.id);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setModifiers((cur) => (on ? cur.filter((x) => x !== m.id) : [...cur, m.id]))}
+                  className={cx(
+                    'flex items-start gap-3 rounded-2xl border-2 px-3 py-2 text-left',
+                    on ? 'border-ink bg-sun shadow-pop-sm' : 'border-line bg-surface',
+                  )}
+                >
+                  <span className="mt-0.5 text-xl">{on ? '🌀' : '○'}</span>
+                  <span>
+                    <span className="block font-display">{l(m.name)}</span>
+                    <span className="block text-sm text-ink-soft">{l(m.description)}</span>
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </section>
       )}

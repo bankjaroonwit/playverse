@@ -16,7 +16,7 @@ export default function PlayPage() {
   if (!game) return <Navigate to="/library" replace />;
   if (!active || active.gameId !== game.id) return <Navigate to={`/configure/${game.id}`} replace />;
   // A new seed (rematch) remounts the game.
-  return <PlaySession key={active.config.seed} game={game} session={active} />;
+  return <PlaySession key={`${active.config.seed}:${active.retry ?? 0}`} game={game} session={active} />;
 }
 
 function PlaySession({ game, session }: { game: GameManifest; session: ActiveSession }) {

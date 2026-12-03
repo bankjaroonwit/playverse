@@ -6,7 +6,7 @@ import type { GameResult, Mode } from '@/core/game/contract';
  * MIGRATIONS in db.ts whenever a store or index changes.
  */
 export const DB_NAME = 'playverse';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export interface Profile {
   id: string;
@@ -51,8 +51,47 @@ export interface HighScoreTable {
 
 export const HIGH_SCORE_LIMIT = 10;
 
+/** A tournament player: who plays, snapshotted so the table survives roster changes. */
+export interface TournamentPlayer extends HistoryPlayer {
+  colorHex: string;
+}
+
+export interface TournamentMatch {
+  gameId: string;
+  /** Rankings once played; null while pending. */
+  rankings: GameResult['rankings'] | null;
+  skipped?: boolean;
+}
+
+/** Tournament / party night: one roster, a fixed list of games, placement points. */
+export interface TournamentRecord {
+  id: string;
+  createdAt: number;
+  finishedAt: number | null;
+  players: TournamentPlayer[];
+  matches: TournamentMatch[];
+}
+
+export interface DailyEntry {
+  profileId: string | null;
+  name: string;
+  score: number;
+  at: number;
+}
+
+/** Daily Challenge results for one local date (YYYY-MM-DD), best score per player. */
+export interface DailyRecord {
+  date: string;
+  gameId: string;
+  lowerIsBetter: boolean;
+  scoreUnit: GameResult['scoreUnit'];
+  entries: DailyEntry[];
+}
+
 export interface PlayverseDB extends DBSchema {
   profiles: { key: string; value: Profile; indexes: { byName: string } };
   history: { key: string; value: HistoryEntry; indexes: { byPlayedAt: number; byGameId: string } };
   highScores: { key: string; value: HighScoreTable };
+  tournaments: { key: string; value: TournamentRecord; indexes: { byCreatedAt: number } };
+  daily: { key: string; value: DailyRecord };
 }

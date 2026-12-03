@@ -30,4 +30,6 @@ export const CATEGORY_STYLE = {
   skill: { hex: '#3d7bff', emoji: '⚡' },
   brain: { hex: '#8b5cf6', emoji: '🧠' },
   weird: { hex: '#12b886', emoji: '🌀' },
+  cards: { hex: '#e03131', emoji: '🃏' },
+  music: { hex: '#0ca678', emoji: '🎵' },
 } as const;

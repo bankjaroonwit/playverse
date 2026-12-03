@@ -14,6 +14,11 @@ const MIGRATIONS: ((db: PlayverseDatabase) => void)[] = [
     history.createIndex('byGameId', 'gameId');
     db.createObjectStore('highScores', { keyPath: 'gameId' });
   },
+  // v2 (Stage 5): tournaments and Daily Challenge results
+  (db) => {
+    db.createObjectStore('tournaments', { keyPath: 'id' }).createIndex('byCreatedAt', 'createdAt');
+    db.createObjectStore('daily', { keyPath: 'date' });
+  },
 ];
 
 let dbPromise: Promise<PlayverseDatabase> | null = null;
