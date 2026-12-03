@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '@/core/i18n';
 import { useOrientation, getOrientation } from '@/core/orientation';
-import { createWakeLock } from '@/core/services';
-import { Button, Icon, IconButton, Shape, Sheet } from '@/ui';
-import type { GameManifest, GameResult } from './contract';
-import { GameController, type PauseReason, type SessionConfig } from './controller';
+import { createWakeLock, playSound } from '@/core/services';
+import type { HandoffOptions } from '@/core/turn';
+import { Avatar, Button, Icon, IconButton, Shape, Sheet, cx } from '@/ui';
+import type { GameManifest, GameResult, SessionPlayer } from './contract';
+import { GameController, type PauseReason, type PlatformOptions, type SessionConfig } from './controller';
 import type { LifecycleState } from './lifecycle';
 
 const COUNTDOWN_STEP_MS = 650;
@@ -16,11 +17,13 @@ const COUNTDOWN_STEP_MS = 650;
 export function GameHost({
   manifest,
   session,
+  platform,
   onExit,
   onFinish,
 }: {
   manifest: GameManifest;
   session: SessionConfig;
+  platform: PlatformOptions;
   onExit: () => void;
   onFinish: (result: GameResult) => void;
 }) {
@@ -37,6 +40,18 @@ export function GameHost({
   const [scores, setScores] = useState<Record<string, number>>({});
   const [timerMs, setTimerMs] = useState<number | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [turnId, setTurnId] = useState<string | null>(null);
+  const [handoff, setHandoff] = useState<{
+    player: SessionPlayer;
+    options: HandoffOptions;
+    done: () => void;
+  } | null>(null);
+  const platformRef = useRef(platform);
+  useEffect(() => {
+    platformRef.current = platform;
+  }, [platform]);
+  const sound = (name: Parameters<typeof playSound>[0]) =>
+    platformRef.current.soundEnabled() && playSound(name);
 
   const orientation = useOrientation();
   const wrongOrientation = !manifest.orientations.includes(orientation);
@@ -51,10 +66,22 @@ export function GameHost({
       session,
       locale,
       getOrientation,
+      // Read live preferences so toggling sound mid-game takes effect immediately.
+      platform: {
+        maxTouchPoints: platformRef.current.maxTouchPoints,
+        soundEnabled: () => platformRef.current.soundEnabled(),
+        hapticsEnabled: () => platformRef.current.hapticsEnabled(),
+      },
       onState: (s, info) => {
         setState(s);
         setPauseReason(s === 'paused' ? info.pauseReason : undefined);
+        if (s === 'ready' || s === 'disposed' || s === 'error') setHandoff(null);
       },
+      onTurn: setTurnId,
+      onHandoff: (player, options) =>
+        new Promise<void>((resolve) => {
+          setHandoff({ player, options, done: resolve });
+        }),
       onScores: setScores,
       onTimer: setTimerMs,
       onFinish: (r) => onFinishRef.current(r),
@@ -65,14 +92,21 @@ export function GameHost({
       controller.dispose();
       controllerRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- locale intentionally captured once
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- locale/platform read once or via ref
   }, [manifest, session]);
 
   // Countdown whenever the game becomes ready (first start and every restart).
   useEffect(() => {
     if (state !== 'ready' || wrongOrientation) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
-    [3, 2, 1, 0].forEach((n, i) => timers.push(setTimeout(() => setCountdown(n), i * COUNTDOWN_STEP_MS)));
+    [3, 2, 1, 0].forEach((n, i) =>
+      timers.push(
+        setTimeout(() => {
+          setCountdown(n);
+          sound(n === 0 ? 'go' : 'countdown');
+        }, i * COUNTDOWN_STEP_MS),
+      ),
+    );
     timers.push(
       setTimeout(() => {
         setCountdown(null);
@@ -121,7 +155,13 @@ export function GameHost({
           {session.players.map((p) => (
             <div
               key={p.id}
-              className="flex shrink-0 items-center gap-1.5 rounded-pill border-2 border-ink bg-surface py-1 pr-3 pl-1.5"
+              aria-current={turnId === p.id && session.mode !== 'sameScreen' && session.players.length > 1}
+              className={cx(
+                'flex shrink-0 items-center gap-1.5 rounded-pill border-2 border-ink py-1 pr-3 pl-1.5 transition-colors',
+                turnId === p.id && session.mode !== 'sameScreen' && session.players.length > 1
+                  ? 'bg-sun'
+                  : 'bg-surface',
+              )}
             >
               <Shape shape={p.color.shape} color={p.color.hex} size={18} />
               <span className="max-w-24 truncate text-sm">{p.name}</span>
@@ -206,6 +246,31 @@ export function GameHost({
             {t.play.exit}
           </Button>
         </div>
+      )}
+
+      {handoff && !wrongOrientation && state !== 'error' && (
+        <button
+          type="button"
+          className="fixed inset-0 z-30 flex flex-col items-center justify-center gap-3 p-8 text-center"
+          style={{ backgroundColor: handoff.player.color.hex, color: handoff.player.color.onHex }}
+          onClick={() => {
+            if (state !== 'running') return; // paused: resume first
+            sound('handoff');
+            const done = handoff.done;
+            setHandoff(null);
+            done();
+          }}
+        >
+          <span className="text-lg opacity-90">{t.play.passTo}</span>
+          <span className="animate-pop-in rounded-full border-4 border-ink bg-surface p-3">
+            <Avatar id={handoff.player.avatarId} color={handoff.player.color.hex} size={112} />
+          </span>
+          <span className="font-display text-5xl">{handoff.player.name}</span>
+          {handoff.options.message && <span className="max-w-xs text-lg">{handoff.options.message}</span>}
+          <span className="mt-4 rounded-pill border-2 border-ink bg-surface px-6 py-3 font-display text-xl text-ink shadow-pop-sm">
+            {t.play.tapWhenReady}
+          </span>
+        </button>
       )}
 
       <Sheet open={showPauseMenu} onClose={() => c()?.resume()} labelledBy="pause-title">

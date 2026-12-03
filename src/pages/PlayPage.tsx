@@ -1,46 +1,53 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { registry } from '@/app/registry';
-import type { GameManifest, GameResult, Mode } from '@/core/game/contract';
-import type { SessionConfig } from '@/core/game/controller';
+import type { GameManifest, GameResult } from '@/core/game/contract';
+import type { PlatformOptions } from '@/core/game/controller';
 import { GameHost } from '@/core/game/GameHost';
-import { useI18n } from '@/core/i18n';
-import type { Dictionary } from '@/core/i18n/types';
-import { randomSeed } from '@/core/services';
-import { guestPlayers, useSession } from '@/stores/session';
+import { reportedTouchPoints } from '@/core/input';
+import { useSession, type ActiveSession } from '@/stores/session';
+import { useSettings } from '@/stores/settings';
 
-/**
- * Stage 1: default configuration (first supported mode, minimum players, default settings).
- * Player Setup and Game Configuration replace this in Stage 2.
- */
-function defaultSession(game: GameManifest, t: Dictionary): SessionConfig {
-  const mode = (Object.keys(game.modes) as Mode[])[0]!;
-  const players = guestPlayers(game.modes[mode]!.minPlayers, t);
-  const settings = Object.fromEntries((game.settings ?? []).map((s) => [s.id, s.default]));
-  return { mode, players, settings, modifiers: [], seed: randomSeed() };
-}
-
+/** Game Screen. Requires a session prepared by Game Configuration, Quick Play or Rematch. */
 export default function PlayPage() {
   const { id = '' } = useParams();
   const game = registry.get(id);
+  const active = useSession((s) => s.active);
   if (!game) return <Navigate to="/library" replace />;
-  return <PlaySession key={id} game={game} />;
+  if (!active || active.gameId !== game.id) return <Navigate to={`/configure/${game.id}`} replace />;
+  // A new seed (rematch) remounts the game.
+  return <PlaySession key={active.config.seed} game={game} session={active} />;
 }
 
-function PlaySession({ game }: { game: GameManifest }) {
-  const { t } = useI18n();
+function PlaySession({ game, session }: { game: GameManifest; session: ActiveSession }) {
   const navigate = useNavigate();
-  const setLastResult = useSession((s) => s.setLastResult);
-  const [session] = useState(() => defaultSession(game, t));
+  const recordResult = useSession((s) => s.recordResult);
+  const measured = useSettings((s) => s.measuredTouchPoints);
+
+  const platform = useMemo<PlatformOptions>(
+    () => ({
+      maxTouchPoints: measured ?? reportedTouchPoints(),
+      soundEnabled: () => useSettings.getState().sound,
+      hapticsEnabled: () => useSettings.getState().haptics,
+    }),
+    [measured],
+  );
 
   const onExit = useCallback(() => navigate(`/games/${game.id}`, { replace: true }), [navigate, game.id]);
   const onFinish = useCallback(
     (result: GameResult) => {
-      setLastResult({ gameId: game.id, mode: session.mode, players: session.players, result });
-      navigate('/results', { replace: true });
+      void recordResult(session, result).then(() => navigate('/results', { replace: true }));
     },
-    [game.id, navigate, session, setLastResult],
+    [navigate, recordResult, session],
   );
 
-  return <GameHost manifest={game} session={session} onExit={onExit} onFinish={onFinish} />;
+  return (
+    <GameHost
+      manifest={game}
+      session={session.config}
+      platform={platform}
+      onExit={onExit}
+      onFinish={onFinish}
+    />
+  );
 }

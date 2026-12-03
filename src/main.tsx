@@ -7,6 +7,9 @@ import '@fontsource/kanit/400.css';
 import '@fontsource/kanit/500.css';
 import './styles/index.css';
 import { router } from './app/router';
+import { bootstrap } from './app/bootstrap';
+
+bootstrap();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

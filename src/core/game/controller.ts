@@ -1,4 +1,6 @@
-import { Disposer, GameClock, createRng } from '@/core/services';
+import { bindZones, layoutZones } from '@/core/input';
+import { Disposer, GameClock, createAudioService, createHapticsService, createRng } from '@/core/services';
+import { TurnOrder, type HandoffOptions } from '@/core/turn';
 import type {
   GameContext,
   GameInstance,
@@ -39,6 +41,17 @@ export interface ControllerEvents {
   onScores?(scores: Record<string, number>): void;
   onTimer?(ms: number | null): void;
   onFinish?(result: GameResult): void;
+  /** Current turn player changed (pass & play indicators). */
+  onTurn?(playerId: string): void;
+  /** Show the pass-the-phone screen; resolve when the player taps ready. */
+  onHandoff?(player: SessionPlayer, options: HandoffOptions): Promise<void>;
+}
+
+/** Device capabilities and preferences the platform passes to every game. */
+export interface PlatformOptions {
+  maxTouchPoints: number;
+  soundEnabled: () => boolean;
+  hapticsEnabled: () => boolean;
 }
 
 export interface ControllerOptions extends ControllerEvents {
@@ -47,6 +60,7 @@ export interface ControllerOptions extends ControllerEvents {
   session: SessionConfig;
   locale: Locale;
   getOrientation: () => Orientation;
+  platform?: Partial<PlatformOptions>;
   scheduler?: FrameScheduler;
   loadModule?: (m: GameManifest) => Promise<GameModule>;
 }
@@ -78,6 +92,9 @@ export class GameController {
   private readonly scheduler: FrameScheduler;
   private readonly loadModule: (m: GameManifest) => Promise<GameModule>;
   private loadToken = 0;
+  /** While > 0 (e.g. a handoff screen is up) game time is frozen without leaving `running`. */
+  private holds = 0;
+  private turnOrder: TurnOrder;
 
   constructor(private readonly opts: ControllerOptions) {
     this.manifest = opts.manifest;
@@ -85,6 +102,7 @@ export class GameController {
     this.loadModule = opts.loadModule ?? loadGameModule;
     this.disposer = new Disposer((e) => this.fail(e));
     this.clock = new GameClock((e) => this.fail(e));
+    this.turnOrder = new TurnOrder(opts.session.players.map((p) => p.id));
     this.resetScores();
     live.add(this);
   }
@@ -145,6 +163,9 @@ export class GameController {
     if (!this.instance || !this.go('reset')) return;
     this.stopLoop();
     this.clock.resetTime();
+    this.holds = 0;
+    this.turnOrder.reset();
+    this.opts.onTurn?.(this.turnOrder.current);
     this.resetScores();
     this.opts.onTimer?.(null);
     this.call(() => this.instance?.reset());
@@ -167,7 +188,7 @@ export class GameController {
   // ---------------------------------------------------------------------------
 
   private createContext(): GameContext {
-    const { session, locale, getOrientation } = this.opts;
+    const { session, locale, getOrientation, platform = {} } = this.opts;
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     return {
@@ -189,6 +210,38 @@ export class GameController {
         return self.disposer;
       },
       hud: { setTimer: (ms) => self.opts.onTimer?.(ms) },
+      input: {
+        maxTouchPoints: platform.maxTouchPoints ?? 1,
+        layoutZones: (count) => layoutZones(count, getOrientation()),
+        bindZones: (element, zones, handlers) => bindZones(element, zones, handlers, self.disposer),
+      },
+      turns: {
+        get order() {
+          return self.turnOrder.order;
+        },
+        get current() {
+          return self.turnOrder.current;
+        },
+        get round() {
+          return self.turnOrder.round;
+        },
+        get turn() {
+          return self.turnOrder.turn;
+        },
+        peekNext: () => self.turnOrder.peekNext(),
+        next: () => {
+          const id = self.turnOrder.next();
+          self.opts.onTurn?.(id);
+          return id;
+        },
+        reset: () => {
+          self.turnOrder.reset();
+          self.opts.onTurn?.(self.turnOrder.current);
+        },
+        handoff: (playerId, options = {}) => self.handoff(playerId ?? self.turnOrder.current, options),
+      },
+      audio: createAudioService(() => platform.soundEnabled?.() ?? false),
+      haptics: createHapticsService(() => platform.hapticsEnabled?.() ?? false),
       onFrame: (cb) => self.clock.onFrame(cb),
       reportScore: (playerId, delta) => {
         if (!(playerId in self.scores) || !Number.isFinite(delta)) return;
@@ -205,14 +258,32 @@ export class GameController {
     };
   }
 
+  private async handoff(playerId: string, options: HandoffOptions): Promise<void> {
+    const player = this.opts.session.players.find((p) => p.id === playerId);
+    if (!player || !this.opts.onHandoff) return;
+    const token = this.loadToken;
+    this.holds += 1;
+    this.stopLoop();
+    try {
+      await this.opts.onHandoff(player, options);
+    } finally {
+      // Ignore if the game was reset/disposed while the screen was up.
+      if (token === this.loadToken && this.holds > 0) {
+        this.holds -= 1;
+        if (this._state === 'running') this.startLoop();
+      }
+    }
+  }
+
   private startLoop() {
-    if (this.frameHandle !== null) return;
+    if (this.frameHandle !== null || this.holds > 0) return;
     this.lastFrameTime = null;
     const frame = (time: number) => {
       this.frameHandle = null;
       if (this._state !== 'running') return;
       const dt = this.lastFrameTime === null ? 0 : time - this.lastFrameTime;
       this.lastFrameTime = time;
+      if (this.holds > 0) return; // loop restarts when the hold is released
       this.clock.tick(dt);
       if (this._state === 'running') this.frameHandle = this.scheduler.request(frame);
     };

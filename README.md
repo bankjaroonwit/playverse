@@ -6,9 +6,12 @@ PLAYVERSE คือ Web Game Hub แบบ mobile-first สำหรับเล
 
 ## สถานะปัจจุบัน
 
-**Stage 1 — Foundation: สร้างเสร็จแล้ว รอ product owner อนุมัติ**
+**Stage 2 — Multiplayer core: สร้างเสร็จแล้ว รอ product owner อนุมัติ** (Stage 1 อนุมัติแล้ว)
 
-สิ่งที่มีแล้ว: โครงแอป, ระบบดีไซน์, เมนูนำทาง, routing ครบ 10 หน้า, ระบบสองภาษา (ไทย/อังกฤษ), Game Registry / Contract / Loader / Lifecycle / GameHost และเกมทดสอบสำหรับนักพัฒนา
+สิ่งที่มีแล้ว:
+- Stage 1: โครงแอป, ระบบดีไซน์, เมนูนำทาง, routing, ระบบสองภาษา (ไทย/อังกฤษ), Game Registry / Contract / Loader / Lifecycle / GameHost
+- Stage 2: ผู้เล่น (โปรไฟล์ถาวร + ผู้เล่นขาจร, อวาตาร์ SVG 12 แบบ, สี 8 สี), หน้าเลือกผู้เล่นและตั้งค่าเกม, Session, ระบบผลัดตา + หน้าส่งมือถือ, คะแนน + อันดับ + placement points, zone สำหรับเล่นพร้อมกันบนจอเดียว (สูงสุด 4) + เจ้าของ touch, ประวัติและ high score ใน IndexedDB, สำรอง/นำเข้าข้อมูลเป็นไฟล์, เสียงเอฟเฟกต์และการสั่น, หน้าทดสอบการแตะหลายนิ้ว
+
 ยังไม่มีเกมจริง (เริ่มใน Stage 3) หน้าที่ระบบยังไม่มาจะแสดงป้ายบอกว่าฟีเจอร์มาใน Stage ไหน
 
 ## วิธีรัน
@@ -33,7 +36,7 @@ npm run dev
 | `npm run lint` | ESLint รวมกฎขอบเขตการ import ของเกม |
 | `npm run typecheck` | ตรวจ type อย่างเดียว |
 
-เกมทดสอบ (Lifecycle Lab, Landscape Probe, Broken Probe) แสดงเฉพาะตอน `npm run dev` หรือ build ด้วย `VITE_DEV_GAMES=1`
+เกมทดสอบ (Lifecycle Lab, Zone Race, Turn Tapper, Landscape Probe, Broken Probe) แสดงเฉพาะตอน `npm run dev` หรือ build ด้วย `VITE_DEV_GAMES=1`
 
 ## เอกสาร
 

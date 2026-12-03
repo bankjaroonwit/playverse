@@ -74,4 +74,53 @@ export const brokenProbe: GameManifest = {
       : import('./lifecycle-lab'),
 };
 
-export const devManifests = [lifecycleLab, landscapeProbe, brokenProbe];
+export const zoneRace: GameManifest = {
+  ...base,
+  id: 'zone-race',
+  emoji: '🏁',
+  engine: 'dom',
+  name: { th: 'ทดสอบจอเดียว', en: 'Zone Race' },
+  description: {
+    th: 'เกมทดสอบโหมดจอเดียวพร้อมกัน: แต่ละคนแตะในโซนของตัวเอง ใครครบก่อนชนะ ใช้ตรวจโซนและการแตะหลายนิ้ว',
+    en: 'Same-screen test: tap inside your own zone, first to the target wins. Checks zones and multi-touch.',
+  },
+  input: { minTouchPoints: 2 },
+  modes: { sameScreen: { minPlayers: 2, maxPlayers: 4 } },
+  orientations: ['portrait', 'landscape'],
+  sessionLengthSec: [10, 40],
+  settings: [
+    {
+      id: 'target',
+      label: { th: 'แตะให้ครบ', en: 'Target' },
+      options: ['10', '15', '30'].map((v) => ({ value: v, label: { th: `${v} ครั้ง`, en: `${v} taps` } })),
+      default: '15',
+    },
+  ],
+  load: () => import('./zone-race'),
+};
+
+export const turnTapper: GameManifest = {
+  ...base,
+  id: 'turn-tapper',
+  emoji: '👉',
+  engine: 'dom',
+  name: { th: 'ทดสอบผลัดตา', en: 'Turn Tapper' },
+  description: {
+    th: 'เกมทดสอบโหมดผลัดกันเล่น: ส่งมือถือต่อกัน แต่ละคนแตะให้ได้มากที่สุดใน 5 วินาที ใช้ตรวจหน้าส่งมือถือและลำดับตา',
+    en: 'Pass & play test: pass the phone, tap as much as you can in 5 seconds. Checks handoff and turn order.',
+  },
+  modes: { passAndPlay: { minPlayers: 2, maxPlayers: 8 } },
+  orientations: ['portrait', 'landscape'],
+  sessionLengthSec: [20, 120],
+  settings: [
+    {
+      id: 'rounds',
+      label: { th: 'จำนวนรอบ', en: 'Rounds' },
+      options: ['1', '2', '3'].map((v) => ({ value: v, label: { th: `${v} รอบ`, en: `${v}` } })),
+      default: '1',
+    },
+  ],
+  load: () => import('./turn-tapper'),
+};
+
+export const devManifests = [lifecycleLab, zoneRace, turnTapper, landscapeProbe, brokenProbe];

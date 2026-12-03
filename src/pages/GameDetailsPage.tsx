@@ -2,6 +2,7 @@ import { useParams } from 'react-router';
 import { registry } from '@/app/registry';
 import { MODES } from '@/core/game/contract';
 import { useI18n } from '@/core/i18n';
+import { usePlayers } from '@/stores/players';
 import { Badge, ButtonLink, CATEGORY_STYLE, Card, Icon } from '@/ui';
 import { PageHeader } from './PageHeader';
 
@@ -9,6 +10,7 @@ export default function GameDetailsPage() {
   const { id = '' } = useParams();
   const { t, l } = useI18n();
   const game = registry.get(id);
+  const hasRoster = usePlayers((s) => s.roster.length > 0);
 
   if (!game) {
     return (
@@ -70,7 +72,7 @@ export default function GameDetailsPage() {
         </div>
       </Card>
 
-      <ButtonLink to={`/play/${game.id}`} size="lg" icon="play" block>
+      <ButtonLink to={hasRoster ? `/configure/${game.id}` : `/setup/${game.id}`} size="lg" icon="play" block>
         {t.common.play}
       </ButtonLink>
     </div>

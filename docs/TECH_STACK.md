@@ -13,8 +13,9 @@
 | **Tailwind CSS 4** | styling + design tokens | token แปลงเป็น CSS variables ได้ เหมาะกับสีผู้เล่น |
 | **Motion** *(ยังไม่ติดตั้ง)* | แอนิเมชันของ UI | Stage 1 ใช้ CSS animation พอแล้ว จะติดตั้งเมื่อต้องการแอนิเมชันที่ CSS ทำไม่ได้ (เช่น หน้าประกาศผู้ชนะ) |
 | **Zustand 5** | shared state | เล็ก, ใช้นอก React ได้ |
-| **idb** *(Stage 2)* | ห่อ IndexedDB | เล็กมาก (~1KB), มี version/migration |
-| **LocalStorage** | ค่าตั้งเล็ก ๆ | ภาษา, เสียง |
+| **idb 8** | ห่อ IndexedDB | เล็กมาก (~1KB), มี version/migration — ใช้ **fake-indexeddb** ใน unit test |
+| **LocalStorage** | ค่าตั้งเล็ก ๆ | ภาษา, เสียง, การสั่น, roster, ตัวเลือกล่าสุดของแต่ละเกม |
+| **Web Audio API** | เสียงเอฟเฟกต์ | สังเคราะห์เสียงด้วยโค้ด ไม่มีไฟล์เสียง ไม่มีค่าลิขสิทธิ์ (D-018) |
 | **vite-plugin-pwa** (Workbox) *(Stage 6)* | Service Worker + manifest | แคช shell ล่วงหน้า, แคชเกมเมื่อเล่นครั้งแรก, ดาวน์โหลดทั้งหมดได้จาก Settings |
 | **Canvas 2D** | เกม reflex / aim / dodge / stack | เบา ควบคุมได้เต็มที่ |
 | **i18n ที่เขียนเอง** | ไทย/อังกฤษ | dictionary มี type, ไม่ต้องใช้ i18next สำหรับ 2 ภาษา |

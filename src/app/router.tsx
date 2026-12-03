@@ -10,12 +10,11 @@ const GameDetailsPage = lazy(() => import('@/pages/GameDetailsPage'));
 const PlayPage = lazy(() => import('@/pages/PlayPage'));
 const ResultsPage = lazy(() => import('@/pages/ResultsPage'));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
-const stub = (name: 'PlayerSetupPage' | 'GameConfigPage' | 'TournamentPage' | 'ProfilesPage') =>
-  lazy(() => import('@/pages/StubPages').then((m) => ({ default: m[name] })));
-const PlayerSetupPage = stub('PlayerSetupPage');
-const GameConfigPage = stub('GameConfigPage');
-const TournamentPage = stub('TournamentPage');
-const ProfilesPage = stub('ProfilesPage');
+const PlayerSetupPage = lazy(() => import('@/pages/PlayerSetupPage'));
+const GameConfigPage = lazy(() => import('@/pages/GameConfigPage'));
+const ProfilesPage = lazy(() => import('@/pages/ProfilesPage'));
+const TouchTestPage = lazy(() => import('@/pages/TouchTestPage'));
+const TournamentPage = lazy(() => import('@/pages/StubPages').then((m) => ({ default: m.TournamentPage })));
 
 export const router = createBrowserRouter([
   {
@@ -27,6 +26,7 @@ export const router = createBrowserRouter([
           { index: true, element: <HomePage /> },
           { path: 'library', element: <LibraryPage /> },
           { path: 'games/:id', element: <GameDetailsPage /> },
+          { path: 'setup', element: <PlayerSetupPage /> },
           { path: 'setup/:id', element: <PlayerSetupPage /> },
           { path: 'configure/:id', element: <GameConfigPage /> },
           { path: 'results', element: <ResultsPage /> },
@@ -34,6 +34,14 @@ export const router = createBrowserRouter([
           { path: 'profiles', element: <ProfilesPage /> },
           { path: 'settings', element: <SettingsPage /> },
         ],
+      },
+      {
+        path: 'settings/touch',
+        element: (
+          <Suspense fallback={<PageFallback />}>
+            <TouchTestPage />
+          </Suspense>
+        ),
       },
       {
         // Game Screen: full-screen, outside the navigation shell.

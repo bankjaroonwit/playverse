@@ -4,23 +4,38 @@ import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/core/i18n/types';
 
 /**
  * Lightweight preferences live in LocalStorage (docs/ARCHITECTURE.md §5).
- * Records (profiles, history, scores) go to IndexedDB in Stage 2.
+ * Records (profiles, history, scores) live in IndexedDB.
  */
 interface SettingsState {
   locale: Locale;
+  sound: boolean;
+  haptics: boolean;
+  /** Result of the touch test in Settings; null until measured. */
+  measuredTouchPoints: number | null;
   setLocale: (locale: Locale) => void;
+  setSound: (on: boolean) => void;
+  setHaptics: (on: boolean) => void;
+  setMeasuredTouchPoints: (n: number | null) => void;
 }
 
 export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       locale: DEFAULT_LOCALE,
+      sound: true,
+      haptics: true,
+      measuredTouchPoints: null,
       setLocale: (locale) => set({ locale: LOCALES.includes(locale) ? locale : DEFAULT_LOCALE }),
+      setSound: (sound) => set({ sound }),
+      setHaptics: (haptics) => set({ haptics }),
+      setMeasuredTouchPoints: (measuredTouchPoints) => set({ measuredTouchPoints }),
     }),
     {
       name: 'playverse.settings',
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
+      // v1 only had `locale`; new fields take their defaults.
+      migrate: (persisted) => persisted as SettingsState,
     },
   ),
 );

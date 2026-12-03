@@ -1,22 +1,39 @@
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { registry } from '@/app/registry';
 import { useI18n } from '@/core/i18n';
 import { getOrientation } from '@/core/orientation';
+import { colorById } from '@/core/players';
+import { useRecentHistory } from '@/features/history/useHistory';
 import { GameCard } from '@/features/library/GameCard';
-import { Button, Card, Icon, StageNotice } from '@/ui';
+import { useRosterPlayers } from '@/features/players/useRosterPlayers';
+import { pickQuickGame, quickSession } from '@/features/quickplay/quickStart';
+import { useSession } from '@/stores/session';
+import { Avatar, Button, Card, Icon, StageNotice } from '@/ui';
 
 export default function HomePage() {
-  const { t } = useI18n();
+  const { t, l } = useI18n();
   const navigate = useNavigate();
   const games = registry.list();
   const realGames = games.filter((g) => !g.dev);
   const featured = realGames[0] ?? games[0];
+  const roster = useRosterPlayers();
+  const choices = useSession((s) => s.choices);
+  const startSession = useSession((s) => s.start);
+  const recent = useRecentHistory(5);
 
-  /** Random game that fits the current orientation. Player-count matching arrives with Player Setup (Stage 2). */
-  const playRandom = (direct: boolean) => {
-    const pool = games.filter((g) => g.orientations.includes(getOrientation()));
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    if (pick) navigate(direct ? `/play/${pick.id}` : `/games/${pick.id}`);
+  /** Quick Play: random game that fits the current players and orientation, straight into play. */
+  const quickPlay = () => {
+    if (roster.length === 0) return navigate('/setup?quick=1');
+    const pick = pickQuickGame(games, roster.length, getOrientation());
+    const session = pick && quickSession(pick, roster, choices[pick.id]);
+    if (!pick || !session) return navigate('/library');
+    startSession(session);
+    navigate(`/play/${pick.id}`);
+  };
+
+  const randomGame = () => {
+    const pick = games[Math.floor(Math.random() * games.length)];
+    if (pick) navigate(`/games/${pick.id}`);
   };
 
   return (
@@ -34,23 +51,20 @@ export default function HomePage() {
         </span>
         <h2 className="text-3xl">{t.home.quickPlay}</h2>
         <p className="mt-1 max-w-[16rem] text-white/90">{t.home.quickPlayHint}</p>
+        {roster.length > 0 && (
+          <Link to="/setup" className="mt-2 flex w-fit -space-x-2" aria-label={t.setup.title}>
+            {roster.map((p) => (
+              <span key={p.key} className="rounded-full border-2 border-ink bg-surface">
+                <Avatar id={p.avatarId} color={p.color.hex} size={30} />
+              </span>
+            ))}
+          </Link>
+        )}
         <div className="mt-4 flex flex-wrap gap-3">
-          <Button
-            variant="sun"
-            size="lg"
-            icon="bolt"
-            onClick={() => playRandom(true)}
-            disabled={!games.length}
-          >
+          <Button variant="sun" size="lg" icon="bolt" onClick={quickPlay} disabled={!games.length}>
             {t.common.play}
           </Button>
-          <Button
-            variant="secondary"
-            size="lg"
-            icon="dice"
-            onClick={() => playRandom(false)}
-            disabled={!games.length}
-          >
+          <Button variant="secondary" size="lg" icon="dice" onClick={randomGame} disabled={!games.length}>
             {t.home.randomGame}
           </Button>
         </div>
@@ -81,7 +95,35 @@ export default function HomePage() {
 
       <section>
         <h2 className="mb-3 text-2xl">{t.home.recent}</h2>
-        <StageNotice stage={2} />
+        {recent && recent.length === 0 && <p className="text-ink-soft">{t.home.noRecent}</p>}
+        <ul className="flex flex-col gap-2">
+          {recent?.map((h) => {
+            const game = registry.get(h.gameId);
+            const winnerIds = h.result.rankings.filter((r) => r.placement === 1).map((r) => r.playerId);
+            const winners = h.players.filter((p) => winnerIds.includes(p.id));
+            return (
+              <li key={h.id}>
+                <Link
+                  to={`/games/${h.gameId}`}
+                  className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-surface px-3 py-2"
+                >
+                  <span className="text-3xl">{game?.emoji ?? '🎮'}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-display">{game ? l(game.name) : h.gameId}</span>
+                    <span className="text-sm text-ink-soft">
+                      {t.home.wonBy(winners.map((w) => w.name).join(' & '))}
+                    </span>
+                  </span>
+                  <span className="flex -space-x-2">
+                    {winners.map((w) => (
+                      <Avatar key={w.id} id={w.avatarId} color={colorById(w.colorId).hex} size={30} />
+                    ))}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </section>
     </div>
   );

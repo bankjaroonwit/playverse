@@ -1,6 +1,6 @@
 # GAME CONTRACT
 
-> สถานะ: **implement แล้วใน Stage 1** — โค้ดจริงอยู่ที่ `src/core/game/contract.ts` (ถ้าเอกสารกับโค้ดไม่ตรงกัน ให้ถือโค้ดเป็นหลักและแก้เอกสาร) อาจปรับอีกใน Stage 2 (เพิ่ม input/turn/audio) และ Stage 3 (ทดสอบกับ 4 เกมแรก) ทุกการเปลี่ยนแปลงต้องบันทึกใน [DECISIONS.md](DECISIONS.md)
+> สถานะ: **implement แล้วใน Stage 1** — โค้ดจริงอยู่ที่ `src/core/game/contract.ts` (ถ้าเอกสารกับโค้ดไม่ตรงกัน ให้ถือโค้ดเป็นหลักและแก้เอกสาร) เพิ่ม input/turns/audio/haptics แล้วใน Stage 2 อาจปรับอีกใน Stage 3 (ทดสอบกับ 4 เกมแรก) ทุกการเปลี่ยนแปลงต้องบันทึกใน [DECISIONS.md](DECISIONS.md)
 
 ## 1. หลักการ
 
@@ -76,7 +76,28 @@ interface GameInstance {
 export function mount(host: HTMLElement, ctx: GameContext): GameInstance | Promise<GameInstance>;
 ```
 
-**จะเพิ่มใน Stage 2:** `input` (zone และเจ้าของ pointer), `turns` (ลำดับตาและหน้าส่งมือถือ), `audio`, `haptics`
+**บริการที่เพิ่มใน Stage 2** (อยู่ใน `GameContext` ด้วย):
+
+```ts
+input: {
+  maxTouchPoints: number;                      // จำนวนนิ้วที่อุปกรณ์รายงาน (หรือผลจากหน้าทดสอบการแตะ)
+  layoutZones(count: number): ZoneRect[];      // แบ่งจอ 1–4 zone ตามแนวจอปัจจุบัน
+  bindZones(el, zones, { down, move, up }): () => void;  // pointer ผูกกับ zone ที่เริ่มแตะ, เคลียร์เองตอน dispose
+};
+turns: {
+  order: string[]; current: string; round: number; turn: number;  // playerId ของตาปัจจุบัน
+  peekNext(): string;
+  next(): string;                                 // เปลี่ยนตา (HUD ไฮไลต์ผู้เล่นคนใหม่)
+  handoff(playerId?: string, opts?: { message?: string }): Promise<void>;  // หน้า "ส่งมือถือให้…" เวลาเกมหยุดจนกว่าจะกดพร้อม
+  reset(): void;
+};
+audio: { play(name: 'tap'|'score'|'miss'|'tick'|'countdown'|'go'|'win'|'handoff'): void };  // ปิดตาม Settings
+haptics: { supported: boolean; vibrate(pattern): void };  // iPhone ไม่สั่น ห้ามใช้เป็นสัญญาณเดียว
+```
+
+`SessionPlayer` มี `avatarId` (อวาตาร์ SVG) และ `color { hex, onHex, shape }` — `ZoneRect` และชนิดอื่นของ input ถูก re-export จาก `@/core/game/contract` เกมจึงไม่ต้อง import `@/core/input`
+
+ตัวช่วยจัดอันดับ: เกม import `@/core/score` ได้ (`resultFromScores(scores, { lowerIsBetter })` สร้าง `GameResult` แบบ competition ranking 1, 1, 3)
 
 **สิ่งที่แพลตฟอร์มทำให้อัตโนมัติ:**
 - frame loop และตัวจับเวลา หยุดเองตอน pause ไม่ต้องเขียนโค้ดหยุดเอง

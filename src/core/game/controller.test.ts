@@ -33,9 +33,15 @@ function fakeHost() {
   return { replaceChildren: vi.fn() } as unknown as HTMLElement;
 }
 
-const players = [{ id: 'p1', name: 'A', color: { hex: '#000', onHex: '#fff', shape: 'circle' as const } }];
+const players = [
+  { id: 'p1', name: 'A', avatarId: 'blob', color: { hex: '#000', onHex: '#fff', shape: 'circle' as const } },
+];
 
-function setup(mount: (host: HTMLElement, ctx: GameContext) => GameInstance) {
+function setup(
+  mount: (host: HTMLElement, ctx: GameContext) => GameInstance,
+  extra: Partial<ConstructorParameters<typeof GameController>[0]> = {},
+  sessionPlayers = players,
+) {
   const frames = manualScheduler();
   const states: LifecycleState[] = [];
   const onFinish = vi.fn();
@@ -44,13 +50,14 @@ function setup(mount: (host: HTMLElement, ctx: GameContext) => GameInstance) {
   const controller = new GameController({
     manifest,
     host: fakeHost(),
-    session: { players, mode: 'solo', settings: {}, modifiers: [], seed: 1 },
+    session: { players: sessionPlayers, mode: 'solo', settings: {}, modifiers: [], seed: 1 },
     locale: 'th',
     getOrientation: () => 'portrait',
     scheduler: frames.scheduler,
     loadModule: async () => mod,
     onState: (s) => states.push(s),
     onFinish,
+    ...extra,
   });
   return { controller, frames, states, onFinish };
 }
@@ -172,5 +179,52 @@ describe('GameController', () => {
     await loading;
     expect(mount).not.toHaveBeenCalled();
     expect(controller.state).toBe('disposed');
+  });
+
+  it('freezes game time during a handoff and resumes afterwards', async () => {
+    let ctx!: GameContext;
+    let release!: () => void;
+    const onHandoff = vi.fn(() => new Promise<void>((r) => (release = r)));
+    const two = [players[0]!, { ...players[0]!, id: 'p2', name: 'B' }];
+    const onTurn = vi.fn();
+    const { controller, frames } = setup(
+      (_h, c) => {
+        ctx = c;
+        return inst;
+      },
+      { onHandoff, onTurn },
+      two,
+    );
+    await controller.load();
+    controller.start();
+    frames.frame(0);
+    frames.frame(30);
+    expect(ctx.turns.next()).toBe('p2');
+    expect(onTurn).toHaveBeenLastCalledWith('p2');
+    const done = ctx.turns.handoff();
+    expect(onHandoff).toHaveBeenCalledWith(two[1], {});
+    expect(frames.pending).toBe(0); // loop stopped while the screen is up
+    expect(controller.state).toBe('running');
+    release();
+    await done;
+    expect(frames.pending).toBe(1);
+    frames.frame(10);
+    frames.frame(20);
+    expect(ctx.timer.now()).toBe(50);
+  });
+
+  it('exposes zone layouts and device touch points to games', async () => {
+    let ctx!: GameContext;
+    const { controller } = setup(
+      (_h, c) => {
+        ctx = c;
+        return inst;
+      },
+      { platform: { maxTouchPoints: 5 } },
+    );
+    await controller.load();
+    expect(ctx.input.maxTouchPoints).toBe(5);
+    expect(ctx.input.layoutZones(2)).toHaveLength(2);
+    expect(ctx.haptics.supported).toBe(false); // no navigator.vibrate in tests
   });
 });

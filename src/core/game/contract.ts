@@ -3,10 +3,29 @@
  * (together with @/core/services). Spec: docs/GAME_CONTRACT.md.
  */
 import type { Locale, LocalizedText } from '@/core/i18n/types';
-import type { Disposer, FrameCallback, SeededRng, TimerService } from '@/core/services';
+import type { InputService, ZoneHandlers, ZonePointer, ZoneRect } from '@/core/input';
+import type {
+  AudioService,
+  Disposer,
+  FrameCallback,
+  HapticsService,
+  SeededRng,
+  TimerService,
+} from '@/core/services';
+import type { TurnService } from '@/core/turn';
 import type { PlayerShape } from '@/ui/tokens';
 
-export type { Locale, LocalizedText };
+export type {
+  Locale,
+  LocalizedText,
+  InputService,
+  ZoneRect,
+  ZoneHandlers,
+  ZonePointer,
+  TurnService,
+  AudioService,
+  HapticsService,
+};
 
 export type Mode = 'solo' | 'passAndPlay' | 'sameScreen' | 'hybrid';
 export type Orientation = 'portrait' | 'landscape';
@@ -67,6 +86,8 @@ export interface GameManifest {
 export interface SessionPlayer {
   id: string;
   name: string;
+  /** Avatar id from the platform avatar set (render with <Avatar> from @/ui). */
+  avatarId: string;
   color: { hex: string; onHex: string; shape: PlayerShape };
 }
 
@@ -98,6 +119,13 @@ export interface GameContext {
   /** Register resources for automatic cleanup on dispose. */
   readonly disposer: Disposer;
   readonly hud: HudService;
+  /** Same-screen zones, pointer ownership, device touch capability. */
+  readonly input: InputService;
+  /** Turn order and the pass-the-phone screen. */
+  readonly turns: TurnService;
+  readonly audio: AudioService;
+  /** Vibration; a no-op where unsupported (e.g. iPhone). */
+  readonly haptics: HapticsService;
   /** Per-frame callback, called only while running. dt is clamped (see MAX_FRAME_MS). */
   onFrame(cb: FrameCallback): () => void;
   reportScore(playerId: string, delta: number): void;

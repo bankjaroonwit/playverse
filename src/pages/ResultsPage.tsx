@@ -1,12 +1,23 @@
+import { useEffect } from 'react';
+import { useNavigate } from 'react-router';
 import { registry } from '@/app/registry';
 import { useI18n } from '@/core/i18n';
+import { playSound } from '@/core/services';
 import { useSession } from '@/stores/session';
-import { ButtonLink, Card, Shape } from '@/ui';
+import { useSettings } from '@/stores/settings';
+import { Avatar, Button, ButtonLink, Card, Shape } from '@/ui';
 import { PageHeader } from './PageHeader';
 
 export default function ResultsPage() {
   const { t, l } = useI18n();
+  const navigate = useNavigate();
   const last = useSession((s) => s.lastResult);
+  const active = useSession((s) => s.active);
+  const rematch = useSession((s) => s.rematch);
+
+  useEffect(() => {
+    if (last && useSettings.getState().sound) playSound('win');
+  }, [last]);
 
   if (!last) {
     return (
@@ -20,15 +31,31 @@ export default function ResultsPage() {
   const game = registry.get(last.gameId);
   const ranked = [...last.result.rankings].sort((a, b) => a.placement - b.placement);
   const byId = new Map(last.players.map((p) => [p.id, p]));
-  const winners = ranked.filter((r) => r.placement === 1).map((r) => byId.get(r.playerId)?.name ?? '?');
+  const winners = ranked
+    .filter((r) => r.placement === 1)
+    .map((r) => byId.get(r.playerId))
+    .filter((p) => !!p);
+  const canRematch = active?.gameId === last.gameId;
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={t.results.title} />
       <Card className="animate-pop-in bg-sun text-center">
-        <p className="text-6xl">🏆</p>
-        <h2 className="mt-1 text-3xl">{t.results.winner(winners.join(' & '))}</h2>
+        <div className="flex justify-center -space-x-3">
+          {winners.map((p) => (
+            <span key={p.id} className="rounded-full border-2 border-ink bg-surface p-1">
+              <Avatar id={p.avatarId} color={p.color.hex} size={64} />
+            </span>
+          ))}
+        </div>
+        <h2 className="mt-2 text-3xl">{t.results.winner(winners.map((p) => p.name).join(' & '))}</h2>
         {game && <p className="text-ink-soft">{l(game.name)}</p>}
+        {last.highScoreRank === 0 && (
+          <p className="mt-2 inline-block rounded-pill bg-pop px-3 py-1 font-display text-white">
+            🏅 {t.results.newRecord}
+          </p>
+        )}
+        {last.highScoreRank > 0 && <p className="mt-2 text-sm">{t.results.topTen(last.highScoreRank + 1)}</p>}
       </Card>
       <ol className="flex flex-col gap-2">
         {ranked.map((r) => {
@@ -36,10 +63,11 @@ export default function ResultsPage() {
           return (
             <li
               key={r.playerId}
-              className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-surface px-4 py-3"
+              className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-surface px-3 py-2"
             >
-              <span className="w-16 font-display text-ink-soft">{t.results.place(r.placement)}</span>
-              {p && <Shape shape={p.color.shape} color={p.color.hex} size={20} />}
+              <span className="w-14 font-display text-ink-soft">{t.results.place(r.placement)}</span>
+              {p && <Avatar id={p.avatarId} color={p.color.hex} size={36} />}
+              {p && <Shape shape={p.color.shape} color={p.color.hex} size={14} />}
               <span className="flex-1 truncate">{p?.name}</span>
               <span className="font-display text-2xl tabular-nums">{r.rawScore}</span>
             </li>
@@ -47,9 +75,21 @@ export default function ResultsPage() {
         })}
       </ol>
       <div className="mt-2 grid gap-3 sm:grid-cols-2">
-        <ButtonLink to={`/play/${last.gameId}`} size="lg" icon="restart">
-          {t.results.rematch}
-        </ButtonLink>
+        {canRematch ? (
+          <Button
+            size="lg"
+            icon="restart"
+            onClick={() => {
+              if (rematch()) navigate(`/play/${last.gameId}`, { replace: true });
+            }}
+          >
+            {t.results.rematch}
+          </Button>
+        ) : (
+          <ButtonLink to={`/configure/${last.gameId}`} size="lg" icon="restart">
+            {t.results.rematch}
+          </ButtonLink>
+        )}
         <ButtonLink to="/library" size="lg" variant="secondary" icon="grid">
           {t.results.toLibrary}
         </ButtonLink>

@@ -8,3 +8,4 @@ export { Shape } from './Shape';
 export { StageNotice } from './StageNotice';
 export { cx } from './cx';
 export * from './tokens';
+export { Avatar, AVATAR_IDS, isAvatarId, type AvatarId } from './Avatar';

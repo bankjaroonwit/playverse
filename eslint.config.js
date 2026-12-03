@@ -36,8 +36,8 @@ export default tseslint.config(
               message: 'Games must not import platform pages/features/app.',
             },
             {
-              regex: '^@/core/(?!game/contract$|services(/|$))',
-              message: 'Games may only import @/core/game/contract and @/core/services from core.',
+              regex: '^@/core/(?!game/contract$|services(/|$)|score$)',
+              message: 'Games may only import @/core/game/contract, @/core/services and @/core/score from core.',
             },
             {
               regex: '^@/games/(?!_shared(/|$))',
