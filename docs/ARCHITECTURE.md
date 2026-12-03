@@ -105,7 +105,7 @@ playverse/
 │  │                        Countdown, ScoreBar, RotatePrompt …
 │  ├─ games/
 │  │  ├─ _dev/              เกมทดสอบสำหรับนักพัฒนา (ไม่ใช่ 20 เกม, ซ่อนใน production)
-│  │  ├─ _shared/           helper ที่หลายเกมใช้ร่วม: react.tsx (mountReact — สะพาน React ↔ lifecycle),
+│  │  ├─ _shared/           helper ที่หลายเกมใช้ร่วม: react.tsx (mountReact — สะพาน React ↔ lifecycle), ui.tsx (สี ปุ่ม แถบคะแนนของเกม DOM),
 │  │  │                     ZoneBox.tsx (วาง element ตาม zone + หมุนตามทิศผู้เล่น), hooks.ts, text.ts,
 │  │  │                     recent.ts (จำเนื้อหาที่เพิ่งออกใน localStorage ไม่ให้ซ้ำข้ามเกม)
 │  │  ├─ index.ts           รายการ manifest (แหล่งข้อมูลของ registry)

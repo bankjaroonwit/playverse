@@ -2,13 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { SessionPlayer } from '@/core/game/contract';
 import { useGameOrientation } from '../_shared/hooks';
 import type { GameAppProps } from '../_shared/react';
+import { loadRecent, rememberRecent } from '../_shared/recent';
 import { ZoneBox } from '../_shared/ZoneBox';
-import { loadRecent, rememberRecent } from '@/games/_shared/recent';
 import { QUESTIONS } from './content/questions';
 import { BLACKOUT_MS, RECENT_CAP, buildResult, choiceOrders, pickQuestions, scoreAnswer } from './logic';
 
-const RECENT_KEY = 'quiz-mayhem';
 import { SLOTS, TEXT } from './text';
+
+const RECENT_KEY = 'quiz-mayhem';
 
 type Stage =
   | { kind: 'handoff'; p: number }
