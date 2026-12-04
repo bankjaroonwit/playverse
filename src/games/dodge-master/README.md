@@ -1,4 +1,4 @@
-# ☄️ Dodge Master (หลบให้รอด)
+# ☄️ Dodge the Rocks (หลบหินตก)
 
 หมวด Skill & Reflex · Canvas 2D · แนวตั้ง · Stage 4 ชุดรีเฟล็กซ์
 

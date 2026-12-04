@@ -1,4 +1,4 @@
-# 💣 Hot Potato (ระเบิดเวลา)
+# 💣 Pass the Bomb (ส่งระเบิด)
 
 หมวด Party & Social · DOM · แนวตั้ง · Stage 4 ชุดปาร์ตี้
 

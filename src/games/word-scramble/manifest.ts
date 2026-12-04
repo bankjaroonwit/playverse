@@ -4,7 +4,7 @@ import { ATTEMPTS_SETTING } from '../_shared/AttemptRunner';
 export const wordScramble: GameManifest = {
   id: 'word-scramble',
   emoji: '🔤',
-  name: { th: 'เรียงคำมั่ว', en: 'Word Scramble' },
+  name: { th: 'เรียงอักษรเป็นคำ', en: 'Unscramble' },
   description: {
     th: 'ตัวอักษรสลับมั่ว! เรียงให้เป็นคำตามหมวดก่อนหมดเวลา คำภาษาไทยหรืออังกฤษตามภาษาที่เลือก เล่นคนเดียวหรือผลัดกันแข่ง',
     en: 'The letters are jumbled! Rebuild the word for the category before time runs out. Thai or English words follow your language. Solo or take turns.',

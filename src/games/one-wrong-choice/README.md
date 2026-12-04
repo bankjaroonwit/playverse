@@ -1,4 +1,4 @@
-# 🚪 One Wrong Choice (ผิดทีเดียวจบ)
+# 🚪 Pick the Safe Door (เลือกประตูให้รอด)
 
 หมวด Weird & Random · DOM · แนวตั้ง · Stage 4 ชุดปาร์ตี้ · เกมแนว press-your-luck
 

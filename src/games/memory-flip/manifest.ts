@@ -5,7 +5,7 @@ const opt = (v: string, th: string, en: string) => ({ value: v, label: { th, en 
 export const memoryFlip: GameManifest = {
   id: 'memory-flip',
   emoji: '🃏',
-  name: { th: 'จับคู่ความจำ', en: 'Memory Flip' },
+  name: { th: 'เปิดไพ่จับคู่', en: 'Match the Pairs' },
   description: {
     th: 'เปิดการ์ดหาคู่ที่เหมือนกัน เจอคู่ได้แต้มและเปิดต่อ ผลัดกันเล่าหรือเล่นคนเดียวก็ได้ มีตัวป่วนการ์ดสลับที่และคู่ระเบิด',
     en: 'Flip cards to find matching pairs — a match scores and you go again. Take turns or play solo, with shuffles and bomb pairs.',

@@ -3,7 +3,7 @@ import type { GameManifest } from '@/core/game/contract';
 export const unstableTower: GameManifest = {
   id: 'unstable-tower',
   emoji: '🏗️',
-  name: { th: 'ตึกโยกเยก', en: 'Unstable Tower' },
+  name: { th: 'ซ้อนตึกห้ามล้ม', en: 'Tower Stack' },
   description: {
     th: 'เครนแกว่งไปมา แตะปล่อยบล็อกซ้อนเป็นตึกด้วยฟิสิกส์จริง! เล่นคนเดียวซ้อนให้สูงสุด หรือผลัดกันซ้อนตึกเดียวกัน ใครทำถล่มแพ้',
     en: 'A swinging crane and real physics — tap to drop blocks and stack a tower! Solo for height, or take turns on one tower: topple it and you lose.',

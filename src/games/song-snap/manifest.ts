@@ -5,7 +5,7 @@ const opt = (v: string, th: string, en: string) => ({ value: v, label: { th, en 
 export const songSnap: GameManifest = {
   id: 'song-snap',
   emoji: '🎧',
-  name: { th: 'ทายเพลงไวไฟ', en: 'Song Snap' },
+  name: { th: 'ทายเพลงจากเสียง', en: 'Guess the Song: Audio' },
   description: {
     th: 'กดพร้อมแล้วเพลงฮิตจะเล่นแค่ 2 วินาที ใครรู้ก่อนแย่งตอบ แล้วแตะชื่อให้แต้ม ฟังเพิ่มได้แต่แต้มลดลง เพลงไทยและสากลฮิตตั้งแต่ยุค 80 ถึงปัจจุบัน (ต้องต่อเน็ต)',
     en: 'Tap Ready and 2 seconds of a hit song play — first to shout the title scores. Hear more for fewer points. Thai and international hits from the 80s to today (needs internet).',

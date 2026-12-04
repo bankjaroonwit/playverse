@@ -4,7 +4,7 @@ import { ATTEMPTS_SETTING } from '../_shared/AttemptRunner';
 export const aimPanic: GameManifest = {
   id: 'aim-panic',
   emoji: '🎯',
-  name: { th: 'แตะเป้าป่วน', en: 'Aim Panic' },
+  name: { th: 'แตะเป้า', en: 'Tap the Target' },
   description: {
     th: 'เป้าโผล่ทั่วจอแล้วหดหาย แตะให้โดนกลางเป้าเร็ว ๆ ต่อคอมโบให้ยาว ระวังเป้าระเบิด! เล่นคนเดียวหรือผลัดกันทำคะแนน',
     en: 'Targets pop up everywhere and shrink away. Hit them dead-centre, keep the combo, dodge the bombs! Solo or take turns.',

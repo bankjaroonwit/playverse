@@ -3,7 +3,7 @@ import type { GameManifest } from '@/core/game/contract';
 export const randomDisaster: GameManifest = {
   id: 'random-disaster',
   emoji: '🌋',
-  name: { th: 'ภัยพิบัติสุ่ม', en: 'Random Disaster' },
+  name: { th: 'หนีภัยพิบัติ', en: 'Escape the Disasters' },
   description: {
     th: 'ตัวจิ๋วเดินไปมาบนเกาะ แตะเพื่อกระโดดหลบภัยพิบัติที่สุ่มมาเรื่อย ๆ ฝนอุกกาบาต พื้นลาวา พายุ แผ่นดินไหว! คนสุดท้ายที่รอดชนะ เล่นพร้อมกันได้ถึง 4 คน',
     en: 'Little runners on an island — tap to jump through random disasters: meteors, lava, hurricanes, quakes! Last survivor wins. Up to 4 at once.',

@@ -1,4 +1,4 @@
-# 😡 Rage Quit (โมโหจนเลิกเล่น)
+# 😡 Hardcore Jumps (กระโดดผ่านด่านโหด)
 
 หมวด Weird & Random · Canvas 2D (ฟิสิกส์ platformer เขียนเอง) · แนวนอน · Stage 4 ชุดฟิสิกส์
 

@@ -1,4 +1,4 @@
-# 🔢 Number Mayhem (บวกเลขป่วน)
+# 🔢 Make the Sum (บวกเลขให้ได้เป้า)
 
 หมวด Brain & Puzzle · DOM · แนวตั้ง · Stage 4 ชุดปริศนา
 

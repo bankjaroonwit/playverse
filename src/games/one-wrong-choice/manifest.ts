@@ -5,7 +5,7 @@ const opt = (v: string, th: string, en: string) => ({ value: v, label: { th, en 
 export const oneWrongChoice: GameManifest = {
   id: 'one-wrong-choice',
   emoji: '🚪',
-  name: { th: 'ผิดทีเดียวจบ', en: 'One Wrong Choice' },
+  name: { th: 'เลือกประตูให้รอด', en: 'Pick the Safe Door' },
   description: {
     th: 'เลือกประตูทีละขั้น มีกับดักซ่อนอยู่! ยิ่งไปลึกแต้มยิ่งเยอะ จะเก็บแต้มหรือเสี่ยงต่อ เลือกผิดครั้งเดียวหายหมด',
     en: 'Pick a door at every step — one hides a trap! The deeper you go the bigger the pot. Bank it or push on: one wrong choice loses it all.',

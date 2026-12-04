@@ -1,4 +1,4 @@
-# 🏗️ Unstable Tower (ตึกโยกเยก)
+# 🏗️ Tower Stack (ซ้อนตึกห้ามล้ม)
 
 หมวด Chaos & Physics · Canvas 2D + **Planck.js** · แนวตั้ง · Stage 4 ชุดฟิสิกส์
 

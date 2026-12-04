@@ -3,7 +3,7 @@ import type { GameManifest } from '@/core/game/contract';
 export const reactionRush: GameManifest = {
   id: 'reaction-rush',
   emoji: '⚡',
-  name: { th: 'รีแอคชันรัช', en: 'Reaction Rush' },
+  name: { th: 'แตะให้ไวที่สุด', en: 'Fastest Tap' },
   description: {
     th: 'รอจนจอเป็นสีเขียวแล้วแตะให้ไวที่สุด แตะก่อนโดนปรับ ใครเฉลี่ยเร็วสุดชนะ เล่นพร้อมกันบนจอเดียวได้ถึง 4 คน',
     en: 'Wait for green, then tap as fast as you can. Jump the gun and you pay for it. Lowest average wins — up to 4 players at once.',

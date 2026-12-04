@@ -29,14 +29,14 @@
 
 - **iTunes Search API — เพลงตัวอย่าง 30 วินาทีของ Apple Music** (เกมเพลง D-036) — ฟรี ไม่ต้องใช้คีย์ เรียกตอนเปิดเกมเพลงเท่านั้น ต้องต่ออินเทอร์เน็ต · ค้นหาได้ประมาณ 20 ครั้ง/นาที (ใช้ตอนคัดรายชื่อเพลง) ส่วนในเกมใช้ `lookup` ครั้งเดียวต่อเกม · เล่นผ่าน `<audio>` (`games/_shared/itunes.ts`) เฉลยแสดงลิงก์ไป Apple Music
 
-- **LRCLIB** (lrclib.net) — เนื้อเพลงให้ดีเจในเกมพูดเนื้อทายเพลง ฟรี ไม่ต้องใช้คีย์ โหลดทีละเพลงตอนเล่น (ยิงพร้อมกันมาก ๆ จะโดนจำกัด เลยลองใหม่ 1 ครั้งอัตโนมัติ)
+- **LRCLIB** (lrclib.net) — เนื้อเพลงให้ดีเจในเกมทายเพลงจากเนื้อร้อง ฟรี ไม่ต้องใช้คีย์ โหลดทีละเพลงตอนเล่น (ยิงพร้อมกันมาก ๆ จะโดนจำกัด เลยลองใหม่ 1 ครั้งอัตโนมัติ)
 - **jsdom** (dev) — ใช้ใน `src/app/playthrough.test.ts` เล่นทุกเกมแบบหลายคนจนจบด้วยนาฬิกาจำลอง
 
 ## 2. ยังรอตัดสินใจ
 
 | เรื่อง | ทางเลือก | คำแนะนำ |
 |---|---|---|
-| Physics engine (D-006 ✅) | **Planck.js** (Canvas 2D) | product owner เลือก — แม่นยำกว่า Matter.js, ไม่ใช้ Phaser เพราะหนัก ~300KB+ gzip ติดตั้งแล้ว **planck 1.5.1** (MIT) แยกเป็น chunk `planck` ~45 KB gzip โหลดเฉพาะตอนเปิด Physics Chaos, Random Disaster หรือ Unstable Tower (Falling Floor และ Rage Quit ใช้ฟิสิกส์เขียนเอง ไม่โหลด Planck) |
+| Physics engine (D-006 ✅) | **Planck.js** (Canvas 2D) | product owner เลือก — แม่นยำกว่า Matter.js, ไม่ใช้ Phaser เพราะหนัก ~300KB+ gzip ติดตั้งแล้ว **planck 1.5.1** (MIT) แยกเป็น chunk `planck` ~45 KB gzip โหลดเฉพาะตอนเปิด Sumo Push, Escape the Disasters หรือ Tower Stack (Don't Fall และ Hardcore Jumps ใช้ฟิสิกส์เขียนเอง ไม่โหลด Planck) |
 
 ## 3. ไม่ใช้ (โดยตั้งใจ)
 

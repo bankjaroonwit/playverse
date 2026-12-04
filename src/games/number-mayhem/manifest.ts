@@ -4,7 +4,7 @@ import { ATTEMPTS_SETTING } from '../_shared/AttemptRunner';
 export const numberMayhem: GameManifest = {
   id: 'number-mayhem',
   emoji: '🔢',
-  name: { th: 'บวกเลขป่วน', en: 'Number Mayhem' },
+  name: { th: 'บวกเลขให้ได้เป้า', en: 'Make the Sum' },
   description: {
     th: 'ลากเส้นผ่านตัวเลขที่ติดกันให้รวมได้เท่าเป้าหมายพอดี ต่อยาวแต้มยิ่งเยอะ ทำได้เวลาเพิ่ม เล่นคนเดียวหรือผลัดกันแข่ง',
     en: 'Drag through touching numbers to hit the exact target. Longer chains score more and buy time. Solo or take turns.',

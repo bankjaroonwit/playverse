@@ -3,7 +3,7 @@ import type { GameManifest } from '@/core/game/contract';
 export const fallingFloor: GameManifest = {
   id: 'falling-floor',
   emoji: '🕳️',
-  name: { th: 'พื้นถล่ม', en: 'Falling Floor' },
+  name: { th: 'พื้นแตกห้ามตก', en: "Don't Fall" },
   description: {
     th: 'ยืนบนพื้นกระเบื้องลอยฟ้าที่แตกเรื่อย ๆ ยืนนานไปก็แตก! กดค้างเดิน ชนเพื่อนให้ตก คนสุดท้ายที่รอดชนะ เล่นพร้อมกันได้ถึง 4 คน',
     en: 'A floating tile floor that keeps cracking — stand still too long and it breaks! Hold to walk, shove friends off, last one standing wins. Up to 4 at once.',

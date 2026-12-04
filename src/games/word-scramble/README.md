@@ -1,4 +1,4 @@
-# 🔤 Word Scramble (เรียงคำมั่ว)
+# 🔤 Unscramble (เรียงอักษรเป็นคำ)
 
 หมวด Brain & Puzzle · DOM · แนวตั้ง · Stage 4 ชุดปริศนา
 

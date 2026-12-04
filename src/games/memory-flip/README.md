@@ -1,4 +1,4 @@
-# 🃏 Memory Flip (จับคู่ความจำ)
+# 🃏 Match the Pairs (เปิดไพ่จับคู่)
 
 หมวด Brain & Puzzle · DOM · แนวตั้งและแนวนอน · Stage 4 ชุดปาร์ตี้
 

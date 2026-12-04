@@ -3,7 +3,7 @@ import type { GameManifest } from '@/core/game/contract';
 export const physicsChaos: GameManifest = {
   id: 'physics-chaos',
   emoji: '💥',
-  name: { th: 'ฟิสิกส์ป่วน', en: 'Physics Chaos' },
+  name: { th: 'ซูโม่ดันตกเวที', en: 'Sumo Push' },
   description: {
     th: 'ซูโม่ตัวกลมบนเวทีลอยฟ้า กดค้างเพื่อเล็งและชาร์จ ปล่อยเพื่อพุ่ง ชนเพื่อนให้ตกเวที! มีไอเท็มและไม้กวาดยักษ์ เล่นพร้อมกันได้ถึง 4 คน หรือสู้บอทคนเดียว',
     en: 'Blob sumo on a floating arena. Hold to aim and charge, release to dash and knock everyone off. Power-ups and a giant sweeper. Up to 4 players, or solo against bots.',

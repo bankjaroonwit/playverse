@@ -5,7 +5,7 @@ const opt = (v: string, th: string, en: string) => ({ value: v, label: { th, en 
 export const quizMayhem: GameManifest = {
   id: 'quiz-mayhem',
   emoji: '🧠',
-  name: { th: 'ควิซป่วน', en: 'Quiz Mayhem' },
+  name: { th: 'ตอบคำถามแข่งกัน', en: 'Quiz Battle' },
   description: {
     th: 'ควิซจับเวลา ตอบถูกและเร็วได้คะแนนมาก เล่นพร้อมกันบนจอเดียว (คนละโซน) หรือผลัดกันตอบลับ พร้อมตัวป่วนสลับคำตอบและคำถามหาย',
     en: 'Timed quiz — fast correct answers score more. Play at once on one screen (one zone each) or answer secretly in turns, with chaos modifiers.',

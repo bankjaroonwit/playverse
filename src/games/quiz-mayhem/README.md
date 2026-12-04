@@ -1,4 +1,4 @@
-# 🧠 Quiz Mayhem (ควิซป่วน)
+# 🧠 Quiz Battle (ตอบคำถามแข่งกัน)
 
 หมวด Party & Social · DOM · แนวตั้งและแนวนอน · ทดสอบสถาปัตยกรรม **content pack**
 

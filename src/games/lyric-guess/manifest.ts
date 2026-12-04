@@ -5,7 +5,7 @@ const opt = (v: string, th: string, en: string) => ({ value: v, label: { th, en 
 export const lyricGuess: GameManifest = {
   id: 'lyric-guess',
   emoji: '🎤',
-  name: { th: 'พูดเนื้อทายเพลง', en: 'Lyric Guess' },
+  name: { th: 'ทายเพลงจากเนื้อร้อง', en: 'Guess the Song: Lyrics' },
   description: {
     th: 'ดีเจเห็นชื่อเพลงคนเดียว แล้วพูดเนื้อเพลงแบบห้ามมีทำนอง (บางรอบต้องกระซิบ พูดแบบหุ่นยนต์ หรืออ่านข่าว!) คนอื่นแย่งทาย ยิ่งเร็วยิ่งได้มาก',
     en: 'Only the DJ sees the song title, then SAYS the lyrics — no tune allowed (whisper, robot voice, news anchor…). Everyone races to name it; faster scores more.',

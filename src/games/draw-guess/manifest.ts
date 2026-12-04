@@ -3,7 +3,7 @@ import type { GameManifest } from '@/core/game/contract';
 export const drawGuess: GameManifest = {
   id: 'draw-guess',
   emoji: '🎨',
-  name: { th: 'วาดแล้วทาย', en: 'Draw & Guess' },
+  name: { th: 'วาดภาพทายคำ', en: 'Draw & Guess' },
   description: {
     th: 'ผลัดกันวาดคำลับบนมือถือ คนอื่นตะโกนทาย คนวาดแตะเลือกคนที่ทายถูก ยิ่งทายไวยิ่งได้เยอะ เล่นได้ 2–8 คน',
     en: 'Take turns drawing a secret word; everyone else shouts guesses and the artist taps who got it. Faster guesses score more. 2–8 players.',

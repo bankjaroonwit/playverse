@@ -4,7 +4,7 @@ import { ATTEMPTS_SETTING } from '../_shared/AttemptRunner';
 export const obstaclePanic: GameManifest = {
   id: 'obstacle-panic',
   emoji: '🏃',
-  name: { th: 'วิ่งฝ่าด่านป่วน', en: 'Obstacle Panic' },
+  name: { th: 'วิ่งกระโดดหลบ', en: 'Jump & Duck Run' },
   description: {
     th: 'วิ่งอัตโนมัติ กระโดดข้าม ก้มหลบ เก็บเหรียญ แล้วจู่ ๆ ปุ่มก็สลับข้าง ไฟดับ หรือเร่งเทอร์โบ! เล่นคนเดียวหรือผลัดกันแข่งระยะทาง',
     en: 'Auto-run, jump, duck and grab coins — then suddenly the controls swap, the lights go out or turbo kicks in! Solo or take turns.',

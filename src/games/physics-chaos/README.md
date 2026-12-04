@@ -1,4 +1,4 @@
-# 💥 Physics Chaos (ฟิสิกส์ป่วน)
+# 💥 Sumo Push (ซูโม่ดันตกเวที)
 
 หมวด Chaos & Physics · Canvas 2D + **Planck.js** (D-006) · แนวนอนเท่านั้น · ทดสอบสถาปัตยกรรม **physics engine**
 

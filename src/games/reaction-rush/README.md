@@ -1,4 +1,4 @@
-# ⚡ Reaction Rush (รีแอคชันรัช)
+# ⚡ Fastest Tap (แตะให้ไวที่สุด)
 
 หมวด Skill & Reflex · DOM · แนวตั้งและแนวนอน
 

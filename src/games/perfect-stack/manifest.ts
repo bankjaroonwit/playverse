@@ -4,7 +4,7 @@ import { ATTEMPTS_SETTING } from '../_shared/AttemptRunner';
 export const perfectStack: GameManifest = {
   id: 'perfect-stack',
   emoji: '🎂',
-  name: { th: 'ตึกเค้กเป๊ะเว่อร์', en: 'Perfect Stack' },
+  name: { th: 'ซ้อนเค้กให้ตรง', en: 'Stack the Cake' },
   description: {
     th: 'แตะวางชั้นเค้กให้ตรงกับชั้นล่าง ส่วนที่ล้นโดนตัด วางเป๊ะติดกันเค้กกว้างขึ้น ซ้อนให้สูงที่สุด! เล่นคนเดียวหรือผลัดกันแข่ง',
     en: 'Tap to drop cake layers right on top — overhangs get sliced. Perfect streaks widen it back. How high can you go? Solo or take turns.',

@@ -1,4 +1,4 @@
-# 🔴 Clickageddon (กดล้างโลก)
+# 🔴 Coin Tapper (กดเก็บเหรียญ)
 
 หมวด Weird & Random · DOM · แนวตั้ง · Stage 4 ชุดปริศนา · โหมดหลายคนตาม D-030 (product owner เลือก "ผลัดกันเล่น")
 

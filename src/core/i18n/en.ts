@@ -119,6 +119,7 @@ export const en: Dictionary = {
     edit: 'Edit profile',
     name: 'Name',
     namePlaceholder: 'Nickname',
+    saveFailed: "Couldn't save — the browser may be blocking storage (e.g. private mode). Try again.",
     avatar: 'Avatar',
     color: 'Favourite colour',
     save: 'Save',

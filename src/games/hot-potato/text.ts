@@ -63,7 +63,7 @@ export const DARES: { th: string; en: string }[] = [
   { th: 'แนะนำตัวเองเหมือนพิธีกรรายการทีวี', en: 'Introduce yourself like a TV host' },
   { th: 'หัวเราะแบบตัวร้ายในการ์ตูน', en: 'Do your best cartoon-villain laugh' },
   { th: 'ทำท่าว่ายน้ำอยู่กับที่ 5 วินาที', en: 'Swim on the spot for 5 seconds' },
-  { th: 'พูดคำว่า "ฟิสิกส์ป่วน" เร็ว ๆ 3 ครั้ง', en: 'Say "red lorry, yellow lorry" fast 3 times' },
+  { th: 'พูด "ยายกินลำไย น้ำลายยายไหลย้อย" เร็ว ๆ 3 ครั้ง', en: 'Say "red lorry, yellow lorry" fast 3 times' },
   { th: 'ทำท่าเป็นแมวขอข้าว', en: 'Act like a cat begging for food' },
   { th: 'เล่ามุกตลก 1 มุก (ไม่ขำก็ไม่เป็นไร)', en: 'Tell a joke (it’s fine if it’s bad)' },
   { th: 'ทำท่ายกน้ำหนักที่หนักที่สุดในโลก', en: 'Mime lifting the world’s heaviest weight' },

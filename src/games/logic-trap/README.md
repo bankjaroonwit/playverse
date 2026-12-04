@@ -1,4 +1,4 @@
-# 🧩 Logic Trap (กับดักตรรกะ)
+# 🧩 Trick Questions (โจทย์หลอกสมอง)
 
 หมวด Brain & Puzzle · DOM · แนวตั้ง · Stage 4 ชุดปริศนา
 

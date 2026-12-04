@@ -1,4 +1,4 @@
-# 🌋 Random Disaster (ภัยพิบัติสุ่ม)
+# 🌋 Escape the Disasters (หนีภัยพิบัติ)
 
 หมวด Weird & Random · Canvas 2D + **Planck.js** · แนวนอน · Stage 4 ชุดฟิสิกส์ · ใช้ `_shared/ArenaShell.ts`
 

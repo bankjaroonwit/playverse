@@ -5,7 +5,7 @@ const opt = (v: string, th: string, en: string) => ({ value: v, label: { th, en 
 export const hotPotato: GameManifest = {
   id: 'hot-potato',
   emoji: '💣',
-  name: { th: 'ระเบิดเวลา', en: 'Hot Potato' },
+  name: { th: 'ส่งระเบิด', en: 'Pass the Bomb' },
   description: {
     th: 'ส่งมือถือที่มีระเบิดเวลาต่อกันรอบวง ต้องทำภารกิจจิ๋วให้เสร็จก่อนถึงจะส่งได้ ไม่มีใครรู้ว่าระเบิดจะตูมเมื่อไร!',
     en: 'Pass the phone-bomb around the circle — finish a tiny task before you can pass. Nobody knows when it will blow!',

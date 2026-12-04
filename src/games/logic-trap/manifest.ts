@@ -4,7 +4,7 @@ import { ATTEMPTS_SETTING } from '../_shared/AttemptRunner';
 export const logicTrap: GameManifest = {
   id: 'logic-trap',
   emoji: '🧩',
-  name: { th: 'กับดักตรรกะ', en: 'Logic Trap' },
+  name: { th: 'โจทย์หลอกสมอง', en: 'Trick Questions' },
   description: {
     th: 'คำสั่งรัว ๆ ให้แตะการ์ดที่ถูกต้อง แต่มีกับดักเพียบ: "ไม่ใช่", คำกับสีหมึกไม่ตรงกัน, ห้ามแตะ และคำใบ้ขี้โกหก! เล่นคนเดียวหรือผลัดกันแข่ง',
     en: 'Rapid-fire rules — tap the right card. Full of traps: NOT, word vs ink, "don\'t tap" and lying hints! Solo or take turns.',

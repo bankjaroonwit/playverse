@@ -4,7 +4,7 @@ import { ATTEMPTS_SETTING } from '../_shared/AttemptRunner';
 export const dodgeMaster: GameManifest = {
   id: 'dodge-master',
   emoji: '☄️',
-  name: { th: 'หลบให้รอด', en: 'Dodge Master' },
+  name: { th: 'หลบหินตก', en: 'Dodge the Rocks' },
   description: {
     th: 'ลากนิ้วหลบหินที่ตกจากฟ้า เก็บดาวและหัวใจ ยิ่งรอดนานหินยิ่งตกถี่ เล่นคนเดียวหรือผลัดกันแข่งคะแนน',
     en: 'Slide to dodge rocks falling from the sky, grab stars and hearts. The longer you last, the wilder it gets. Solo or take turns.',

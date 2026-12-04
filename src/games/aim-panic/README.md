@@ -1,4 +1,4 @@
-# 🎯 Aim Panic (แตะเป้าป่วน)
+# 🎯 Tap the Target (แตะเป้า)
 
 หมวด Skill & Reflex · DOM · แนวตั้งและแนวนอน · Stage 4 ชุดรีเฟล็กซ์
 

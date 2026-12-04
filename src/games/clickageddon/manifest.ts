@@ -4,7 +4,7 @@ import { ATTEMPTS_SETTING } from '../_shared/AttemptRunner';
 export const clickageddon: GameManifest = {
   id: 'clickageddon',
   emoji: '🔴',
-  name: { th: 'กดล้างโลก', en: 'Clickageddon' },
+  name: { th: 'กดเก็บเหรียญ', en: 'Coin Tapper' },
   description: {
     th: 'กดปุ่มแดงรัว ๆ หาเหรียญ ซื้ออัปเกรด แล้วรับมือความวุ่นวาย ปุ่มหนี ฝนเหรียญ สรรพากรบุก! ใครหาเหรียญได้มากสุดในเวลาที่กำหนดชนะ',
     en: 'Smash the red button, buy upgrades, survive the chaos — runaway button, coin rain, the taxman! Most coins earned in time wins.',

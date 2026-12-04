@@ -4,7 +4,7 @@ import { ATTEMPTS_SETTING } from '../_shared/AttemptRunner';
 export const rageQuit: GameManifest = {
   id: 'rage-quit',
   emoji: '😡',
-  name: { th: 'โมโหจนเลิกเล่น', en: 'Rage Quit' },
+  name: { th: 'กระโดดผ่านด่านโหด', en: 'Hardcore Jumps' },
   description: {
     th: 'เกมกระโดดสุดโหด 8 ด่าน พื้นหลอก หนามแอบ เลื่อยวิ่ง บล็อกกะพริบ ตายได้ไม่จำกัดแต่เวลามีจำกัด ใครไปได้ไกลสุดชนะ เล่นคนเดียวหรือผลัดกัน',
     en: 'A mean 8-level platformer: fake floors, sneaky spikes, saws, blinking blocks. Unlimited lives, limited time — get the furthest! Solo or take turns.',

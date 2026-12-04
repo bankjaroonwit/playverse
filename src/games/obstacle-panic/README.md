@@ -1,4 +1,4 @@
-# 🏃 Obstacle Panic (วิ่งฝ่าด่านป่วน)
+# 🏃 Jump & Duck Run (วิ่งกระโดดหลบ)
 
 หมวด Skill & Reflex · Canvas 2D · แนวนอนและแนวตั้ง · Stage 4 ชุดรีเฟล็กซ์
 

@@ -5,7 +5,7 @@ const opt = (v: string, th: string, en: string) => ({ value: v, label: { th, en 
 export const bluffIt: GameManifest = {
   id: 'bluff-it',
   emoji: '🤥',
-  name: { th: 'จริงหรือโม้', en: 'Bluff It' },
+  name: { th: 'จับโกหก', en: 'Spot the Liar' },
   description: {
     th: 'ผลัดกันเล่าเรื่องตามหัวข้อ คนเล่าได้การ์ดลับให้พูดจริงหรือโกหก คนอื่นโหวตลับ หลอกได้มากได้แต้มมาก!',
     en: 'Take turns telling stories. A secret card says truth or lie; everyone else votes in secret. Fool them to score!',

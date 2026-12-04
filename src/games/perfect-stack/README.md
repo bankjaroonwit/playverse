@@ -1,4 +1,4 @@
-# 🎂 Perfect Stack (ตึกเค้กเป๊ะเว่อร์)
+# 🎂 Stack the Cake (ซ้อนเค้กให้ตรง)
 
 หมวด Skill & Reflex · Canvas 2D · แนวตั้ง · Stage 4 ชุดรีเฟล็กซ์
 
