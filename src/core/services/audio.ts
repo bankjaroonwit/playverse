@@ -53,6 +53,11 @@ function context(): AudioContext | null {
   return ctx;
 }
 
+/** The app's shared Web Audio context (null where Web Audio is missing). */
+export function audioContext(): AudioContext | null {
+  return context();
+}
+
 /** Resume the audio context inside a user gesture (required on iOS/Safari). */
 export function unlockAudio(): void {
   const c = context();

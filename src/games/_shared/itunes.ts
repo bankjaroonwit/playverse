@@ -11,6 +11,8 @@ export interface Preview {
   link: string;
 }
 
+import { audioContext } from '@/core/services';
+
 const LOOKUP = 'https://itunes.apple.com/lookup';
 
 /** Look up preview URLs for up to 200 tracks in one request. Throws when offline. */
@@ -36,57 +38,132 @@ export async function lookupPreviews(ids: readonly number[], country = 'th'): Pr
 }
 
 /**
- * Plays short clips of a preview with one shared <audio> element. `play` must be
- * called from a tap (browsers, iOS especially, only start sound on a user gesture).
+ * Plays short clips of a preview through Web Audio. Not an <audio> element on purpose:
+ * on iPhone a playing media element becomes "Now Playing" media — it shows in the
+ * Dynamic Island / lock screen, and tapping it opens Safari instead of the game.
+ * Web Audio plays inside the page only. `clip` must be called from a tap (browsers,
+ * iOS especially, only start sound on a user gesture).
+ *
+ * Note: like the app's sound effects, Web Audio follows the iPhone's silent switch.
  */
 export class ClipPlayer {
-  private audio = new Audio();
+  private buffers = new Map<string, Promise<AudioBuffer>>();
+  private url = '';
+  private source: AudioBufferSourceNode | null = null;
+  /** Where the current clip started in the preview, for replays. */
   private start = 0;
+  /** Playback position bookkeeping: preview second at context time `since`. */
+  private from = 0;
+  private since = 0;
   private stopAt = Number.POSITIVE_INFINITY;
-  private readonly onTime = () => {
-    if (this.audio.currentTime >= this.stopAt) this.audio.pause();
-  };
+  private disposed = false;
+  /** Bumped by every play/pause, so a clip still loading can't start after a pause. */
+  private gen = 0;
 
-  constructor() {
-    this.audio.preload = 'auto';
-    this.audio.addEventListener('timeupdate', this.onTime);
+  private ctx(): AudioContext {
+    const c = audioContext();
+    if (!c) throw new Error('Web Audio unavailable');
+    return c;
+  }
+
+  private buffer(url: string): Promise<AudioBuffer> {
+    let b = this.buffers.get(url);
+    if (!b) {
+      b = fetch(url)
+        .then((r) => {
+          if (!r.ok) throw new Error(`preview ${r.status}`);
+          return r.arrayBuffer();
+        })
+        .then((data) => this.ctx().decodeAudioData(data));
+      b.catch(() => this.buffers.delete(url));
+      // Keep only a few decoded previews (each is a few MB of samples).
+      if (this.buffers.size >= 3) this.buffers.delete(this.buffers.keys().next().value!);
+      this.buffers.set(url, b);
+    }
+    return b;
   }
 
   /** Start fetching a preview ahead of time. */
   load(url: string): void {
-    if (this.audio.src !== url) this.audio.src = url;
+    void this.buffer(url).catch(() => undefined);
+  }
+
+  /** Current position in the preview, in seconds. */
+  private position(): number {
+    if (!this.source) return this.from;
+    const at = this.from + (this.ctx().currentTime - this.since);
+    return Math.min(at, this.stopAt);
+  }
+
+  private stopSource() {
+    if (!this.source) return;
+    this.from = this.position();
+    this.source.onended = null;
+    try {
+      this.source.stop();
+    } catch {
+      // already stopped
+    }
+    this.source.disconnect();
+    this.source = null;
+  }
+
+  private async playFrom(url: string, from: number, stopAt: number): Promise<void> {
+    const c = this.ctx();
+    const gen = ++this.gen;
+    // Resume inside the tap, before any await (iOS needs the gesture).
+    if (c.state !== 'running') void c.resume();
+    this.stopSource();
+    this.url = url;
+    this.from = from;
+    this.stopAt = stopAt;
+    const buf = await this.buffer(url);
+    if (this.disposed || gen !== this.gen) return;
+    if (c.state !== 'running') await c.resume();
+    if (this.disposed || gen !== this.gen) return;
+    this.stopSource();
+    this.from = from;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.connect(c.destination);
+    const length = Number.isFinite(stopAt) ? Math.max(0, stopAt - from) : undefined;
+    src.onended = () => {
+      if (this.source !== src) return;
+      this.from = this.position();
+      this.source = null;
+    };
+    this.since = c.currentTime;
+    this.source = src;
+    // Two arguments when playing to the end: older Safari treats an explicit undefined length as 0.
+    if (length === undefined) src.start(0, from);
+    else src.start(0, from, length);
   }
 
   /** Play `seconds` from `from` seconds into the preview (call from a tap). */
   async clip(url: string, from: number, seconds: number): Promise<void> {
-    this.load(url);
     this.start = from;
-    this.stopAt = from + seconds;
-    this.audio.currentTime = from;
-    await this.audio.play();
+    await this.playFrom(url, from, from + seconds);
   }
 
   /** Replay the same clip from its start, longer this time. */
   async replay(seconds: number): Promise<void> {
-    this.stopAt = this.start + seconds;
-    this.audio.currentTime = this.start;
-    await this.audio.play();
+    await this.playFrom(this.url, this.start, this.start + seconds);
   }
 
   /** Play on to the end of the preview (the reveal). */
   async playOn(): Promise<void> {
-    this.stopAt = Number.POSITIVE_INFINITY;
-    await this.audio.play();
+    const at = this.position();
+    await this.playFrom(this.url, at, Number.POSITIVE_INFINITY);
   }
 
   pause(): void {
-    this.audio.pause();
+    this.gen++;
+    this.stopSource();
   }
 
   dispose(): void {
-    this.audio.pause();
-    this.audio.removeEventListener('timeupdate', this.onTime);
-    this.audio.removeAttribute('src');
-    this.audio.load();
+    this.disposed = true;
+    this.stopSource();
+    this.buffers.clear();
   }
 }
