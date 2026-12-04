@@ -1,4 +1,5 @@
 import type { GameManifest } from '@/core/game/contract';
+import { GENRE_SETTING, SONGS_SETTING } from '../_shared/songCategories';
 
 const opt = (v: string, th: string, en: string) => ({ value: v, label: { th, en } });
 
@@ -17,16 +18,8 @@ export const lyricGuess: GameManifest = {
   engine: 'dom',
   assets: { locales: ['th', 'en'] },
   settings: [
-    {
-      id: 'songs',
-      label: { th: 'เพลง', en: 'Songs' },
-      options: [
-        opt('th', 'เพลงไทย', 'Thai'),
-        opt('intl', 'เพลงสากล', 'International'),
-        opt('mix', 'ผสม', 'Mixed'),
-      ],
-      default: 'mix',
-    },
+    SONGS_SETTING,
+    GENRE_SETTING,
     {
       id: 'rounds',
       label: { th: 'เป็นดีเจคนละกี่เพลง', en: 'Songs per DJ' },

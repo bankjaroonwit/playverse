@@ -54,6 +54,37 @@ export async function fetchLyrics(title: string, artist: string): Promise<string
   return bestLyrics((await second.json()) as LrcResult[], title, artist);
 }
 
+/** Lines like "[Chorus]", "(x2)" or "*" that are not lyrics. */
+const NOT_A_LYRIC = /^[[(].*[\])]$|^[*\-–—.]+$/;
+
+/**
+ * Short passages the DJ can read from: runs of up to `size` lines inside one verse or
+ * chorus. The DJ only ever sees one passage, never the whole song. Repeated passages
+ * (a chorus sung three times) count once. Exported for tests.
+ */
+export function lyricPassages(text: string, size = 4): string[] {
+  const stanzas: string[][] = [[]];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) {
+      if (stanzas[stanzas.length - 1]!.length) stanzas.push([]);
+      continue;
+    }
+    if (!NOT_A_LYRIC.test(line)) stanzas[stanzas.length - 1]!.push(line);
+  }
+  const out: string[] = [];
+  for (const st of stanzas) {
+    if (!st.length) continue;
+    for (let i = 0; i < st.length; i += size) {
+      // Keep the last chunk of a verse full-length by sliding it back.
+      const from = Math.max(0, Math.min(i, st.length - size));
+      const passage = st.slice(from, from + size).join('\n');
+      if (!out.includes(passage)) out.push(passage);
+    }
+  }
+  return out;
+}
+
 /** Web search fallback when the database has no lyrics. */
 export function lyricsSearchUrl(title: string, artist: string, locale: 'th' | 'en'): string {
   const q = `${locale === 'th' ? 'เนื้อเพลง' : 'lyrics'} ${title} ${artist}`;

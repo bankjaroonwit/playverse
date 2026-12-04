@@ -10,10 +10,10 @@ import {
   replacementSong,
 } from '../_shared/music';
 import type { GameAppProps } from '../_shared/react';
-import { songPool, type Song, type SongFilter } from '../_shared/songs';
+import { songPool, type Song } from '../_shared/songs';
 import { DISPLAY, INK, PAPER, PINK, SOFT, SUN, Title, btn, center, shell } from '../_shared/ui';
 import { ClipPlayer, lookupPreviews, type Preview } from '../_shared/itunes';
-import { fetchLyrics, lyricsSearchUrl } from '../_shared/lyrics';
+import { fetchLyrics, lyricPassages, lyricsSearchUrl } from '../_shared/lyrics';
 
 /** How the DJ must deliver the lyrics this round (no singing the tune!). */
 const STYLES = {
@@ -57,7 +57,8 @@ const T = {
     next: 'เพลงต่อไป ➜',
     offline: 'เปิดเพลงไม่ได้ (ไม่มีอินเทอร์เน็ต) แต่เล่นต่อได้ปกติ',
     blocked: 'เพลงนี้ไม่มีตัวอย่างให้ฟัง',
-    lyrics: 'เนื้อเพลง (ดีเจดูคนเดียว)',
+    lyrics: 'ท่อนที่ต้องพูด (ดีเจดูคนเดียว)',
+    otherPart: '🔀 ท่อนอื่น',
     lyricsLoading: 'กำลังโหลดเนื้อเพลง…',
     lyricsMissing: 'หาเนื้อเพลงในฐานข้อมูลไม่เจอ',
     lyricsOffline: 'โหลดเนื้อเพลงไม่ได้ (ไม่มีอินเทอร์เน็ต)',
@@ -82,7 +83,8 @@ const T = {
     next: 'Next song ➜',
     offline: 'Can’t play the song (no internet) — the game still works',
     blocked: 'No preview for this song',
-    lyrics: 'Lyrics (DJ only)',
+    lyrics: 'Lines to say (DJ only)',
+    otherPart: '🔀 Another part',
     lyricsLoading: 'Loading lyrics…',
     lyricsMissing: 'No lyrics found in the database',
     lyricsOffline: 'Couldn’t load lyrics (no internet)',
@@ -99,7 +101,7 @@ export function LyricGuess({ ctx, life }: GameAppProps) {
   const styles = STYLES[ctx.locale];
   const n = ctx.players.length;
   const limitMs = Number(ctx.settings.time ?? '45') * 1000;
-  const pool = songPool((ctx.settings.songs ?? 'mix') as SongFilter);
+  const pool = songPool(ctx.settings.songs, ctx.settings.genre);
   const [schedule] = useState(() => djSchedule(n, Number(ctx.settings.rounds ?? '2')));
   const [songs, setSongs] = useState<Song[]>(() => pickSongs(ctx.rng, pool, schedule.length));
   const [round, setRound] = useState(0);
@@ -253,6 +255,7 @@ export function LyricGuess({ ctx, life }: GameAppProps) {
           locale={ctx.locale}
           t={t}
           tall={step === 'brief'}
+          pick={(n) => ctx.rng.int(0, n - 1)}
         />
       )}
       {step === 'brief' && (
@@ -336,19 +339,29 @@ function Lyrics({
   locale,
   t,
   tall,
+  pick,
 }: {
   title: string;
   artist: string;
   locale: 'th' | 'en';
   t: (typeof T)['th'];
   tall: boolean;
+  /** Random index below n, for choosing a passage. */
+  pick: (n: number) => number;
 }) {
-  const [text, setText] = useState<string | null | undefined>(undefined);
+  // Only one short passage is shown, never the whole song.
+  const [text, setText] = useState<string[] | null | undefined>(undefined);
+  const [part, setPart] = useState(0);
   const [offline, setOffline] = useState(false);
   useEffect(() => {
     let alive = true;
     fetchLyrics(title, artist)
-      .then((l) => alive && setText(l))
+      .then((l) => {
+        if (!alive) return;
+        const passages = l ? lyricPassages(l) : [];
+        setText(passages.length ? passages : null);
+        if (passages.length) setPart(pick(passages.length));
+      })
       .catch(() => {
         if (!alive) return;
         setOffline(true);
@@ -357,13 +370,14 @@ function Lyrics({
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- pick is a fresh closure each render; load once per song
   }, [title, artist]);
   return (
     <div
       style={{
         width: 'min(94vw, 420px)',
-        flex: '1 1 auto',
-        minHeight: tall ? 160 : 120,
+        flex: '0 1 auto',
+        minHeight: 110,
         maxHeight: tall ? '42%' : '34%',
         overflowY: 'auto',
         background: '#fff',
@@ -378,7 +392,29 @@ function Lyrics({
     >
       <div style={{ fontSize: 12, color: SOFT, marginBottom: 4 }}>{t.lyrics}</div>
       {text === undefined && <div style={{ color: SOFT }}>{t.lyricsLoading}</div>}
-      {text && <div>{text}</div>}
+      {text && (
+        <>
+          <div style={{ fontSize: 17, lineHeight: 1.6 }}>{text[part % text.length]}</div>
+          {text.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setPart((p) => (p + 1 + pick(text.length - 1)) % text.length)}
+              style={{
+                marginTop: 6,
+                fontSize: 13,
+                padding: '4px 12px',
+                borderRadius: 999,
+                border: `2px solid ${INK}`,
+                background: '#fff',
+                color: INK,
+                cursor: 'pointer',
+              }}
+            >
+              {t.otherPart}
+            </button>
+          )}
+        </>
+      )}
       {text === null && (
         <div style={{ color: SOFT }}>
           {offline ? t.lyricsOffline : t.lyricsMissing}

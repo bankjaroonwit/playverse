@@ -12,8 +12,9 @@ import {
   replacementSong,
   soloChoices,
 } from './music';
-import { bestLyrics } from './lyrics';
-import { SONGS, songPool } from './songs';
+import { bestLyrics, lyricPassages } from './lyrics';
+import { SONG_GENRES, SONG_LANGS } from './songCategories';
+import { MIN_POOL, SONGS, songPool, songsIn } from './songs';
 
 describe('song catalogue', () => {
   it('has unique iTunes track ids and both Thai and international hits', () => {
@@ -109,5 +110,60 @@ describe('lyrics picker', () => {
     expect(
       bestLyrics([r('Song B', 'The Band', 'nope'), r('Song A', 'The Band', null)], 'Song A', 'The Band'),
     ).toBeNull();
+  });
+});
+
+describe('lyric passages', () => {
+  it('gives short passages within a verse, skipping labels and repeats', () => {
+    const text = [
+      '[Verse 1]',
+      'a1',
+      'a2',
+      'a3',
+      'a4',
+      'a5',
+      '',
+      '[Chorus]',
+      'c1',
+      'c2',
+      '',
+      'c1',
+      'c2',
+      '(x2)',
+    ];
+    expect(lyricPassages(text.join('\n'))).toEqual(['a1\na2\na3\na4', 'a2\na3\na4\na5', 'c1\nc2']);
+    expect(lyricPassages('')).toEqual([]);
+  });
+
+  it('never returns more than the passage size', () => {
+    const text = Array.from({ length: 30 }, (_, i) => `line ${i}`).join('\r\n');
+    for (const p of lyricPassages(text, 4)) expect(p.split('\n').length).toBeLessThanOrEqual(4);
+  });
+});
+
+describe('song language and genre', () => {
+  it('every song has a genre, and the main combinations have enough songs', () => {
+    for (const s of SONGS) expect(SONG_GENRES).toContain(s.genre);
+    const main = [
+      ['th', 'pop'],
+      ['th', 'rock'],
+      ['th', 'country'],
+      ['intl', 'pop'],
+      ['intl', 'rock'],
+      ['intl', 'hiphop'],
+      ['mix', 'kpop'],
+    ] as const;
+    for (const [l, g] of main) expect(songsIn(l, g).length, `${l} ${g}`).toBeGreaterThanOrEqual(MIN_POOL);
+  });
+
+  it('a pool matches both choices; a too-small pair falls back to the genre', () => {
+    expect(songPool('th', 'country').every((s) => s.lang === 'th' && s.genre === 'country')).toBe(true);
+    expect(songPool('intl', 'rock').every((s) => s.lang === 'intl' && s.genre === 'rock')).toBe(true);
+    // Thai K-pop does not exist: K-pop from anywhere instead.
+    expect(songPool('th', 'kpop').every((s) => s.genre === 'kpop')).toBe(true);
+    for (const l of SONG_LANGS)
+      for (const g of SONG_GENRES) expect(songPool(l, g).length).toBeGreaterThanOrEqual(MIN_POOL);
+    expect(songPool('nope', 'nope')).toHaveLength(SONGS.length);
+    expect(songPool('th')).toEqual(songsIn('th', 'all'));
   });
 });

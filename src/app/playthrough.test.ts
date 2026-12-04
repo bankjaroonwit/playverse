@@ -220,7 +220,7 @@ const TIMED_RUNS = new Set([
 ]);
 
 /** Pass & play games where the whole group plays together around one phone. */
-const ALL_AT_ONCE = new Set(['song-snap']);
+const ALL_AT_ONCE = new Set(['song-snap', 'baccarat']);
 
 const MULTI: Mode[] = ['passAndPlay', 'sameScreen', 'hybrid'];
 const cases = manifests
@@ -333,7 +333,7 @@ describe('lyric guess: the DJ sees the lyrics', () => {
       for (let f = 0; f < 5; f++) frames.frame(50);
       await flush();
     }
-    expect(host.textContent).toContain('เนื้อเพลง (ดีเจดูคนเดียว)');
+    expect(host.textContent).toContain('ท่อนที่ต้องพูด (ดีเจดูคนเดียว)');
     expect(host.textContent).toContain('la la la');
     controller.dispose();
   });

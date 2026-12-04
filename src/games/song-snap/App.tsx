@@ -11,7 +11,7 @@ import {
   soloChoices,
 } from '../_shared/music';
 import type { GameAppProps } from '../_shared/react';
-import { songPool, type Song, type SongFilter } from '../_shared/songs';
+import { songPool, type Song } from '../_shared/songs';
 import { DISPLAY, INK, PAPER, PINK, SOFT, SUN, Title, btn, center, shell } from '../_shared/ui';
 
 const T = {
@@ -79,7 +79,7 @@ type Step = 'ready' | 'guess' | 'reveal';
 export function SongSnap({ ctx, life }: GameAppProps) {
   const t = T[ctx.locale];
   const solo = ctx.mode === 'solo';
-  const pool = songPool((ctx.settings.songs ?? 'mix') as SongFilter);
+  const pool = songPool(ctx.settings.songs, ctx.settings.genre);
   const total = Number(ctx.settings.count ?? '10');
   const [player] = useState(() => new ClipPlayer());
   // A few spare songs in case some previews are missing.
