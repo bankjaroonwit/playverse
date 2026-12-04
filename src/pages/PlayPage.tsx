@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { registry } from '@/app/registry';
 import type { GameManifest, GameResult } from '@/core/game/contract';
 import type { PlatformOptions } from '@/core/game/controller';
@@ -7,6 +7,7 @@ import { GameHost } from '@/core/game/GameHost';
 import { reportedTouchPoints } from '@/core/input';
 import { useSession, type ActiveSession } from '@/stores/session';
 import { useSettings } from '@/stores/settings';
+import { useLeaveGame } from './returnPoint';
 
 /** Game Screen. Requires a session prepared by Game Configuration, Quick Play or Rematch. */
 export default function PlayPage() {
@@ -20,7 +21,7 @@ export default function PlayPage() {
 }
 
 function PlaySession({ game, session }: { game: GameManifest; session: ActiveSession }) {
-  const navigate = useNavigate();
+  const leave = useLeaveGame(game.id);
   const recordResult = useSession((s) => s.recordResult);
   const measured = useSettings((s) => s.measuredTouchPoints);
 
@@ -33,12 +34,14 @@ function PlaySession({ game, session }: { game: GameManifest; session: ActiveSes
     [measured],
   );
 
-  const onExit = useCallback(() => navigate(`/games/${game.id}`, { replace: true }), [navigate, game.id]);
+  // Leaving drops Player Setup / Game Configuration from history, so Back afterwards
+  // goes to the library or home rather than to the configuration page.
+  const onExit = useCallback(() => leave(), [leave]);
   const onFinish = useCallback(
     (result: GameResult) => {
-      void recordResult(session, result).then(() => navigate('/results', { replace: true }));
+      void recordResult(session, result).then(() => leave('/results'));
     },
-    [navigate, recordResult, session],
+    [leave, recordResult, session],
   );
 
   return (

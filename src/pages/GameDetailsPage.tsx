@@ -9,6 +9,7 @@ import { GameArt } from '@/features/library/GameArt';
 import { usePlayers } from '@/stores/players';
 import { Badge, ButtonLink, CATEGORY_STYLE, Card, Icon } from '@/ui';
 import { PageHeader } from './PageHeader';
+import { markReturnPoint } from './returnPoint';
 
 export default function GameDetailsPage() {
   const { id = '' } = useParams();
@@ -16,6 +17,8 @@ export default function GameDetailsPage() {
   const game = registry.get(id);
   const hasRoster = usePlayers((s) => s.roster.length > 0);
   const [scores, setScores] = useState<HighScoreTable | null>(null);
+
+  useEffect(() => markReturnPoint(id), [id]);
 
   useEffect(() => {
     let alive = true;
