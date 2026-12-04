@@ -105,6 +105,117 @@ swing|ชิงช้า|Swing
 slide|สไลเดอร์|Slide
 sandcastle|ปราสาททราย|Sandcastle
 pumpkin|ฟักทอง|Pumpkin
+goat|แพะ|Goat
+bee-hive|รังผึ้ง|Beehive
+ladybug|เต่าทอง|Ladybug
+worm|หนอน|Worm
+parrot|นกแก้ว|Parrot
+dolphin|ปลาโลมา|Dolphin
+bunny-ears|หูกระต่าย|Bunny ears
+fox|สุนัขจิ้งจอก|Fox
+deer|กวาง|Deer
+hippo|ฮิปโป|Hippo
+rhino|แรด|Rhino
+gorilla|กอริลลา|Gorilla
+lemon|มะนาว|Lemon
+peach|ลูกพีช|Peach
+pear|ลูกแพร์|Pear
+avocado|อะโวคาโด|Avocado
+tomato|มะเขือเทศ|Tomato
+onion|หัวหอม|Onion
+garlic|กระเทียม|Garlic
+chili|พริก|Chili
+broccoli|บรอกโคลี|Broccoli
+cucumber|แตงกวา|Cucumber
+potato|มันฝรั่ง|Potato
+cheese|ชีส|Cheese
+pancake|แพนเค้ก|Pancake
+cupcake|คัพเค้ก|Cupcake
+rice-bowl|ข้าวสวย|Bowl of rice
+dumpling|เกี๊ยว|Dumpling
+taco|ทาโก้|Taco
+soup|ซุป|Soup
+teapot|กาน้ำชา|Teapot
+kettle|กาต้มน้ำ|Kettle
+bottle|ขวด|Bottle
+plate|จาน|Plate
+knife|มีด|Knife
+chopsticks|ตะเกียบ|Chopsticks
+pot|หม้อ|Pot
+toaster|เครื่องปิ้งขนมปัง|Toaster
+bucket|ถัง|Bucket
+comb|หวี|Comb
+towel|ผ้าเช็ดตัว|Towel
+soap|สบู่|Soap
+toilet|ชักโครก|Toilet
+bathtub|อ่างอาบน้ำ|Bathtub
+fence|รั้ว|Fence
+mailbox|ตู้ไปรษณีย์|Mailbox
+envelope|ซองจดหมาย|Envelope
+stamp|แสตมป์|Stamp
+book-shelf|ชั้นหนังสือ|Bookshelf
+backpack|กระเป๋าเป้|Backpack
+wallet|กระเป๋าสตางค์|Wallet
+watch|นาฬิกาข้อมือ|Wristwatch
+necklace|สร้อยคอ|Necklace
+earrings|ต่างหู|Earrings
+lipstick|ลิปสติก|Lipstick
+dress|ชุดกระโปรง|Dress
+skirt|กระโปรง|Skirt
+jacket|เสื้อแจ็กเก็ต|Jacket
+scarf|ผ้าพันคอ|Scarf
+gloves|ถุงมือ|Gloves
+boots|รองเท้าบูท|Boots
+cap|หมวกแก๊ป|Cap
+tie|เนกไท|Necktie
+button|กระดุม|Button
+zipper|ซิป|Zipper
+ruler|ไม้บรรทัด|Ruler
+eraser|ยางลบ|Eraser
+notebook|สมุด|Notebook
+calculator|เครื่องคิดเลข|Calculator
+dice|ลูกเต๋า|Dice
+teddy-bear|ตุ๊กตาหมี|Teddy bear
+yoyo|โยโย่|Yo-yo
+puzzle|จิ๊กซอว์|Jigsaw puzzle
+domino|โดมิโน|Domino
+paper-plane|เครื่องบินกระดาษ|Paper plane
+bubble|ฟองสบู่|Bubbles
+sun-glasses|แว่นกันแดด|Sunglasses
+hammer|ค้อน|Hammer
+saw|เลื่อย|Saw
+screw|ตะปูควง|Screw
+nail|ตะปู|Nail
+shovel|พลั่ว|Shovel
+wheel|ล้อ|Wheel
+taxi|แท็กซี่|Taxi
+tuk-tuk|รถตุ๊กตุ๊ก|Tuk-tuk
+scooter|สกูตเตอร์|Scooter
+sailboat|เรือใบ|Sailboat
+canoe|เรือแคนู|Canoe
+traffic-light|ไฟจราจร|Traffic light
+road|ถนน|Road
+gas-station|ปั๊มน้ำมัน|Gas station
+tent-camp|กองไฟ|Campfire
+bamboo|ต้นไผ่|Bamboo
+rose|ดอกกุหลาบ|Rose
+sunflower|ดอกทานตะวัน|Sunflower
+lotus|ดอกบัว|Lotus
+river|แม่น้ำ|River
+wave|คลื่น|Wave
+beach|ชายหาด|Beach
+snowflake|เกล็ดหิมะ|Snowflake
+earth|โลก|Planet Earth
+planet-ring|ดาวเสาร์|Saturn
+comet|ดาวหาง|Comet
+sleepy|ง่วงนอน|Sleepy
+angry|โกรธ|Angry
+surprised|ตกใจ|Surprised
+love|ความรัก|Love
+hug|กอด|Hug
+wave-hand|โบกมือ|Waving
+clap|ปรบมือ|Clapping
+kick|เตะ|Kick
 `;
 
 const HARD = `
@@ -204,6 +315,66 @@ mango-sticky|ข้าวเหนียวมะม่วง|Mango sticky rice
 spaghetti|สปาเกตตี|Spaghetti
 popcorn|ป๊อปคอร์น|Popcorn
 sandwich|แซนด์วิช|Sandwich
+barber|ช่างตัดผม|Barber
+dentist|หมอฟัน|Dentist
+pilot|นักบิน|Pilot
+nurse|พยาบาล|Nurse
+mechanic|ช่างซ่อมรถ|Mechanic
+postman|บุรุษไปรษณีย์|Postman
+lifeguard|ไลฟ์การ์ด|Lifeguard
+magician|นักมายากล|Magician
+scientist|นักวิทยาศาสตร์|Scientist
+detective|นักสืบ|Detective
+cowboy|คาวบอย|Cowboy
+knight|อัศวิน|Knight
+princess|เจ้าหญิง|Princess
+fairy|นางฟ้า|Fairy
+zombie|ซอมบี้|Zombie
+mummy|มัมมี่|Mummy
+witch|แม่มด|Witch
+skeleton|โครงกระดูก|Skeleton
+yeti|มนุษย์หิมะ|Yeti
+cyclops|ยักษ์ตาเดียว|Cyclops
+windmill|กังหันลม|Windmill
+igloo|อิกลู|Igloo
+pagoda|เจดีย์|Pagoda
+great-wall|กำแพงเมืองจีน|Great Wall
+statue-liberty|เทพีเสรีภาพ|Statue of Liberty
+bowling|โบว์ลิ่ง|Bowling
+archery|ยิงธนู|Archery
+karate|คาราเต้|Karate
+tug-of-war|ชักเย่อ|Tug of war
+hide-and-seek|ซ่อนหา|Hide and seek
+blowing-candles|เป่าเค้ก|Blowing out candles
+sunburn|ผิวไหม้แดด|Sunburn
+hiccup|สะอึก|Hiccups
+snoring|นอนกรน|Snoring
+sweating|เหงื่อออก|Sweating
+nightmare|ฝันร้าย|Nightmare
+homework|การบ้าน|Homework
+exam|สอบ|Exam
+graduation|รับปริญญา|Graduation
+vacation|ไปเที่ยว|Vacation
+airport|สนามบิน|Airport
+elevator|ลิฟต์|Elevator
+escalator|บันไดเลื่อน|Escalator
+vending-machine|ตู้กดน้ำ|Vending machine
+atm|ตู้เอทีเอ็ม|ATM
+wifi|ไวไฟ|Wi-Fi
+password|รหัสผ่าน|Password
+battery-low|แบตใกล้หมด|Low battery
+alarm-clock|นาฬิกาปลุก|Alarm clock
+time-machine|ไทม์แมชชีน|Time machine
+black-hole|หลุมดำ|Black hole
+gravity|แรงโน้มถ่วง|Gravity
+echo|เสียงสะท้อน|Echo
+shadow|เงา|Shadow
+reflection|เงาสะท้อน|Reflection
+recycle|รีไซเคิล|Recycling
+global-warming|โลกร้อน|Global warming
+solar-panel|แผงโซลาร์เซลล์|Solar panel
+moving-house|ย้ายบ้าน|Moving house
+night-market|ตลาดนัดกลางคืน|Night market
 `;
 
 const parse = (block: string, level: 1 | 2): Word[] =>
