@@ -65,6 +65,11 @@ export const th = {
     tournamentOngoing: 'ทัวร์นาเมนต์ที่เล่นค้างอยู่',
     tournamentContinue: 'เล่นต่อ',
     noGamesYet: 'ยังไม่มีเกมจริงในเวอร์ชันนี้ — เกมแรกจะมาใน Stage 3',
+    playAgain: 'เล่นอีกครั้ง',
+    seeAll: 'ดูทั้งหมด',
+    fitsCrew: (n: number) => `เหมาะกับแก๊ง ${n} คน`,
+    todaysPick: 'เกมแนะนำวันนี้',
+    details: 'รายละเอียด',
   },
   library: {
     title: 'เกมทั้งหมด',

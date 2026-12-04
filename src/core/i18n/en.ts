@@ -64,6 +64,11 @@ export const en: Dictionary = {
     tournamentOngoing: 'Tournament in progress',
     tournamentContinue: 'Continue',
     noGamesYet: 'No real games in this build yet — the first ones arrive in Stage 3',
+    playAgain: 'Play again',
+    seeAll: 'See all',
+    fitsCrew: (n) => `Great for your ${n}`,
+    todaysPick: "Today's pick",
+    details: 'Details',
   },
   library: {
     title: 'All games',

@@ -35,9 +35,9 @@ export function AppShell() {
       </main>
       <nav
         aria-label="main"
-        className="pb-safe fixed inset-x-0 bottom-0 z-30 mx-auto max-w-3xl border-t-2 border-ink bg-surface/95 backdrop-blur"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-30 px-3 pb-[max(env(safe-area-inset-bottom),0.5rem)]"
       >
-        <ul className="grid grid-cols-5">
+        <ul className="pointer-events-auto mx-auto grid h-[4.25rem] max-w-md grid-cols-5 rounded-[1.75rem] bg-surface/90 px-1.5 shadow-lift ring-1 ring-line/60 backdrop-blur-md">
           {NAV.map((item) => (
             <li key={item.to}>
               <NavLink
@@ -45,7 +45,7 @@ export function AppShell() {
                 end={item.to === '/'}
                 className={({ isActive }) =>
                   cx(
-                    'flex min-h-14 flex-col items-center justify-center gap-0.5 pt-1.5 text-[11px] font-medium',
+                    'flex h-full flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium transition-colors',
                     isActive ? 'text-pop-ink' : 'text-ink-soft',
                   )
                 }
@@ -53,9 +53,12 @@ export function AppShell() {
                 {({ isActive }) => (
                   <>
                     <span
-                      className={cx('rounded-pill px-3 py-0.5 transition-colors', isActive && 'bg-pop/15')}
+                      className={cx(
+                        'grid h-8 w-12 place-items-center rounded-pill transition-all duration-200',
+                        isActive ? 'bg-pop text-white' : '',
+                      )}
                     >
-                      <Icon name={item.icon} size={22} />
+                      <Icon name={item.icon} size={21} />
                     </span>
                     {t.nav[item.key]}
                   </>

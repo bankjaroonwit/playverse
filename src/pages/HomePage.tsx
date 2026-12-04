@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router';
 import { registry } from '@/app/registry';
 import { useI18n } from '@/core/i18n';
 import { getOrientation } from '@/core/orientation';
-import { colorById } from '@/core/players';
 import { tournamentsRepo, type TournamentRecord } from '@/core/storage';
 import { fitsPlayerCount } from '@/core/session';
 import { DailyCard } from '@/features/daily-challenge/DailyCard';
@@ -11,10 +10,12 @@ import { useRecentHistory } from '@/features/history/useHistory';
 import { GameCard } from '@/features/library/GameCard';
 import { useRosterPlayers } from '@/features/players/useRosterPlayers';
 import { pickQuickGame, quickSession } from '@/features/quickplay/quickStart';
-import { formatScore } from '@/core/score';
 import { useSession } from '@/stores/session';
 import { CATEGORIES } from '@/core/game/contract';
-import { Avatar, Button, ButtonLink, CATEGORY_STYLE, Card, Icon, Logo, StageNotice } from '@/ui';
+import { Avatar, Button, ButtonLink, CATEGORY_STYLE, Card, Icon, Logo, StageNotice, cx } from '@/ui';
+import type { GameManifest } from '@/core/game/contract';
+import { GameArt, hasArt } from '@/features/library/GameArt';
+import { coverColor } from '@/features/library/gameColors';
 
 /** Day number at app load: the featured game rotates daily. */
 const TODAY = Math.floor(Date.now() / 86_400_000);
@@ -27,12 +28,14 @@ export default function HomePage() {
   const navigate = useNavigate();
   const games = registry.list();
   const realGames = games.filter((g) => !g.dev);
-  const featured = realGames.length ? realGames[TODAY % realGames.length] : games[0];
   const partyGames = realGames.filter((g) => g.category === 'party');
   const roster = useRosterPlayers();
   const choices = useSession((s) => s.choices);
   const startSession = useSession((s) => s.start);
-  const recent = useRecentHistory(5);
+  const recent = useRecentHistory(12);
+  const fitting = roster.length ? realGames.filter((g) => fitsPlayerCount(g, roster.length)) : [];
+  const pickFrom = fitting.length ? fitting : realGames;
+  const featured = pickFrom.length ? pickFrom[TODAY % pickFrom.length] : games[0];
   const [ongoing, setOngoing] = useState<TournamentRecord | null>(null);
 
   useEffect(() => {
@@ -64,45 +67,93 @@ export default function HomePage() {
     if (pick) navigate(`/games/${pick.id}`);
   };
 
-  return (
-    <div className="flex flex-col gap-6">
-      <section className="pt-2">
-        <h1>
-          <Logo />
-        </h1>
-        <p className="mt-1 text-ink-soft">{t.common.tagline}</p>
-      </section>
+  const recentGames = [...new Set((recent ?? []).map((h) => h.gameId))]
+    .map((id) => registry.get(id))
+    .filter((g) => !!g);
+  const categories = CATEGORIES.filter((c) => realGames.some((g) => g.category === c));
 
-      <Card className="relative overflow-hidden bg-pop text-white">
-        <span className="pointer-events-none absolute -top-4 -right-2 animate-wiggle text-8xl opacity-90">
-          🎲
-        </span>
-        <h2 className="text-3xl">{t.home.quickPlay}</h2>
-        <p className="mt-1 max-w-[16rem] text-white/90">{t.home.quickPlayHint}</p>
-        {roster.length > 0 && (
-          <Link to="/setup" className="mt-2 flex w-fit -space-x-2" aria-label={t.setup.title}>
-            {roster.map((p) => (
-              <span key={p.key} className="rounded-full border-2 border-ink bg-surface">
+  return (
+    <div className="flex flex-col gap-7">
+      <section className="flex items-center justify-between gap-3 pt-2">
+        <div className="min-w-0">
+          <h1>
+            <Logo compact />
+          </h1>
+          <p className="mt-0.5 truncate text-sm text-ink-soft">{t.common.tagline}</p>
+        </div>
+        <Link
+          to="/setup"
+          aria-label={t.setup.title}
+          className="flex shrink-0 -space-x-2.5 rounded-pill bg-surface p-1 shadow-pop-sm"
+        >
+          {roster.length ? (
+            roster.slice(0, 4).map((p) => (
+              <span key={p.key} className="rounded-full border-2 border-surface">
                 <Avatar id={p.avatarId} color={p.color.hex} size={30} />
               </span>
-            ))}
+            ))
+          ) : (
+            <span className="grid size-9 place-items-center text-ink-soft">
+              <Icon name="users" size={20} />
+            </span>
+          )}
+        </Link>
+      </section>
+
+      {featured && (
+        <section
+          className="relative overflow-hidden rounded-card shadow-lift"
+          style={{ backgroundColor: coverColor(featured) }}
+        >
+          <Link to={`/games/${featured.id}`} className="block px-5 pt-5" aria-label={l(featured.name)}>
+            <span className="inline-flex rounded-pill bg-white/70 px-3 py-1 text-xs font-medium text-ink">
+              {roster.length && fitsPlayerCount(featured, roster.length)
+                ? t.home.fitsCrew(roster.length)
+                : t.home.todaysPick}
+            </span>
+            <GameArt
+              id={featured.id}
+              emoji={featured.emoji}
+              className={cx('mx-auto block h-36 w-full', !hasArt(featured.id) && 'text-center text-7xl')}
+            />
+            <h2 className="text-3xl leading-tight">{l(featured.name)}</h2>
+            <p className="mt-1 line-clamp-2 text-sm text-ink/75">{l(featured.description)}</p>
           </Link>
-        )}
-        <div className="mt-4 flex flex-wrap gap-3">
-          <Button variant="sun" size="lg" icon="bolt" onClick={quickPlay} disabled={!games.length}>
-            {t.common.play}
-          </Button>
-          <Button variant="secondary" size="lg" icon="dice" onClick={randomGame} disabled={!games.length}>
-            {t.home.randomGame}
-          </Button>
-        </div>
-      </Card>
+          <div className="flex gap-2 px-5 pt-4 pb-5">
+            <ButtonLink
+              to={roster.length ? `/configure/${featured.id}` : `/setup/${featured.id}`}
+              icon="play"
+              className="flex-1"
+            >
+              {t.common.play}
+            </ButtonLink>
+            <ButtonLink to={`/games/${featured.id}`} variant="secondary" className="border-transparent">
+              {t.home.details}
+            </ButtonLink>
+          </div>
+        </section>
+      )}
+
+      <section className="-mt-2 grid grid-cols-2 gap-3">
+        <Button icon="bolt" onClick={quickPlay} disabled={!games.length} className="h-14 text-lg">
+          {t.home.quickPlay}
+        </Button>
+        <Button
+          variant="secondary"
+          icon="dice"
+          onClick={randomGame}
+          disabled={!games.length}
+          className="h-14 text-lg"
+        >
+          {t.home.randomGame}
+        </Button>
+      </section>
 
       {ongoing && (
-        <Card className="flex items-center gap-3 bg-surface-2">
-          <span className="text-4xl">🏟️</span>
+        <Card className="flex items-center gap-3">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-sun/40 text-3xl">🏟️</span>
           <div className="min-w-0 flex-1">
-            <p className="font-display text-lg">{t.home.tournamentOngoing}</p>
+            <p className="font-display text-lg leading-tight">{t.home.tournamentOngoing}</p>
             <p className="text-sm text-ink-soft">
               {t.tournament.summary(ongoing.matches.length, ongoing.players.length)}
             </p>
@@ -117,84 +168,77 @@ export default function HomePage() {
         <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink-soft">{t.home.noGamesYet}</p>
       )}
 
-      <section>
-        <h2 className="mb-2 text-xl">{t.home.browse}</h2>
-        <div className="scrollbar-none -mx-4 flex gap-2 overflow-x-auto px-4">
-          {CATEGORIES.filter((c) => realGames.some((g) => g.category === c)).map((c) => (
-            <Link
-              key={c}
-              to={`/library?cat=${c}`}
-              className="flex shrink-0 items-center gap-1.5 rounded-pill border-2 border-ink px-3.5 py-2 text-sm font-medium"
-              style={{ backgroundColor: `${CATEGORY_STYLE[c].hex}26` }}
-            >
-              {CATEGORY_STYLE[c].emoji} {t.category[c]}
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {featured && (
-        <section>
-          <h2 className="mb-3 text-2xl">{t.home.featured}</h2>
-          <GameCard game={featured} size="lg" />
-        </section>
+      {recentGames.length > 0 && (
+        <GameRow title={t.home.playAgain} games={recentGames} seeAll={t.home.seeAll} />
       )}
 
       <section>
-        <h2 className="mb-3 flex items-center gap-2 text-2xl">
+        <h2 className="mb-3 flex items-center gap-2 text-xl">
           <Icon name="trophy" /> {t.home.dailyChallenge}
         </h2>
         <DailyCard />
       </section>
 
-      <section>
-        <h2 className="mb-3 text-2xl">{t.home.partyGames}</h2>
-        {partyGames.length ? (
-          <div className="grid grid-cols-2 gap-3">
-            {partyGames.map((g) => (
-              <GameCard key={g.id} game={g} />
-            ))}
-          </div>
-        ) : (
-          <StageNotice stage={3} />
-        )}
-      </section>
+      {partyGames.length ? (
+        <GameRow
+          title={t.home.partyGames}
+          games={partyGames}
+          seeAll={t.home.seeAll}
+          to="/library?cat=party"
+        />
+      ) : (
+        <StageNotice stage={3} />
+      )}
 
       <section>
-        <h2 className="mb-3 text-2xl">{t.home.recent}</h2>
-        {recent && recent.length === 0 && <p className="text-ink-soft">{t.home.noRecent}</p>}
-        <ul className="flex flex-col gap-2">
-          {recent?.map((h) => {
-            const game = registry.get(h.gameId);
-            const winnerIds = h.result.rankings.filter((r) => r.placement === 1).map((r) => r.playerId);
-            const winners = h.players.filter((p) => winnerIds.includes(p.id));
-            const solo = h.players.length === 1 && h.result.rankings[0];
-            return (
-              <li key={h.id}>
-                <Link
-                  to={`/games/${h.gameId}`}
-                  className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-surface px-3 py-2"
-                >
-                  <span className="text-3xl">{game?.emoji ?? '🎮'}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-display">{game ? l(game.name) : h.gameId}</span>
-                    <span className="text-sm text-ink-soft">
-                      {solo
-                        ? t.home.soloScore(h.players[0]!.name, formatScore(solo.rawScore, h.result.scoreUnit))
-                        : t.home.wonBy(winners.map((w) => w.name).join(' & '))}
-                    </span>
-                  </span>
-                  <span className="flex -space-x-2">
-                    {winners.map((w) => (
-                      <Avatar key={w.id} id={w.avatarId} color={colorById(w.colorId).hex} size={30} />
-                    ))}
-                  </span>
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
+        <h2 className="mb-3 text-xl">{t.home.browse}</h2>
+        <div className="grid grid-cols-2 gap-2.5">
+          {categories.map((c) => (
+            <Link
+              key={c}
+              to={`/library?cat=${c}`}
+              className="flex items-center gap-2.5 rounded-2xl bg-surface px-3 py-3 font-medium shadow-pop-sm transition-transform active:scale-[0.97]"
+            >
+              <span
+                className="grid size-9 shrink-0 place-items-center rounded-xl text-lg"
+                style={{ backgroundColor: `${CATEGORY_STYLE[c].hex}2e` }}
+              >
+                {CATEGORY_STYLE[c].emoji}
+              </span>
+              <span className="min-w-0 truncate text-sm">{t.category[c]}</span>
+            </Link>
+          ))}
+        </div>
       </section>
     </div>
+  );
+}
+
+/** A titled, horizontally scrolling row of game cards. */
+function GameRow({
+  title,
+  games,
+  seeAll,
+  to = '/library',
+}: {
+  title: string;
+  games: readonly GameManifest[];
+  seeAll: string;
+  to?: string;
+}) {
+  return (
+    <section>
+      <div className="mb-3 flex items-baseline justify-between gap-3">
+        <h2 className="text-xl">{title}</h2>
+        <Link to={to} className="text-sm font-medium text-pop-ink">
+          {seeAll}
+        </Link>
+      </div>
+      <div className="scrollbar-none -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-3">
+        {games.map((g) => (
+          <GameCard key={g.id} game={g} size="row" />
+        ))}
+      </div>
+    </section>
   );
 }

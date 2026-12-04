@@ -62,7 +62,7 @@ export default function PlayerSetupPage() {
       )}
 
       {players.length === 0 ? (
-        <Card className="border-dashed bg-surface-2 text-center text-ink-soft shadow-none">
+        <Card className="border-2 border-dashed border-line bg-surface-2 text-center text-ink-soft shadow-none">
           {t.setup.empty}
         </Card>
       ) : (
@@ -102,7 +102,7 @@ export default function PlayerSetupPage() {
         </div>
       </section>
 
-      <div className="sticky bottom-24 mt-2 flex items-center gap-3 rounded-card border-2 border-ink bg-surface p-3 shadow-pop">
+      <div className="sticky bottom-24 mt-2 flex items-center gap-3 rounded-card bg-surface p-3 shadow-lift">
         <span className="flex-1 font-display text-lg">{t.setup.count(players.length)}</span>
         <Button size="lg" disabled={!fits} onClick={next}>
           {game || quick ? t.setup.next : t.setup.done}
@@ -134,7 +134,7 @@ function RosterRow({
   const { t } = useI18n();
   const { moveInRoster, removeFromRoster } = usePlayers();
   return (
-    <li className="flex items-center gap-2 rounded-2xl border-2 border-ink bg-surface p-2">
+    <li className="flex items-center gap-2 rounded-2xl bg-surface p-2 shadow-pop-sm">
       <button
         type="button"
         onClick={onEdit}
@@ -190,7 +190,7 @@ function GuestEditor({ player, onClose }: { player: RosterPlayer; onClose: () =>
               maxLength={NAME_MAX_LENGTH}
               onBlur={(e) => updateGuest(entry.key, { name: e.target.value })}
               onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-              className="min-h-11 rounded-2xl border-2 border-ink bg-surface px-3 text-lg outline-none focus:border-sky"
+              className="min-h-11 rounded-2xl border-2 border-line bg-surface px-3 text-lg outline-none focus:border-sky"
             />
           </label>
         ) : (

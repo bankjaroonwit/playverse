@@ -12,18 +12,18 @@ export interface ButtonStyleProps {
 
 const base =
   'inline-flex items-center justify-center gap-2 font-display font-medium select-none transition-transform ' +
-  'active:translate-y-[3px] active:shadow-none disabled:opacity-50 disabled:pointer-events-none min-h-11';
+  'active:scale-[0.97] disabled:opacity-50 disabled:pointer-events-none min-h-11';
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-pop text-white border-2 border-ink shadow-pop-sm',
-  sun: 'bg-sun text-ink border-2 border-ink shadow-pop-sm',
-  secondary: 'bg-surface text-ink border-2 border-ink shadow-pop-sm',
+  primary: 'bg-pop text-white shadow-pop-sm',
+  sun: 'bg-sun text-ink shadow-pop-sm',
+  secondary: 'bg-surface text-ink border border-line shadow-pop-sm',
   ghost: 'bg-transparent text-ink hover:bg-surface-2',
 };
 
 const sizes: Record<ButtonSize, string> = {
-  md: 'px-4 py-2 text-base rounded-2xl',
-  lg: 'px-6 py-3.5 text-lg rounded-3xl',
+  md: 'px-4 py-2 text-base rounded-pill',
+  lg: 'px-6 py-3.5 text-lg rounded-pill',
 };
 
 /** Button styling, also usable on links and anchors. */

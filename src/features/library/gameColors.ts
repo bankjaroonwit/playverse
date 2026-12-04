@@ -1,0 +1,36 @@
+import type { GameManifest } from '@/core/game/contract';
+import { CATEGORY_STYLE } from '@/ui';
+
+/**
+ * Each game's own cover colour, so games are told apart at a glance (light enough that
+ * the ink-outlined cover art stays readable on it).
+ */
+const COVER: Record<string, string> = {
+  'reaction-rush': '#93c5fd',
+  'quiz-mayhem': '#fcd34d',
+  'physics-chaos': '#fdba74',
+  'draw-guess': '#a5b4fc',
+  'hot-potato': '#fda4af',
+  'bluff-it': '#c4b5fd',
+  'memory-flip': '#86efac',
+  'one-wrong-choice': '#fde68a',
+  'aim-panic': '#67e8f9',
+  'dodge-master': '#bef264',
+  'perfect-stack': '#f9a8d4',
+  'obstacle-panic': '#7dd3fc',
+  'number-mayhem': '#5eead4',
+  'word-scramble': '#f0abfc',
+  'logic-trap': '#d8b4fe',
+  clickageddon: '#fde047',
+  'falling-floor': '#fca5a5',
+  'random-disaster': '#ffb38a',
+  'unstable-tower': '#99f6e4',
+  'rage-quit': '#ff9e9e',
+  'ohana-cards': '#6ee7b7',
+  'song-snap': '#a5f3fc',
+  'lyric-guess': '#c7d2fe',
+};
+
+export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {
+  return COVER[game.id] ?? `${CATEGORY_STYLE[game.category].hex}66`;
+}

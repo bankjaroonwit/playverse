@@ -67,7 +67,7 @@ export function ProfileDetail({
                 onClick={() => setPicked(picked === a.id ? null : a.id)}
                 className={cx(
                   'flex w-full flex-col items-center gap-0.5 rounded-xl border-2 p-1.5 text-center',
-                  on ? 'border-ink bg-sun' : 'border-line bg-surface-2',
+                  on ? 'border-pop bg-pop/10' : 'border-line bg-surface-2',
                   picked === a.id && 'ring-2 ring-pop',
                 )}
               >

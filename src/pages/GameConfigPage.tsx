@@ -94,7 +94,7 @@ function Config({ game }: { game: GameManifest }) {
                 onClick={() => toggle(p.key)}
                 className={cx(
                   'flex items-center gap-1.5 rounded-pill border-2 py-1 pr-3 pl-1 transition-opacity',
-                  on ? 'border-ink bg-surface' : 'border-line bg-surface-2 opacity-50',
+                  on ? 'border-pop bg-surface' : 'border-line bg-surface-2 opacity-50',
                 )}
               >
                 <Avatar id={p.avatarId} color={p.color.hex} size={30} />
@@ -121,7 +121,7 @@ function Config({ game }: { game: GameManifest }) {
                 onClick={() => setModeChoice(m)}
                 className={cx(
                   'flex items-center justify-between rounded-2xl border-2 px-4 py-3 text-left',
-                  active ? 'border-ink bg-sun shadow-pop-sm' : 'border-line bg-surface',
+                  active ? 'border-pop bg-pop/10' : 'border-line bg-surface',
                   !fits && 'opacity-50',
                 )}
               >
@@ -197,7 +197,7 @@ function Config({ game }: { game: GameManifest }) {
                   onClick={() => setModifiers((cur) => (on ? cur.filter((x) => x !== m.id) : [...cur, m.id]))}
                   className={cx(
                     'flex items-start gap-3 rounded-2xl border-2 px-3 py-2 text-left',
-                    on ? 'border-ink bg-sun shadow-pop-sm' : 'border-line bg-surface',
+                    on ? 'border-pop bg-pop/10' : 'border-line bg-surface',
                   )}
                 >
                   <span className="mt-0.5 text-xl">{on ? '🌀' : '○'}</span>

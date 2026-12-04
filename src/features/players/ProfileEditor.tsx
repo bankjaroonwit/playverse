@@ -88,7 +88,7 @@ function Editor({
             placeholder={t.profile.namePlaceholder}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void save()}
-            className="min-h-11 rounded-2xl border-2 border-ink bg-surface px-3 text-lg outline-none focus:border-sky"
+            className="min-h-11 rounded-2xl border-2 border-line bg-surface px-3 text-lg outline-none focus:border-sky"
           />
         </label>
       </div>

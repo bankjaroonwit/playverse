@@ -6,7 +6,7 @@ import { Card } from './Card';
 export function StageNotice({ stage, children }: { stage: number; children?: ReactNode }) {
   const { t } = useI18n();
   return (
-    <Card className="border-dashed bg-surface-2 shadow-none">
+    <Card className="border-2 border-dashed border-line bg-surface-2 shadow-none">
       <p className="font-display text-lg">🚧 {t.common.comingInStage(stage)}</p>
       {children && <div className="mt-1 text-ink-soft">{children}</div>}
     </Card>

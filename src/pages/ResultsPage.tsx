@@ -76,7 +76,7 @@ export default function ResultsPage() {
       <Card className="animate-pop-in bg-sun text-center">
         <div className="flex justify-center -space-x-3">
           {winners.map((p) => (
-            <span key={p.id} className="rounded-full border-2 border-ink bg-surface p-1">
+            <span key={p.id} className="rounded-full border-2 border-surface bg-surface p-1">
               <Avatar id={p.avatarId} color={p.color.hex} size={64} />
             </span>
           ))}
@@ -100,7 +100,7 @@ export default function ResultsPage() {
           return (
             <li
               key={r.playerId}
-              className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-surface px-3 py-2"
+              className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2 shadow-pop-sm"
             >
               <span className="w-14 font-display text-ink-soft">{t.results.place(r.placement)}</span>
               {p && <Avatar id={p.avatarId} color={p.color.hex} size={36} />}

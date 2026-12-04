@@ -90,7 +90,7 @@ export function DailyCard() {
                 onClick={() => setWho(p.key)}
                 className={cx(
                   'flex items-center gap-1.5 rounded-pill border-2 py-1 pr-3 pl-1',
-                  p.key === player?.key ? 'border-ink bg-sun' : 'border-line bg-surface',
+                  p.key === player?.key ? 'border-pop bg-pop/10' : 'border-line bg-surface',
                 )}
               >
                 <Avatar id={p.avatarId} color={p.color.hex} size={28} />

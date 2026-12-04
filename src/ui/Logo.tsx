@@ -56,11 +56,11 @@ export function LogoMark({ size = 48, className }: { size?: number; className?: 
 }
 
 /** Mark + wordmark, for the home screen header. */
-export function Logo({ className }: { className?: string }) {
+export function Logo({ className, compact }: { className?: string; compact?: boolean }) {
   return (
-    <span className={cx('inline-flex items-center gap-2.5', className)}>
-      <LogoMark size={52} />
-      <span className="font-display text-4xl tracking-tight">
+    <span className={cx('inline-flex items-center', compact ? 'gap-2' : 'gap-2.5', className)}>
+      <LogoMark size={compact ? 38 : 52} />
+      <span className={cx('font-display tracking-tight', compact ? 'text-2xl' : 'text-4xl')}>
         PLAY<span className="text-pop">VERSE</span>
       </span>
     </span>

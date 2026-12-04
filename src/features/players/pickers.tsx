@@ -23,7 +23,7 @@ export function AvatarPicker({
           onClick={() => onChange(id)}
           className={cx(
             'flex aspect-square items-center justify-center rounded-2xl border-2',
-            value === id ? 'border-ink bg-sun/40' : 'border-line bg-surface',
+            value === id ? 'border-pop bg-pop/10' : 'border-line bg-surface',
           )}
         >
           <Avatar id={id} color={color} size={44} />

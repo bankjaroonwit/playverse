@@ -30,16 +30,13 @@ export function Sheet({
 
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/45 p-4 backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4 backdrop-blur-sm">
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className={cx(
-          'w-full max-w-sm animate-pop-in rounded-card border-2 border-ink bg-surface p-6 shadow-pop',
-          className,
-        )}
+        className={cx('w-full max-w-sm animate-pop-in rounded-card bg-surface p-6 shadow-lift', className)}
       >
         {children}
       </div>

@@ -156,14 +156,14 @@ function Toggle({
         disabled={disabled}
         onClick={() => onChange(!checked)}
         className={cx(
-          'relative h-8 w-14 shrink-0 rounded-pill border-2 border-ink transition-colors',
-          checked ? 'bg-mint' : 'bg-surface-2',
+          'relative h-8 w-14 shrink-0 rounded-pill transition-colors',
+          checked ? 'bg-mint' : 'bg-line',
         )}
       >
         <span
           className={cx(
-            'absolute top-0.5 size-6 rounded-full border-2 border-ink bg-surface transition-[left]',
-            checked ? 'left-6' : 'left-0.5',
+            'absolute top-1 size-6 rounded-full bg-surface shadow-pop-sm transition-[left]',
+            checked ? 'left-7' : 'left-1',
           )}
         />
       </button>

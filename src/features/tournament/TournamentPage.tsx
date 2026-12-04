@@ -118,7 +118,7 @@ function CreateTournament({ onCreate }: { onCreate: (t: TournamentRecord) => Pro
           {roster.map((p) => (
             <span
               key={p.key}
-              className="flex items-center gap-1.5 rounded-pill border-2 border-ink bg-surface py-1 pr-3 pl-1"
+              className="flex items-center gap-1.5 rounded-pill bg-surface py-1 pr-3 pl-1 shadow-pop-sm"
             >
               <Avatar id={p.avatarId} color={p.color.hex} size={30} />
               <span className="text-sm">{p.name}</span>
@@ -159,7 +159,7 @@ function CreateTournament({ onCreate }: { onCreate: (t: TournamentRecord) => Pro
                 return (
                   <li
                     key={`${i}:${id}`}
-                    className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-surface px-3 py-2"
+                    className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2 shadow-pop-sm"
                   >
                     <span className="w-6 font-display text-ink-soft">{i + 1}</span>
                     <span className="text-3xl">{g?.emoji}</span>
@@ -251,7 +251,7 @@ function TournamentView({
               <li
                 key={s.playerId}
                 className={cx(
-                  'flex items-center gap-3 rounded-2xl border-2 border-ink px-3 py-2',
+                  'flex items-center gap-3 rounded-2xl px-3 py-2 shadow-pop-sm',
                   s.placement === 1 && s.points > 0 ? 'bg-sun' : 'bg-surface',
                 )}
               >
@@ -290,7 +290,9 @@ function TournamentView({
                 key={i}
                 className={cx(
                   'flex items-center gap-3 rounded-2xl border-2 px-3 py-2',
-                  i === next ? 'border-ink bg-surface shadow-pop-sm' : 'border-line bg-surface',
+                  i === next
+                    ? 'border-pop bg-surface shadow-pop-sm'
+                    : 'border-transparent bg-surface shadow-pop-sm',
                   m.skipped && 'opacity-50',
                 )}
               >
@@ -356,7 +358,7 @@ function PastTournaments({ list }: { list: TournamentRecord[] }) {
             <li key={x.id}>
               <Link
                 to={`/tournament?id=${x.id}`}
-                className="flex items-center gap-3 rounded-2xl border-2 border-ink bg-surface px-3 py-2"
+                className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2 shadow-pop-sm"
               >
                 <span className="text-3xl">🏆</span>
                 <span className="min-w-0 flex-1">

@@ -52,7 +52,7 @@ export default function ProfilesPage() {
         }
       />
       {profiles.length === 0 && (
-        <Card className="border-dashed bg-surface-2 text-center text-ink-soft shadow-none">
+        <Card className="border-2 border-dashed border-line bg-surface-2 text-center text-ink-soft shadow-none">
           {t.profiles.empty}
         </Card>
       )}
@@ -65,7 +65,7 @@ export default function ProfilesPage() {
               <li
                 key={p.id}
                 className={cx(
-                  'flex items-center gap-3 rounded-2xl border-2 border-ink px-3 py-1.5',
+                  'flex items-center gap-3 rounded-2xl px-3 py-1.5 shadow-pop-sm',
                   i === 0 ? 'bg-sun' : 'bg-surface',
                 )}
               >
@@ -86,7 +86,7 @@ export default function ProfilesPage() {
               <button
                 type="button"
                 onClick={() => setViewing(p)}
-                className="flex w-full flex-col items-center gap-1 rounded-card border-2 border-ink bg-surface p-4 shadow-pop active:translate-y-[3px] active:shadow-none"
+                className="flex w-full flex-col items-center gap-1 rounded-card bg-surface p-4 shadow-pop transition-transform active:scale-[0.97]"
               >
                 <Avatar id={p.avatarId} color={colorById(p.colorId).hex} size={72} />
                 <span className="w-full truncate text-center font-display text-lg">{p.name}</span>
