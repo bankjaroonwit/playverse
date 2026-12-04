@@ -29,6 +29,9 @@ const COVER: Record<string, string> = {
   'ohana-cards': '#6ee7b7',
   'song-snap': '#a5f3fc',
   'lyric-guess': '#c7d2fe',
+  'pok-deng': '#fdba74',
+  baccarat: '#93c5fd',
+  'word-search': '#d9f99d',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

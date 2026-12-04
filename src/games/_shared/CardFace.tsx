@@ -1,8 +1,8 @@
-import { DISPLAY, INK } from '../_shared/ui';
-import { isRed, type Card } from './logic';
+import { isRed, type Card } from './cards';
+import { DISPLAY, INK } from './ui';
 
-/** A playing card; no `card` shows the back. */
-export function CardFace({ card, size = 160 }: { card?: Card; size?: number }) {
+/** A playing card; no `card` shows the back (with the game's `back` emoji). */
+export function CardFace({ card, size = 160, back = '🌺' }: { card?: Card; size?: number; back?: string }) {
   const w = size;
   const h = size * 1.4;
   const base = {
@@ -24,7 +24,7 @@ export function CardFace({ card, size = 160 }: { card?: Card; size?: number }) {
           placeItems: 'center',
         }}
       >
-        <span style={{ fontSize: size * 0.32 }}>🌺</span>
+        <span style={{ fontSize: size * 0.32 }}>{back}</span>
       </div>
     );
   const color = isRed(card) ? '#e5383b' : INK;

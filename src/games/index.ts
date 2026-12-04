@@ -1,6 +1,7 @@
 import type { GameManifest } from '@/core/game/contract';
 import { devManifests } from './_dev/manifests';
 import { aimPanic } from './aim-panic/manifest';
+import { baccarat } from './baccarat/manifest';
 import { bluffIt } from './bluff-it/manifest';
 import { clickageddon } from './clickageddon/manifest';
 import { dodgeMaster } from './dodge-master/manifest';
@@ -16,6 +17,7 @@ import { songSnap } from './song-snap/manifest';
 import { lyricGuess } from './lyric-guess/manifest';
 import { oneWrongChoice } from './one-wrong-choice/manifest';
 import { perfectStack } from './perfect-stack/manifest';
+import { pokDeng } from './pok-deng/manifest';
 import { physicsChaos } from './physics-chaos/manifest';
 import { quizMayhem } from './quiz-mayhem/manifest';
 import { rageQuit } from './rage-quit/manifest';
@@ -23,6 +25,7 @@ import { randomDisaster } from './random-disaster/manifest';
 import { reactionRush } from './reaction-rush/manifest';
 import { unstableTower } from './unstable-tower/manifest';
 import { wordScramble } from './word-scramble/manifest';
+import { wordSearch } from './word-search/manifest';
 
 /**
  * Registry source: every game's manifest. Implementations are lazy-loaded via manifest.load().
@@ -57,5 +60,8 @@ export const manifests: GameManifest[] = [
   ohanaCards,
   songSnap,
   lyricGuess,
+  pokDeng,
+  baccarat,
+  wordSearch,
   ...devManifests,
 ];

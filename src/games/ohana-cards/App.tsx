@@ -3,7 +3,7 @@ import type { SessionPlayer } from '@/core/game/contract';
 import { Avatar } from '@/ui';
 import type { GameAppProps } from '../_shared/react';
 import { DISPLAY, INK, PAPER, PINK, SOFT, SUN, Title, btn, center, shell } from '../_shared/ui';
-import { CardFace } from './CardFace';
+import { CardFace } from '../_shared/CardFace';
 import { Mini } from './Mini';
 import {
   addHits,

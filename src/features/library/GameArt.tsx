@@ -417,6 +417,99 @@ const ART: Record<string, ReactNode> = {
       <circle cx="137" cy="44" r="2" fill={I} />
     </>
   ),
+  // Word Search: a letter grid with a found word circled and a magnifier
+  'word-search': (
+    <>
+      <rect x="22" y="8" width="84" height="80" rx="10" fill="#fff" {...W} />
+      {['C A T Q', 'X D O G', 'B I R D', 'K F Z M'].map((row, r) =>
+        row.split(' ').map((ch, c) => (
+          <Txt key={`${r}${c}`} x={36 + c * 19} y={28 + r * 18} size={13}>
+            {ch}
+          </Txt>
+        )),
+      )}
+      <rect x="45" y="37" width="54" height="16" rx="8" fill="none" stroke={PINK} strokeWidth={3} />
+      <circle cx="122" cy="58" r="18" fill="#dbeafe" {...W} strokeWidth={4} />
+      <path d="M135 71 l14 14" {...W} strokeWidth={7} />
+      <Txt x={122} y={63} size={14} fill={PINK}>
+        A
+      </Txt>
+    </>
+  ),
+  // Baccarat: Player (blue) and Banker (red) boxes, a natural nine beating a six
+  baccarat: (
+    <>
+      <rect x="10" y="14" width="68" height="62" rx="10" fill="#fff" {...W} />
+      <rect x="82" y="14" width="68" height="62" rx="10" fill="#fff" {...W} />
+      <path d="M10 30 h68" stroke={BLUE} strokeWidth={4} />
+      <path d="M82 30 h68" stroke={RED} strokeWidth={4} />
+      <Txt x={44} y={27} size={11} fill={BLUE}>
+        PLAYER
+      </Txt>
+      <Txt x={116} y={27} size={11} fill={RED}>
+        BANKER
+      </Txt>
+      <rect x="20" y="36" width="22" height="32" rx="4" fill="#fff" {...W} strokeWidth={2} />
+      <Txt x={31} y={57} size={13} fill={RED}>
+        4
+      </Txt>
+      <rect x="46" y="36" width="22" height="32" rx="4" fill="#fff" {...W} strokeWidth={2} />
+      <Txt x={57} y={57} size={13}>
+        5
+      </Txt>
+      <rect x="92" y="36" width="22" height="32" rx="4" fill="#fff" {...W} strokeWidth={2} />
+      <Txt x={103} y={57} size={13}>
+        K
+      </Txt>
+      <rect x="118" y="36" width="22" height="32" rx="4" fill="#fff" {...W} strokeWidth={2} />
+      <Txt x={129} y={57} size={13} fill={RED}>
+        6
+      </Txt>
+      <circle cx="44" cy="86" r="8" fill={SUN} {...W} />
+      <Txt x={44} y={90} size={10}>
+        9
+      </Txt>
+      <circle cx="116" cy="86" r="8" fill="#fff" {...W} />
+      <Txt x={116} y={90} size={10}>
+        6
+      </Txt>
+    </>
+  ),
+  // Pok Deng: a pok nine (4 + 5 of hearts) beside the dealer's face-down pair
+  'pok-deng': (
+    <>
+      <g transform="rotate(-10 40 60)">
+        <rect x="22" y="26" width="34" height="48" rx="6" fill={PINK} {...W} />
+      </g>
+      <g transform="rotate(4 56 60)">
+        <rect x="36" y="28" width="34" height="48" rx="6" fill="#ff7aa8" {...W} />
+      </g>
+      <g transform="rotate(-8 100 60)">
+        <rect x="78" y="22" width="36" height="52" rx="6" fill="#fff" {...W} />
+        <Txt x={88} y={38} size={13} fill={RED}>
+          4
+        </Txt>
+        <Txt x={96} y={60} size={20} fill={RED}>
+          ♥
+        </Txt>
+      </g>
+      <g transform="rotate(10 120 60)">
+        <rect x="98" y="22" width="36" height="52" rx="6" fill="#fff" {...W} />
+        <Txt x={108} y={38} size={13} fill={RED}>
+          5
+        </Txt>
+        <Txt x={116} y={60} size={20} fill={RED}>
+          ♥
+        </Txt>
+      </g>
+      <rect x="112" y="6" width="42" height="20" rx="10" fill={SUN} {...W} />
+      <Txt x={133} y={21} size={13}>
+        9!
+      </Txt>
+      <ellipse cx="80" cy="86" rx="14" ry="5" fill={GREEN} {...W} />
+      <ellipse cx="80" cy="81" rx="14" ry="5" fill={SUN} {...W} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameContext } from '@/core/game/contract';
 import { Avatar } from '@/ui';
 import { DISPLAY, INK, PINK, PlayerTag, SOFT, Title, btn } from '../_shared/ui';
-import { CardFace } from './CardFace';
+import { CardFace } from '../_shared/CardFace';
 import {
   COLORS,
   buildDeck,

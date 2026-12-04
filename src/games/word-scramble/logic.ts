@@ -1,20 +1,14 @@
 import type { SeededRng } from '@/core/services';
+import { tiles } from '../_shared/graphemes';
 import type { WordEntry } from './content/words';
+
+export { tiles };
 
 /**
  * Word Scramble rules (pure, unit-tested). See README.md.
  * Unscramble words against the clock: tap tiles into order. Longer words and no hints
  * score more; words get longer as you go.
  */
-const segmenter =
-  typeof Intl !== 'undefined' && 'Segmenter' in Intl
-    ? new Intl.Segmenter('th', { granularity: 'grapheme' })
-    : null;
-
-/** Split into letter tiles. Thai keeps vowels/tone marks on their consonant. */
-export function tiles(word: string): string[] {
-  return segmenter ? [...segmenter.segment(word)].map((s) => s.segment) : [...word];
-}
 
 /** Shuffle tiles, never leaving the word in its original order (when that is possible). */
 export function scramble(rng: SeededRng, letters: readonly string[]): string[] {
