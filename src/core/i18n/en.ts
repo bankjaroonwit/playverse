@@ -223,6 +223,7 @@ export const en: Dictionary = {
     language: 'Language',
     version: 'Version',
     sound: 'Sound effects',
+    music: 'Background music',
     haptics: 'Vibration',
     hapticsUnsupported: "This device can't vibrate",
     touchTest: 'Multi-touch test',

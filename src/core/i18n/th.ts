@@ -222,6 +222,7 @@ export const th = {
     language: 'ภาษา',
     version: 'เวอร์ชัน',
     sound: 'เสียงเอฟเฟกต์',
+    music: 'เพลงพื้นหลัง',
     haptics: 'การสั่น',
     hapticsUnsupported: 'อุปกรณ์นี้ไม่รองรับการสั่น',
     touchTest: 'ทดสอบการแตะหลายนิ้ว',

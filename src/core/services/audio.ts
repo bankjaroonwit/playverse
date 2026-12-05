@@ -3,7 +3,7 @@
  * (D-013 recommendation). iOS needs a user gesture before audio can start, so call
  * unlockAudio() from the first tap. Every sound must have a visual equivalent.
  */
-export type SoundName = 'tap' | 'score' | 'miss' | 'tick' | 'countdown' | 'go' | 'win' | 'handoff';
+export type SoundName = 'tap' | 'click' | 'score' | 'miss' | 'tick' | 'countdown' | 'go' | 'win' | 'handoff';
 
 export interface AudioService {
   play(name: SoundName): void;
@@ -20,6 +20,8 @@ interface Note {
 
 const SOUNDS: Record<SoundName, Note[]> = {
   tap: [{ freq: 660, dur: 0.05, type: 'triangle', gain: 0.25 }],
+  /** Menu buttons: a soft bubbly pop. */
+  click: [{ freq: 520, dur: 0.07, type: 'sine', slideTo: 900, gain: 0.22 }],
   score: [
     { freq: 880, dur: 0.07, type: 'square', gain: 0.12 },
     { freq: 1320, dur: 0.09, type: 'square', delay: 0.06, gain: 0.12 },
@@ -59,9 +61,14 @@ export function audioContext(): AudioContext | null {
 }
 
 /** Resume the audio context inside a user gesture (required on iOS/Safari). */
-export function unlockAudio(): void {
+export function unlockAudio(): Promise<boolean> {
   const c = context();
-  if (c && c.state === 'suspended') void c.resume().catch(() => {});
+  if (!c) return Promise.resolve(false);
+  if (c.state === 'running') return Promise.resolve(true);
+  return c.resume().then(
+    () => (c.state as AudioContextState) === 'running',
+    () => false,
+  );
 }
 
 export function playSound(name: SoundName): void {

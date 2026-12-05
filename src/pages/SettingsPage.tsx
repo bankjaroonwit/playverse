@@ -68,6 +68,7 @@ export default function SettingsPage() {
 
       <Card className="flex flex-col gap-3 shadow-none">
         <Toggle label={t.settings.sound} checked={s.sound} onChange={s.setSound} />
+        <Toggle label={t.settings.music} checked={s.music} onChange={s.setMusic} />
         <Toggle
           label={t.settings.haptics}
           checked={s.haptics && hapticsSupported()}

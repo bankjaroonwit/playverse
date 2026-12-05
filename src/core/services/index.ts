@@ -10,4 +10,5 @@ export {
   type AudioService,
   type SoundName,
 } from './audio';
+export { INTRO_SECONDS, musicPlaying, playIntro, startMusic, stopMusic } from './music';
 export { createHapticsService, hapticsSupported, type HapticsService, type HapticPattern } from './haptics';

@@ -9,11 +9,14 @@ import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/core/i18n/types';
 interface SettingsState {
   locale: Locale;
   sound: boolean;
+  /** Menu background music. */
+  music: boolean;
   haptics: boolean;
   /** Result of the touch test in Settings; null until measured. */
   measuredTouchPoints: number | null;
   setLocale: (locale: Locale) => void;
   setSound: (on: boolean) => void;
+  setMusic: (on: boolean) => void;
   setHaptics: (on: boolean) => void;
   setMeasuredTouchPoints: (n: number | null) => void;
 }
@@ -23,10 +26,12 @@ export const useSettings = create<SettingsState>()(
     (set) => ({
       locale: DEFAULT_LOCALE,
       sound: true,
+      music: true,
       haptics: true,
       measuredTouchPoints: null,
       setLocale: (locale) => set({ locale: LOCALES.includes(locale) ? locale : DEFAULT_LOCALE }),
       setSound: (sound) => set({ sound }),
+      setMusic: (music) => set({ music }),
       setHaptics: (haptics) => set({ haptics }),
       setMeasuredTouchPoints: (measuredTouchPoints) => set({ measuredTouchPoints }),
     }),
