@@ -33,6 +33,8 @@ const COVER: Record<string, string> = {
   baccarat: '#93c5fd',
   'word-search': '#d9f99d',
   'forehead-guess': '#fbcfe8',
+  'revolver-roulette': '#fed7aa',
+  'word-crack': '#bbf7d0',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

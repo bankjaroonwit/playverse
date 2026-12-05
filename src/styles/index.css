@@ -136,9 +136,10 @@
 
 /* The opening screen (index.html) keeps its short intro animation. */
 @media (prefers-reduced-motion: reduce) {
-  *:not(#splash, #splash *),
-  *:not(#splash, #splash *)::before,
-  *:not(#splash, #splash *)::after {
+  /* The splash and games whose animations show what happened (data-full-motion) keep moving. */
+  *:not(#splash, #splash *, [data-full-motion], [data-full-motion] *),
+  *:not(#splash, #splash *, [data-full-motion], [data-full-motion] *)::before,
+  *:not(#splash, #splash *, [data-full-motion], [data-full-motion] *)::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;

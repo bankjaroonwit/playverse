@@ -534,6 +534,99 @@ const ART: Record<string, ReactNode> = {
       <path d="M18 22 l0 7 l7 0" fill="none" {...W} strokeWidth={3} />
     </>
   ),
+  // Revolver Roulette: the in-game revolver (flat colours), a BANG burst and a "click!"
+  'revolver-roulette': (
+    <>
+      <g
+        transform="translate(-15.5 -1) scale(0.5)"
+        stroke={I}
+        strokeWidth={4.5}
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      >
+        <path
+          d="M82 66 Q62 98 52 136 Q47 158 62 166 L94 170 Q110 170 112 154 Q115 128 126 106 L104 98 Z"
+          fill="#c0753a"
+        />
+        <path d="M52 150 Q48 164 62 167 L94 171 Q108 171 111 160 Q96 162 52 150 Z" fill="#8e98ab" />
+        <path
+          d="M86 84 Q74 108 68 134 Q66 146 76 150 L90 152 Q98 150 100 140 Q103 118 112 102 Z"
+          fill="#a85a26"
+          strokeWidth={3}
+        />
+        <path d="M122 106 Q116 142 142 142 Q162 142 162 106" fill="none" strokeWidth={9} />
+        <path d="M140 106 Q132 118 138 130" fill="none" strokeWidth={6} />
+        <path d="M90 64 L80 42 Q74 30 82 24 L96 22 Q106 24 102 32 L98 36 L104 60 Z" fill="#8e98ab" />
+        <path d="M80 64 L102 46 L170 44 L172 104 L156 110 L118 110 Q104 110 98 100 Z" fill="#b8c1d1" />
+        <rect x="168" y="44" width="112" height="9" rx="3" fill="#8e98ab" />
+        <path d="M266 44 L270 33 L278 33 L278 44 Z" fill="#8e98ab" />
+        <rect x="168" y="51" width="112" height="21" rx="3" fill="#b8c1d1" />
+        <path d="M176 58 L272 58" stroke="#fff" strokeWidth={4} />
+        <path d="M168 72 L240 72 Q246 72 246 78 L246 82 Q246 87 240 87 L168 87 Z" fill="#8e98ab" />
+        <rect x="276" y="47" width="10" height="28" rx="3" fill="#b8c1d1" />
+        <rect x="112" y="50" width="52" height="54" rx="9" fill="#cfd6e3" />
+        <rect x="122" y="56" width="32" height="10" rx="5" fill="#5d6578" strokeWidth={3} />
+        <rect x="122" y="74" width="32" height="10" rx="5" fill="#5d6578" strokeWidth={3} />
+        <rect x="122" y="92" width="32" height="8" rx="4" fill="#5d6578" strokeWidth={3} />
+      </g>
+      <polygon
+        points="142,18 147,26 156,22 152,31 160,36 151,39 152,49 144,43 137,50 136,40 127,37 135,32 131,23 139,26"
+        fill={SUN}
+        {...W}
+      />
+      <Txt x={142} y={70} size={14} fill={PINK}>
+        ปัง!
+      </Txt>
+      <rect x="62" y="2" width="42" height="17" rx="8.5" fill="#fff" {...W} />
+      <Txt x={83} y={15} size={11}>
+        แชะ!
+      </Txt>
+    </>
+  ),
+  // Word Crack: a mini board of coloured letter tiles, the last row cracked
+  'word-crack': (
+    <>
+      {[
+        ['C', '#9b93ad'],
+        ['R', SUN],
+        ['A', '#9b93ad'],
+        ['N', '#9b93ad'],
+        ['E', GREEN],
+      ].map(([ch, fill], i) => (
+        <g key={`a${i}`}>
+          <rect x={22 + i * 24} y={8} width={20} height={20} rx={5} fill={fill} {...W} />
+          <Txt x={32 + i * 24} y={23} size={13} fill="#fff">
+            {ch}
+          </Txt>
+        </g>
+      ))}
+      {[
+        ['W', '#9b93ad'],
+        ['O', SUN],
+        ['R', GREEN],
+        ['L', '#9b93ad'],
+        ['D', '#9b93ad'],
+      ].map(([ch, fill], i) => (
+        <g key={`b${i}`}>
+          <rect x={22 + i * 24} y={36} width={20} height={20} rx={5} fill={fill} {...W} />
+          <Txt x={32 + i * 24} y={51} size={13} fill="#fff">
+            {ch}
+          </Txt>
+        </g>
+      ))}
+      {['M', 'O', 'R', 'S', 'E'].map((ch, i) => (
+        <g key={`c${i}`} transform={`translate(0 ${i % 2 ? -3 : 0})`}>
+          <rect x={22 + i * 24} y={64} width={20} height={20} rx={5} fill={GREEN} {...W} />
+          <Txt x={32 + i * 24} y={79} size={13} fill="#fff">
+            {ch}
+          </Txt>
+        </g>
+      ))}
+      <Txt x={150} y={50} size={16}>
+        ✨
+      </Txt>
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

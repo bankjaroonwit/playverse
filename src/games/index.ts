@@ -24,7 +24,9 @@ import { quizMayhem } from './quiz-mayhem/manifest';
 import { rageQuit } from './rage-quit/manifest';
 import { randomDisaster } from './random-disaster/manifest';
 import { reactionRush } from './reaction-rush/manifest';
+import { revolverRoulette } from './revolver-roulette/manifest';
 import { unstableTower } from './unstable-tower/manifest';
+import { wordCrack } from './word-crack/manifest';
 import { wordScramble } from './word-scramble/manifest';
 import { wordSearch } from './word-search/manifest';
 
@@ -65,5 +67,7 @@ export const manifests: GameManifest[] = [
   baccarat,
   wordSearch,
   foreheadGuess,
+  revolverRoulette,
+  wordCrack,
   ...devManifests,
 ];
