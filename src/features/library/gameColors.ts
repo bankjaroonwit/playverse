@@ -32,6 +32,7 @@ const COVER: Record<string, string> = {
   'pok-deng': '#fdba74',
   baccarat: '#93c5fd',
   'word-search': '#d9f99d',
+  'forehead-guess': '#fbcfe8',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

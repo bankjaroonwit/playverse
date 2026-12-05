@@ -510,6 +510,30 @@ const ART: Record<string, ReactNode> = {
       <ellipse cx="80" cy="81" rx="14" ry="5" fill={SUN} {...W} />
     </>
   ),
+  // Forehead Guess: a phone on a forehead showing the word; tip down = got it, up = skip
+  'forehead-guess': (
+    <>
+      <circle cx="80" cy="66" r="26" fill="#f2c29b" {...W} />
+      <circle cx="71" cy="70" r="2.5" fill={I} />
+      <circle cx="89" cy="70" r="2.5" fill={I} />
+      <path d="M72 80 q8 6 16 0" fill="none" {...W} />
+      <rect x="60" y="6" width="40" height="50" rx="7" fill={I} {...W} />
+      <rect x="64" y="12" width="32" height="38" rx="3" fill="#fff" />
+      <Txt x={80} y={36} size={13} fill={PINK}>
+        ช้าง
+      </Txt>
+      <circle cx="132" cy="34" r="14" fill={GREEN} {...W} />
+      <path d="M125 34 l5 5 l9 -10" fill="none" stroke="#fff" strokeWidth={3.5} strokeLinecap="round" />
+      <path d="M118 62 q14 18 26 10" fill="none" {...W} strokeWidth={3} />
+      <path d="M140 66 l4 6 l-7 2" fill="none" {...W} strokeWidth={3} />
+      <circle cx="28" cy="62" r="14" fill={ORANGE} {...W} />
+      <Txt x={28} y={67} size={13} fill="#fff">
+        ⏭
+      </Txt>
+      <path d="M42 30 q-14 -14 -24 -2" fill="none" {...W} strokeWidth={3} />
+      <path d="M18 22 l0 7 l7 0" fill="none" {...W} strokeWidth={3} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

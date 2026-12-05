@@ -7,6 +7,7 @@ import { clickageddon } from './clickageddon/manifest';
 import { dodgeMaster } from './dodge-master/manifest';
 import { drawGuess } from './draw-guess/manifest';
 import { fallingFloor } from './falling-floor/manifest';
+import { foreheadGuess } from './forehead-guess/manifest';
 import { hotPotato } from './hot-potato/manifest';
 import { logicTrap } from './logic-trap/manifest';
 import { memoryFlip } from './memory-flip/manifest';
@@ -63,5 +64,6 @@ export const manifests: GameManifest[] = [
   pokDeng,
   baccarat,
   wordSearch,
+  foreheadGuess,
   ...devManifests,
 ];
