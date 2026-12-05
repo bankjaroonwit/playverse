@@ -27,6 +27,7 @@ import { reactionRush } from './reaction-rush/manifest';
 import { revolverRoulette } from './revolver-roulette/manifest';
 import { unstableTower } from './unstable-tower/manifest';
 import { wordCrack } from './word-crack/manifest';
+import { flagPlanet } from './flag-planet/manifest';
 import { wordScramble } from './word-scramble/manifest';
 import { wordSearch } from './word-search/manifest';
 
@@ -69,5 +70,6 @@ export const manifests: GameManifest[] = [
   foreheadGuess,
   revolverRoulette,
   wordCrack,
+  flagPlanet,
   ...devManifests,
 ];

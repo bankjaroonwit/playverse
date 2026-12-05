@@ -627,6 +627,58 @@ const ART: Record<string, ReactNode> = {
       </Txt>
     </>
   ),
+  // Flag Planet: a smiling planet bristling with flags, one more flag on its way up.
+  'flag-planet': (
+    <>
+      <rect x="0" y="0" width="160" height="96" fill="#2a1660" />
+      {[
+        [14, 14],
+        [140, 20],
+        [24, 70],
+        [146, 74],
+        [120, 8],
+        [40, 36],
+      ].map(([x, y]) => (
+        <circle key={`s${x}`} cx={x} cy={y} r="1.6" fill="#fff" />
+      ))}
+      {[200, 290, 20, 110].map((deg, i) => {
+        const a = (deg * Math.PI) / 180;
+        const x1 = 80 + Math.cos(a) * 18;
+        const y1 = 38 + Math.sin(a) * 18;
+        const x2 = 80 + Math.cos(a) * 42;
+        const y2 = 38 + Math.sin(a) * 42;
+        const px = -Math.sin(a) * 9;
+        const py = Math.cos(a) * 9;
+        const bx = Math.cos(a) * 9;
+        const by = Math.sin(a) * 9;
+        return (
+          <g key={`f${deg}`}>
+            <path d={`M${x1} ${y1} L${x2} ${y2}`} {...W} stroke="#e8e4f0" strokeWidth={3} />
+            <path
+              d={`M${x2} ${y2} l${px} ${py} l${-bx} ${-by} l${-px} ${-py} z`}
+              fill={i === 1 ? '#7cf06b' : [PINK, SUN, BLUE, PINK][i]}
+              {...W}
+              strokeWidth={2}
+            />
+          </g>
+        );
+      })}
+      <circle cx="80" cy="38" r="22" fill={ORANGE} {...W} />
+      <circle cx="72" cy="35" r="2.6" fill={I} />
+      <circle cx="88" cy="35" r="2.6" fill={I} />
+      <path d="M74 43 q6 5 12 0" fill="none" {...W} strokeWidth={2} />
+      <circle cx="68" cy="27" r="4" fill="#fff" opacity="0.5" />
+      <path d="M80 92 V70" {...W} stroke="#e8e4f0" strokeWidth={3} />
+      <path d="M80 92 l9 0 l0 -9 l-9 0 z" fill={PINK} {...W} strokeWidth={2} />
+      <path d="M76 70 l4 -6 l4 6" fill={SUN} {...W} strokeWidth={2} />
+      <path
+        d="M116 40 l3 6 6 1 -4.5 4 1 6 -5.5 -3 -5.5 3 1 -6 -4.5 -4 6 -1 z"
+        fill={SUN}
+        {...W}
+        strokeWidth={2}
+      />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

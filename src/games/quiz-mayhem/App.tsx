@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SessionPlayer } from '@/core/game/contract';
+import { Avatar } from '@/ui';
 import { useGameOrientation } from '../_shared/hooks';
 import type { GameAppProps } from '../_shared/react';
 import { loadRecent, rememberRecent } from '../_shared/recent';
@@ -14,7 +15,11 @@ const RECENT_KEY = 'quiz-mayhem';
 type Stage =
   | { kind: 'handoff'; p: number }
   | { kind: 'ask'; p: number; q: number }
-  | { kind: 'reveal'; p: number; q: number };
+  | { kind: 'reveal'; p: number; q: number }
+  /** Pass & play: player p answered every question (their own tally before the handoff). */
+  | { kind: 'done'; p: number }
+  /** Everyone has finished: how many each got right, then on to the rankings. */
+  | { kind: 'summary' };
 
 interface Answer {
   choice: number;
@@ -59,13 +64,16 @@ export function QuizMayhem({ ctx, life }: GameAppProps) {
   );
   const askedAt = useRef(0);
   const answersRef = useRef<Record<string, Answer>>({});
-  const correctCounts = useRef<Record<string, number>>(Object.fromEntries(ctx.players.map((p) => [p.id, 0])));
+  const [correct, setCorrect] = useState<Record<string, number>>(() =>
+    Object.fromEntries(ctx.players.map((p) => [p.id, 0])),
+  );
+  const correctRef = useRef(correct);
   const totalsRef = useRef(totals);
   const revealedKey = useRef('');
 
-  const active: SessionPlayer[] = passAndPlay ? [ctx.players[stage.p]!] : [...ctx.players];
+  const active: SessionPlayer[] = passAndPlay ? [ctx.players['p' in stage ? stage.p : 0]!] : [...ctx.players];
   const zones = ctx.input.layoutZones(active.length);
-  const qIndex = stage.kind === 'handoff' ? 0 : stage.q;
+  const qIndex = stage.kind === 'ask' || stage.kind === 'reveal' ? stage.q : 0;
   const question = plan.questions[qIndex]!;
   const isDouble = mods.double && qIndex === total - 1;
 
@@ -82,18 +90,21 @@ export function QuizMayhem({ ctx, life }: GameAppProps) {
     const ids = (passAndPlay ? [ctx.players[p]!] : ctx.players).map((x) => x.id);
     let anyCorrect = false;
     const next = { ...totalsRef.current };
+    const right = { ...correctRef.current };
     for (const id of ids) {
       const a = answersRef.current[id];
       if (!a) continue;
       if (a.points > 0) {
         anyCorrect = true;
-        correctCounts.current[id] = (correctCounts.current[id] ?? 0) + 1;
+        right[id] = (right[id] ?? 0) + 1;
         ctx.reportScore(id, a.points);
       }
       next[id] = (next[id] ?? 0) + a.points;
     }
     totalsRef.current = next;
     setTotals(next);
+    correctRef.current = right;
+    setCorrect(right);
     ctx.hud.setTimer(null);
     ctx.audio.play(anyCorrect ? 'score' : 'miss');
     setStage({ kind: 'reveal', p, q });
@@ -119,11 +130,8 @@ export function QuizMayhem({ ctx, life }: GameAppProps) {
     if (stage.kind !== 'reveal') return;
     return ctx.timer.after(REVEAL_MS, () => {
       if (stage.q + 1 < total) return goAsk(stage.p, stage.q + 1);
-      if (passAndPlay && stage.p + 1 < ctx.players.length) {
-        ctx.turns.next();
-        return setStage({ kind: 'handoff', p: stage.p + 1 });
-      }
-      ctx.finish(buildResult(totalsRef.current, correctCounts.current));
+      if (passAndPlay && stage.p + 1 < ctx.players.length) return setStage({ kind: 'done', p: stage.p });
+      setStage({ kind: 'summary' });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one run per reveal
   }, [stage]);
@@ -153,6 +161,116 @@ export function QuizMayhem({ ctx, life }: GameAppProps) {
     ctx.haptics.vibrate('light');
     if (active.every((p) => answersRef.current[p.id])) reveal(stage.p, stage.q);
   };
+
+  const nextPlayer = () => {
+    if (stage.kind !== 'done') return;
+    ctx.turns.next();
+    setStage({ kind: 'handoff', p: stage.p + 1 });
+  };
+
+  if (stage.kind === 'done' || stage.kind === 'summary') {
+    const rows =
+      stage.kind === 'done'
+        ? [ctx.players[stage.p]!]
+        : [...ctx.players].sort((a, b) => (totals[b.id] ?? 0) - (totals[a.id] ?? 0));
+    const solo = rows.length === 1;
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          overflowY: 'auto',
+          fontFamily: 'Kanit, sans-serif',
+          color: '#231942',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 12,
+          padding: 16,
+          boxSizing: 'border-box',
+          textAlign: 'center',
+        }}
+      >
+        <div style={{ fontFamily: 'Mitr, Kanit, sans-serif', fontSize: 26 }}>
+          {stage.kind === 'done' ? t.finished(rows[0]!.name) : t.summary}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, width: 'min(100%, 420px)' }}>
+          {rows.map((p) => {
+            const right = correct[p.id] ?? 0;
+            return (
+              <div
+                key={p.id}
+                className="animate-pop-in"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: solo ? '16px 14px' : '10px 12px',
+                  border: `3px solid ${p.color.hex}`,
+                  borderRadius: 18,
+                  background: '#fff',
+                  textAlign: 'left',
+                }}
+              >
+                <Avatar id={p.avatarId} color={p.color.hex} size={solo ? 52 : 38} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ fontFamily: 'Mitr, Kanit, sans-serif', fontSize: 17 }}>{p.name}</span>
+                    <span style={{ color: '#5b4f7a', fontSize: 14 }}>{t.score(totals[p.id] ?? 0)}</span>
+                  </div>
+                  <div
+                    style={{
+                      fontFamily: 'Mitr, Kanit, sans-serif',
+                      fontSize: solo ? 24 : 18,
+                      color: '#2a9d55',
+                    }}
+                  >
+                    {solo ? t.gotRight(right, total) : t.rightOf(right, total)}
+                  </div>
+                  {/* One pip per question: green for each right answer. */}
+                  <div style={{ display: 'flex', gap: 3, marginTop: 4 }}>
+                    {Array.from({ length: total }, (_, i) => (
+                      <span
+                        key={i}
+                        style={{
+                          flex: 1,
+                          height: 7,
+                          borderRadius: 4,
+                          background: i < right ? '#2a9d55' : '#e4dff0',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            stage.kind === 'done'
+              ? nextPlayer()
+              : ctx.finish(buildResult(totalsRef.current, correctRef.current))
+          }
+          style={{
+            marginTop: 6,
+            padding: '12px 26px',
+            borderRadius: 999,
+            border: '3px solid #231942',
+            background: '#ff4d8d',
+            color: '#fff',
+            fontFamily: 'Mitr, Kanit, sans-serif',
+            fontSize: 18,
+            boxShadow: '0 4px 0 #231942',
+          }}
+        >
+          {stage.kind === 'done' ? t.next(ctx.players[stage.p + 1]!.name) : t.seeResults}
+        </button>
+      </div>
+    );
+  }
 
   const revealing = stage.kind === 'reveal';
 
@@ -203,7 +321,8 @@ export function QuizMayhem({ ctx, life }: GameAppProps) {
                 <span style={{ fontFamily: 'Mitr, Kanit, sans-serif', color: p.color.hex }}>{p.name}</span>
                 {started && stage.kind !== 'handoff' && <span>{t.question(qIndex + 1, total)}</span>}
                 <span>
-                  {t.total} {totals[p.id] ?? 0}
+                  <span style={{ color: '#2a9d55' }}>✓ {t.correct(correct[p.id] ?? 0)}</span> · {t.total}{' '}
+                  {totals[p.id] ?? 0}
                 </span>
               </div>
 

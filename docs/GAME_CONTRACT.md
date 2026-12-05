@@ -118,7 +118,7 @@ idle → loading → ready → running ⇄ paused → finished ─┬─ reset �
 |---|---|---|
 | idle → loading | Core | เปิดหน้าเล่นเกม, Loader เรียก `manifest.load()` (cache ไว้, ถ้าล้มเหลวจะไม่ cache, timeout 20 วินาที) |
 | loading → ready | Core | `mount()` resolve แล้ว |
-| ready → running | Core | หลังนับถอยหลัง 3-2-1 เรียก `start()` (ไม่นับถอยหลังถ้าแนวจอไม่ถูก) |
+| ready → running | Core | การ์ดแนะนำเกมนับถอยหลัง 3-2-1 แล้วรอผู้เล่นกด "พร้อมแล้ว เริ่มเลย!" จึงเรียก `start()` พร้อมขึ้น "ลุย!" (ไม่นับถอยหลังถ้าแนวจอไม่ถูก) · หน้าส่งมือถือใบแรกของผู้เล่นคนแรกภายใน 2.5 วินาทีหลังเริ่มจะถูกข้าม เพราะเพิ่งกดยืนยันไป |
 | running ⇄ paused | Core | ปุ่ม pause, `ctx.requestPause()`, แอปไปเบื้องหลัง, หมุนจอผิดแนว (เล่นต่อเมื่อผู้เล่นกด "เล่นต่อ" เท่านั้น) |
 | running → finished | เกม | เกมเรียก `ctx.finish(result)` |
 | paused → ready | Core | "เริ่มใหม่" ในเมนู pause เรียก `reset()` |

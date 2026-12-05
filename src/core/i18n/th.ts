@@ -151,6 +151,8 @@ export const th = {
     time: 'เวลา',
     passTo: 'ส่งมือถือให้',
     tapWhenReady: 'แตะเมื่อพร้อม',
+    startNow: 'พร้อมแล้ว เริ่มเลย!',
+    firstUp: (name: string) => `ตาแรก: ${name}`,
   },
   results: {
     title: 'ผลการแข่งขัน',

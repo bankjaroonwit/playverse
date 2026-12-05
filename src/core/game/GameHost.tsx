@@ -6,9 +6,19 @@ import type { HandoffOptions } from '@/core/turn';
 import { Avatar, Button, Icon, IconButton, Shape, Sheet, cx } from '@/ui';
 import type { GameManifest, GameResult, SessionPlayer } from './contract';
 import { GameController, type PauseReason, type PlatformOptions, type SessionConfig } from './controller';
+import { GameIntro } from './GameIntro';
 import type { LifecycleState } from './lifecycle';
 
 const COUNTDOWN_STEP_MS = 650;
+/**
+ * After the intro card's start button, the first handoff to player 1 within this window
+ * is skipped: they just tapped "ready" and are holding the phone.
+ */
+const SKIP_FIRST_HANDOFF_MS = 2500;
+/** "Go!" pops on the card for this long before the game starts beneath it… */
+const OUTRO_START_MS = 260;
+/** …then the card fades out over this long (matches --animate-intro-out). */
+const OUTRO_FADE_MS = 420;
 
 /**
  * Mounts a game and renders the platform chrome around it: HUD, countdown, pause menu,
@@ -20,12 +30,17 @@ export function GameHost({
   platform,
   onExit,
   onFinish,
+  art,
+  accent,
 }: {
   manifest: GameManifest;
   session: SessionConfig;
   platform: PlatformOptions;
   onExit: () => void;
   onFinish: (result: GameResult) => void;
+  /** Cover art and colour for the intro card (supplied by the page). */
+  art?: ReactNode;
+  accent?: string;
 }) {
   const { t, locale } = useI18n();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -40,6 +55,12 @@ export function GameHost({
   const [scores, setScores] = useState<Record<string, number>>({});
   const [timerMs, setTimerMs] = useState<number | null>(null);
   const [countdown, setCountdown] = useState<number | null>(null);
+  const [outro, setOutro] = useState(false);
+  /** The intro card's 3-2-1 has run; now it waits for the start button. */
+  const [counted, setCounted] = useState(false);
+  /** The players tapped the intro card's start button (reset on every restart). */
+  const [confirmed, setConfirmed] = useState(false);
+  const skipHandoffUntil = useRef(0);
   const [turnId, setTurnId] = useState<string | null>(null);
   const [handoff, setHandoff] = useState<{
     player: SessionPlayer;
@@ -76,12 +97,20 @@ export function GameHost({
         setState(s);
         setPauseReason(s === 'paused' ? info.pauseReason : undefined);
         if (s === 'ready' || s === 'disposed' || s === 'error') setHandoff(null);
+        if (s === 'ready') {
+          setCounted(false);
+          setConfirmed(false);
+        }
       },
       onTurn: setTurnId,
-      onHandoff: (player, options) =>
-        new Promise<void>((resolve) => {
+      onHandoff: (player, options) => {
+        const skip = Date.now() < skipHandoffUntil.current && player.id === session.players[0]?.id;
+        skipHandoffUntil.current = 0; // only ever the very first handoff
+        if (skip) return Promise.resolve();
+        return new Promise<void>((resolve) => {
           setHandoff({ player, options, done: resolve });
-        }),
+        });
+      },
       onScores: setScores,
       onTimer: setTimerMs,
       onFinish: (r) => onFinishRef.current(r),
@@ -95,29 +124,43 @@ export function GameHost({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- locale/platform read once or via ref
   }, [manifest, session]);
 
-  // Countdown whenever the game becomes ready (first start and every restart).
+  // When the game is ready (first start and every restart) the intro card counts 3-2-1,
+  // then waits for the players to tap "ready". On that tap the game starts underneath
+  // while the card shows "Go!" and fades out, so the game's own pre-start screen never shows.
   useEffect(() => {
     if (state !== 'ready' || wrongOrientation) return;
-    const timers: ReturnType<typeof setTimeout>[] = [];
-    [3, 2, 1, 0].forEach((n, i) =>
-      timers.push(
-        setTimeout(() => {
-          setCountdown(n);
-          sound(n === 0 ? 'go' : 'countdown');
-        }, i * COUNTDOWN_STEP_MS),
-      ),
+    const timers = [3, 2, 1].map((n, i) =>
+      setTimeout(() => {
+        setCountdown(n);
+        sound('countdown');
+      }, i * COUNTDOWN_STEP_MS),
     );
     timers.push(
       setTimeout(() => {
         setCountdown(null);
-        controllerRef.current?.start();
-      }, 4 * COUNTDOWN_STEP_MS),
+        setCounted(true);
+      }, 3 * COUNTDOWN_STEP_MS),
     );
     return () => {
       timers.forEach(clearTimeout);
       setCountdown(null);
     };
   }, [state, wrongOrientation]);
+
+  useEffect(() => {
+    if (!confirmed) return;
+    const id = setTimeout(() => {
+      skipHandoffUntil.current = Date.now() + SKIP_FIRST_HANDOFF_MS;
+      controllerRef.current?.start();
+    }, OUTRO_START_MS);
+    return () => clearTimeout(id);
+  }, [confirmed]);
+
+  useEffect(() => {
+    if (!outro) return;
+    const id = setTimeout(() => setOutro(false), OUTRO_START_MS + OUTRO_FADE_MS);
+    return () => clearTimeout(id);
+  }, [outro]);
 
   // Auto-pause: wrong orientation, or app sent to background.
   useEffect(() => {
@@ -217,22 +260,28 @@ export function GameHost({
           onContextMenu={(e) => e.preventDefault()}
         />
 
-        {(state === 'idle' || state === 'loading') && (
-          <Overlay>
-            <div className="size-12 animate-spin rounded-full border-4 border-line border-t-pop" />
-            <p className="mt-3 text-ink-soft">{t.common.loading}</p>
-          </Overlay>
-        )}
-
-        {countdown !== null && (
-          <Overlay transparent>
-            <span
-              key={countdown}
-              className="animate-pop-in font-display text-8xl text-pop drop-shadow-[0_4px_0_#231942]"
-            >
-              {countdown === 0 ? t.play.go : countdown}
-            </span>
-          </Overlay>
+        {(outro || state === 'idle' || state === 'loading' || state === 'ready') && state !== 'error' && (
+          <GameIntro
+            manifest={manifest}
+            players={session.players}
+            mode={session.mode}
+            modifiers={session.modifiers}
+            loading={state === 'idle' || state === 'loading'}
+            countdown={outro ? 0 : countdown}
+            fadeDelayMs={OUTRO_START_MS}
+            onStart={
+              state === 'ready' && counted && countdown === null && !confirmed && !wrongOrientation
+                ? () => {
+                    sound('go');
+                    setOutro(true);
+                    setConfirmed(true);
+                  }
+                : undefined
+            }
+            art={art}
+            accent={accent}
+            stepMs={COUNTDOWN_STEP_MS}
+          />
         )}
 
         {state === 'error' && (
@@ -309,14 +358,9 @@ export function GameHost({
   );
 }
 
-function Overlay({ children, transparent }: { children: ReactNode; transparent?: boolean }) {
+function Overlay({ children }: { children: ReactNode }) {
   return (
-    <div
-      className={
-        'absolute inset-0 flex flex-col items-center justify-center text-center ' +
-        (transparent ? 'pointer-events-none' : 'bg-canvas/90')
-      }
-    >
+    <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas/90 text-center">
       {children}
     </div>
   );

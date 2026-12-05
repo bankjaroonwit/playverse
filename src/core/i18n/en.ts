@@ -151,6 +151,8 @@ export const en: Dictionary = {
     time: 'Time',
     passTo: 'Pass the phone to',
     tapWhenReady: 'Tap when ready',
+    startNow: "Ready — let's go!",
+    firstUp: (name) => `First up: ${name}`,
   },
   results: {
     title: 'Results',

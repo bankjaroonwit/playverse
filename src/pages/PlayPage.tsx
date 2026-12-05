@@ -5,6 +5,8 @@ import type { GameManifest, GameResult } from '@/core/game/contract';
 import type { PlatformOptions } from '@/core/game/controller';
 import { GameHost } from '@/core/game/GameHost';
 import { reportedTouchPoints } from '@/core/input';
+import { GameArt, hasArt } from '@/features/library/GameArt';
+import { coverColor } from '@/features/library/gameColors';
 import { useSession, type ActiveSession } from '@/stores/session';
 import { useSettings } from '@/stores/settings';
 import { useLeaveGame } from './returnPoint';
@@ -51,6 +53,10 @@ function PlaySession({ game, session }: { game: GameManifest; session: ActiveSes
       platform={platform}
       onExit={onExit}
       onFinish={onFinish}
+      art={
+        hasArt(game.id) ? <GameArt id={game.id} emoji={game.emoji} className="h-full w-full" /> : undefined
+      }
+      accent={coverColor(game)}
     />
   );
 }

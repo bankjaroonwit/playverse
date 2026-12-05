@@ -7,7 +7,10 @@ import { ErrorPage } from './ErrorPage';
 // Route-level code splitting: only Home ships in the initial bundle.
 const LibraryPage = lazy(() => import('@/pages/LibraryPage'));
 const GameDetailsPage = lazy(() => import('@/pages/GameDetailsPage'));
-const PlayPage = lazy(() => import('@/pages/PlayPage'));
+const loadPlayPage = () => import('@/pages/PlayPage');
+const PlayPage = lazy(loadPlayPage);
+// Fetch the Game Screen early, so starting a game never shows a page spinner first.
+if (typeof window !== 'undefined') setTimeout(() => void loadPlayPage().catch(() => undefined), 1200);
 const ResultsPage = lazy(() => import('@/pages/ResultsPage'));
 const SettingsPage = lazy(() => import('@/pages/SettingsPage'));
 const PlayerSetupPage = lazy(() => import('@/pages/PlayerSetupPage'));
@@ -48,7 +51,8 @@ export const router = createBrowserRouter(
           // Game Screen: full-screen, outside the navigation shell.
           path: 'play/:id',
           element: (
-            <Suspense fallback={<PageFallback />}>
+            // Plain backdrop, no spinner: the game's own intro card takes over at once.
+            <Suspense fallback={<div className="fixed inset-0 bg-canvas" />}>
               <PlayPage />
             </Suspense>
           ),
