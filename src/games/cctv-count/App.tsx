@@ -335,7 +335,7 @@ export function CctvCount({ ctx, life }: GameAppProps) {
               ...center,
               background: 'rgba(15,12,30,.6)',
               justifyContent: 'flex-end',
-              paddingBottom: 16,
+              padding: '12px 12px 16px',
             }}
           >
             <div className="animate-pop-in" style={panel}>

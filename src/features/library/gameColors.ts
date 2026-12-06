@@ -40,6 +40,8 @@ const COVER: Record<string, string> = {
   'x-o': '#bae6fd',
   makhos: '#fde68a',
   'cctv-count': '#a7f3d0',
+  'weigh-it': '#fed7aa',
+  'fair-slice': '#fbcfe8',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

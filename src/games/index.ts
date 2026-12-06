@@ -32,6 +32,8 @@ import { fourColors } from './four-colors/manifest';
 import { xO } from './x-o/manifest';
 import { makhos } from './makhos/manifest';
 import { cctvCount } from './cctv-count/manifest';
+import { weighIt } from './weigh-it/manifest';
+import { fairSlice } from './fair-slice/manifest';
 import { wordScramble } from './word-scramble/manifest';
 import { wordSearch } from './word-search/manifest';
 
@@ -79,5 +81,7 @@ export const manifests: GameManifest[] = [
   xO,
   makhos,
   cctvCount,
+  weighIt,
+  fairSlice,
   ...devManifests,
 ];

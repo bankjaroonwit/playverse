@@ -820,6 +820,57 @@ const ART: Record<string, ReactNode> = {
       <path d="M112 76 l6 -4 v8 z M120 72 h12 v8 h-12 z" fill={I} />
     </>
   ),
+  // ชั่งให้เป๊ะ: a kitchen scale with rice pouring into the bowl and a target tag
+  'weigh-it': (
+    <>
+      <rect x="44" y="56" width="72" height="34" rx="10" fill={PINK} {...W} />
+      <rect x="50" y="50" width="60" height="8" rx="4" fill="#e8e6f0" {...W} strokeWidth={2} />
+      <circle cx="66" cy="73" r="11" fill="#fff" {...W} strokeWidth={2} />
+      <path d="M66 73 L72 66" stroke={RED} strokeWidth={2.5} strokeLinecap="round" />
+      <rect x="82" y="66" width="26" height="14" rx="3" fill="#304a36" {...W} strokeWidth={2} />
+      <path
+        d="M54 50 Q54 30 80 30 Q106 30 106 50 Z"
+        fill="#7ec8e3"
+        fillOpacity={0.5}
+        {...W}
+        strokeWidth={2.5}
+      />
+      <path d="M58 46 Q80 34 102 46 L102 50 L58 50 Z" fill={PAPER} />
+      <g transform="rotate(-35 40 18)">
+        <rect x="22" y="2" width="34" height="30" rx="7" fill="#d9b98a" {...W} />
+      </g>
+      <path
+        d="M56 22 Q66 24 74 36"
+        stroke={PAPER}
+        strokeWidth={3}
+        strokeDasharray="2 3"
+        strokeLinecap="round"
+      />
+      <rect x="112" y="10" width="40" height="22" rx="7" fill={SUN} {...W} strokeWidth={2} />
+      <Txt x={132} y={26} size={12}>
+        1.37
+      </Txt>
+    </>
+  ),
+  // แบ่งครึ่งให้เท่า: a heart cake cut in two, pieces sliding apart with their shares
+  'fair-slice': (
+    <>
+      <rect x="30" y="12" width="100" height="76" rx="14" fill="#f3d9a8" {...W} />
+      <path d="M78 34 C70 20 46 22 48 42 C50 56 66 66 76 76 Z" fill="#ff6b8b" {...W} />
+      <path d="M84 30 C92 18 116 22 112 42 C110 56 94 66 86 74 Z" fill="#ff6b8b" {...W} />
+      <path d="M81 6 L81 92" stroke="#fff" strokeWidth={3} strokeDasharray="5 4" strokeLinecap="round" />
+      <rect x="40" y="78" width="34" height="14" rx="7" fill={GREEN} {...W} strokeWidth={2} />
+      <Txt x={57} y={89} size={10} fill="#fff">
+        50%
+      </Txt>
+      <rect x="88" y="78" width="34" height="14" rx="7" fill={GREEN} {...W} strokeWidth={2} />
+      <Txt x={105} y={89} size={10} fill="#fff">
+        50%
+      </Txt>
+      <path d="M118 10 L140 4 L136 14 Z" fill="#e8e6f0" {...W} strokeWidth={2} />
+      <rect x="132" y="2" width="18" height="8" rx="3" transform="rotate(-15 141 6)" fill={I} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
