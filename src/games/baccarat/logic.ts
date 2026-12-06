@@ -109,6 +109,27 @@ export function payout(bet: Side, result: Side, stake = STAKE): number {
   return bet === 'banker' ? Math.round(stake * 0.95) : stake;
 }
 
+export interface RoadStats {
+  counts: Record<Side, number>;
+  /** Current run of Player or Banker wins (ties don't break or extend it). */
+  streak: { side: 'player' | 'banker'; length: number } | null;
+}
+
+/** Counts and the current streak for the results so far. */
+export function roadStats(road: readonly Side[]): RoadStats {
+  const counts: Record<Side, number> = { player: 0, banker: 0, tie: 0 };
+  for (const r of road) counts[r] += 1;
+  let streak: RoadStats['streak'] = null;
+  for (let i = road.length - 1; i >= 0; i--) {
+    const r = road[i]!;
+    if (r === 'tie') continue;
+    if (!streak) streak = { side: r, length: 1 };
+    else if (r === streak.side) streak.length += 1;
+    else break;
+  }
+  return { counts, streak };
+}
+
 export function buildResult(totals: Readonly<Record<string, number>>): GameResult {
   return resultFromScores({ ...totals }, { scoreUnit: 'points' });
 }

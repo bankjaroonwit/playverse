@@ -554,6 +554,7 @@ export function Poker({ ctx, life }: GameAppProps) {
   return (
     <div
       ref={setBox}
+      data-full-motion
       style={{
         position: 'absolute',
         inset: 0,

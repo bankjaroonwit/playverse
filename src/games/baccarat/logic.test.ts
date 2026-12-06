@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/core/services';
 import type { Card, Rank } from '../_shared/cards';
-import { bankerDraws, cardValue, dealCoup, newShoe, outcome, payout, total } from './logic';
+import { bankerDraws, cardValue, dealCoup, newShoe, outcome, payout, total, roadStats } from './logic';
 
 const c = (rank: Rank): Card => ({ rank, suit: '♠' });
 /** A stack dealt in order: P1, B1, P2, B2, then third cards. */
@@ -79,5 +79,15 @@ describe('baccarat payouts', () => {
     expect(payout('tie', 'player')).toBe(-20);
     expect(payout('player', 'tie')).toBe(0);
     expect(payout('banker', 'tie')).toBe(0);
+  });
+});
+
+describe('road stats', () => {
+  it('counts results and finds the current streak through ties', () => {
+    const s = roadStats(['player', 'banker', 'banker', 'tie', 'banker']);
+    expect(s.counts).toEqual({ player: 1, banker: 3, tie: 1 });
+    expect(s.streak).toEqual({ side: 'banker', length: 3 });
+    expect(roadStats([]).streak).toBeNull();
+    expect(roadStats(['tie', 'tie']).streak).toBeNull();
   });
 });

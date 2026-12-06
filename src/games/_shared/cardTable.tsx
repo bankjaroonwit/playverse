@@ -39,6 +39,14 @@ export const THEMES = {
     line: 'rgba(255, 214, 120, .35)',
     back: ['#b8202f', '#e04a58'],
   },
+  /** Baccarat: a casino-blue felt with a dark leather rim. */
+  baccarat: {
+    bg: 'radial-gradient(ellipse at 50% 35%, #152238 0%, #0a101c 78%)',
+    felt: ['#2f6fa3', '#1d4f7c', '#123456'],
+    rim: ['#4a2f1f', '#22140c'],
+    line: 'rgba(255, 230, 160, .35)',
+    back: ['#1d4f9c', '#3b7ad1'],
+  },
 } satisfies Record<string, TableTheme>;
 
 /** Track the size of the element the ref is attached to. */

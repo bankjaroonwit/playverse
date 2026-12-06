@@ -17,9 +17,15 @@ export const TEXT = {
     pushed: 'ได้แต้มคืน',
     next: 'ตาต่อไป',
     finish: 'ดูผล',
-    road: 'ผลย้อนหลัง',
+    road: 'สถิติ',
     shuffled: 'สับไพ่ใหม่',
     dealer: '🤖 เจ้ามือบอท',
+    dealerName: 'เจ้ามือ',
+    games: (n: number) => `${n} ตา`,
+    streak: (side: string, n: number) => `${side}ติด ${n} ตา`,
+    dealing: 'กำลังแจกไพ่…',
+    noMoreBets: 'ปิดรับเดิมพัน!',
+    odds: { player: '1 : 1', banker: '1 : 0.95', tie: '8 : 1' } satisfies Record<Side, string>,
   },
   en: {
     howTo:
@@ -38,9 +44,15 @@ export const TEXT = {
     pushed: 'Returned',
     next: 'Next round',
     finish: 'Results',
-    road: 'Recent results',
+    road: 'Stats',
     shuffled: 'New shoe',
     dealer: '🤖 Bot dealer',
+    dealerName: 'Dealer',
+    games: (n: number) => `${n} rounds`,
+    streak: (side: string, n: number) => `${side} ×${n} in a row`,
+    dealing: 'Dealing…',
+    noMoreBets: 'No more bets!',
+    odds: { player: '1 : 1', banker: '1 : 0.95', tie: '8 : 1' } satisfies Record<Side, string>,
   },
 };
 
