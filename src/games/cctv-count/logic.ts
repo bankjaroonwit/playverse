@@ -14,7 +14,6 @@ import type { SeededRng } from '@/core/services';
 export type SideKind = 'shops' | 'offices' | 'river' | 'beach' | 'park';
 export type TimeOfDay = 'day' | 'dusk' | 'night' | 'rain';
 export type Density = 'light' | 'normal' | 'heavy';
-export type Rule = 'under' | 'closest';
 
 export interface Camera {
   /** Camera position across the road (m). */
@@ -180,15 +179,6 @@ export interface World {
   nextSpawn: number;
   nextId: number;
   busStopDone: boolean;
-}
-
-/** Points for one guess against the real count, and whether it bust. */
-export interface GuessScore {
-  guess: number;
-  diff: number;
-  over: boolean;
-  best: boolean;
-  points: number;
 }
 
 export function createWorld(scene: Scene, opts: WorldOptions, rng: SeededRng): World {
@@ -363,45 +353,82 @@ export function stepWorld(world: World, dt: number, rng: SeededRng, remaining: n
   world.vehicles = list.filter((o) => o.z > 1.2);
 }
 
-/** Base points by how far a guess is from the real count. */
-function basePoints(diff: number, rule: Rule): number {
-  if (diff === 0) return 6;
-  if (diff <= 2) return 4;
-  if (diff <= 5) return 2;
-  if (rule === 'under') return 1;
-  return diff <= 10 ? 1 : 0;
+// ------------------------------------------------------------------ the four picks
+
+/**
+ * Players pick one of four boxes against two edge numbers `low` < `high`:
+ *  under: below low · range: strictly between · over: above high · exact: low or high.
+ */
+export type Pick = 'under' | 'range' | 'over' | 'exact';
+export const PICKS: Pick[] = ['under', 'range', 'over', 'exact'];
+
+/** Riskier boxes pay more. */
+export const PICK_POINTS: Record<Pick, number> = { under: 2, over: 2, range: 3, exact: 6 };
+
+export interface PickLine {
+  low: number;
+  high: number;
+}
+
+export function bucketOf(count: number, line: PickLine): Pick {
+  if (count === line.low || count === line.high) return 'exact';
+  if (count < line.low) return 'under';
+  if (count > line.high) return 'over';
+  return 'range';
+}
+
+/** Whether a pick is already decided while counting (counts only go up). */
+export function liveStatus(pick: Pick, count: number, line: PickLine): 'won' | 'lost' | 'alive' {
+  if (pick === 'under') return count >= line.low ? 'lost' : 'alive';
+  if (pick === 'range') return count >= line.high ? 'lost' : 'alive';
+  if (pick === 'over') return count > line.high ? 'won' : 'alive';
+  return count > line.high ? 'lost' : 'alive';
 }
 
 /**
- * Score a round. 'under': a guess above the real count busts (0 points). 'closest':
- * distance either way. With 2+ players the best guess (closest, not bust) earns +2.
+ * Estimate the round's count by running a copy of the world forward on its own random
+ * stream: close to what will happen, but not the same traffic.
  */
-export function scoreRound(
-  guesses: Readonly<Record<string, number>>,
+export function forecast(world: World, seconds: number, rng: SeededRng): number {
+  const copy: World = {
+    ...world,
+    vehicles: world.vehicles.map((v) => ({ ...v })),
+    crossings: [],
+    count: 0,
+    counting: true,
+    busStopDone: false,
+  };
+  for (let t = 0; t < seconds; t += 0.05) stepWorld(copy, 0.05, rng, seconds - t);
+  return copy.count;
+}
+
+/** Edge numbers around the forecast, nudged at random so the middle is not a sure thing. */
+export function makeLine(expected: number, rng: SeededRng): PickLine {
+  const gap = Math.max(2, Math.round(expected * 0.08));
+  const centre = Math.max(gap + 1, Math.round(expected + rng.range(-0.6, 0.6) * gap));
+  return { low: centre - gap, high: centre + gap };
+}
+
+export interface PickScore {
+  pick: Pick | null;
+  won: boolean;
+  points: number;
+}
+
+export function scorePicks(
+  picks: Readonly<Record<string, Pick>>,
+  ids: readonly string[],
   actual: number,
-  rule: Rule,
-): Record<string, GuessScore> {
-  const ids = Object.keys(guesses);
-  const out: Record<string, GuessScore> = {};
-  for (const id of ids) {
-    const guess = guesses[id]!;
-    const over = rule === 'under' && guess > actual;
-    const diff = Math.abs(actual - guess);
-    out[id] = { guess, diff, over, best: false, points: over ? 0 : basePoints(diff, rule) };
-  }
-  if (ids.length > 1) {
-    const valid = ids.filter((id) => !out[id]!.over);
-    if (valid.length) {
-      const bestDiff = Math.min(...valid.map((id) => out[id]!.diff));
-      for (const id of valid) {
-        if (out[id]!.diff === bestDiff) {
-          out[id]!.best = true;
-          out[id]!.points += 2;
-        }
-      }
-    }
-  }
-  return out;
+  line: PickLine,
+): Record<string, PickScore> {
+  const winner = bucketOf(actual, line);
+  return Object.fromEntries(
+    ids.map((id) => {
+      const pick = picks[id] ?? null;
+      const won = pick === winner;
+      return [id, { pick, won, points: won && pick ? PICK_POINTS[pick] : 0 }];
+    }),
+  );
 }
 
 /** Order of camera scenes for a session: every scene once before any repeats. */

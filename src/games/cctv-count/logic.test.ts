@@ -6,7 +6,12 @@ import {
   blocked,
   createWorld,
   sceneOrder,
-  scoreRound,
+  PICKS,
+  bucketOf,
+  forecast,
+  liveStatus,
+  makeLine,
+  scorePicks,
   spawn,
   stepWorld,
   type World,
@@ -32,30 +37,58 @@ function count(w: World, sec: number, rush = true) {
   return w;
 }
 
-describe('scoring', () => {
-  it('"under" rule: a guess above the count busts', () => {
-    const s = scoreRound({ a: 30, b: 31, c: 25 }, 30, 'under');
-    expect(s.a).toMatchObject({ over: false, diff: 0, best: true, points: 6 + 2 });
-    expect(s.b).toMatchObject({ over: true, points: 0 });
-    expect(s.c).toMatchObject({ over: false, diff: 5, best: false, points: 2 });
+describe('the four picks', () => {
+  const line = { low: 19, high: 23 };
+
+  it('puts every count in exactly one box', () => {
+    expect(bucketOf(12, line)).toBe('under');
+    expect(bucketOf(18, line)).toBe('under');
+    expect(bucketOf(19, line)).toBe('exact');
+    expect(bucketOf(20, line)).toBe('range');
+    expect(bucketOf(22, line)).toBe('range');
+    expect(bucketOf(23, line)).toBe('exact');
+    expect(bucketOf(24, line)).toBe('over');
   });
 
-  it('"closest" rule counts distance both ways', () => {
-    const s = scoreRound({ a: 32, b: 27, c: 50 }, 30, 'closest');
-    expect(s.a).toMatchObject({ best: true, points: 4 + 2 });
-    expect(s.b).toMatchObject({ best: false, points: 2 });
-    expect(s.c!.points).toBe(0);
+  it('decides picks early as the count climbs', () => {
+    expect(liveStatus('under', 18, line)).toBe('alive');
+    expect(liveStatus('under', 19, line)).toBe('lost');
+    expect(liveStatus('range', 23, line)).toBe('lost');
+    expect(liveStatus('over', 23, line)).toBe('alive');
+    expect(liveStatus('over', 24, line)).toBe('won');
+    expect(liveStatus('exact', 24, line)).toBe('lost');
+    expect(liveStatus('exact', 21, line)).toBe('alive');
   });
 
-  it('ties for the best guess both get the bonus; solo never does', () => {
-    const s = scoreRound({ a: 28, b: 28 }, 30, 'under');
-    expect(s.a!.best && s.b!.best).toBe(true);
-    expect(scoreRound({ a: 30 }, 30, 'under').a!.points).toBe(6);
+  it('pays riskier boxes more; no pick scores 0', () => {
+    const s = scorePicks({ a: 'exact', b: 'range', c: 'over' }, ['a', 'b', 'c', 'd'], 23, line);
+    expect(s.a).toEqual({ pick: 'exact', won: true, points: 6 });
+    expect(s.b!.points).toBe(0);
+    expect(s.d).toEqual({ pick: null, won: false, points: 0 });
+    expect(scorePicks({ a: 'range' }, ['a'], 21, line).a!.points).toBe(3);
+    expect(scorePicks({ a: 'under' }, ['a'], 3, line).a!.points).toBe(2);
   });
 
-  it('nobody gets the bonus when everyone busts', () => {
-    const s = scoreRound({ a: 40, b: 41 }, 30, 'under');
-    expect(s.a!.best || s.b!.best).toBe(false);
+  it('edge numbers sit around the forecast with a sensible gap', () => {
+    for (let s = 1; s < 30; s++) {
+      const l = makeLine(40, createRng(s));
+      expect(l.high - l.low).toBe(6);
+      expect(Math.abs((l.low + l.high) / 2 - 40)).toBeLessThanOrEqual(2);
+    }
+    const small = makeLine(5, createRng(1));
+    expect(small.low).toBeGreaterThan(0);
+  });
+
+  it('every box wins sometimes over many real rounds', () => {
+    const wins: Record<string, number> = { under: 0, range: 0, over: 0, exact: 0 };
+    for (let s = 1; s <= 60; s++) {
+      const scene = SCENES[s % SCENES.length]!;
+      const w = createWorld(scene, OPTS, createRng(s));
+      const line = makeLine(forecast(w, 15, createRng(s + 1000)), createRng(s + 2000));
+      count(w, 15);
+      wins[bucketOf(w.count, line)]! += 1;
+    }
+    for (const k of PICKS) expect(wins[k], k).toBeGreaterThan(2);
   });
 });
 

@@ -10,12 +10,19 @@ import {
   createWorld,
   pickDensity,
   pickTimeOfDay,
+  forecast,
+  liveStatus,
+  makeLine,
+  PICK_POINTS,
+  PICKS,
+  bucketOf,
   sceneOrder,
-  scoreRound,
+  scorePicks,
   stepWorld,
   type Density,
-  type GuessScore,
-  type Rule,
+  type Pick,
+  type PickLine,
+  type PickScore,
   type Scene,
   type TimeOfDay,
   type World,
@@ -29,13 +36,15 @@ type Stage =
   | { kind: 'guess'; round: number; i: number }
   | { kind: 'ready'; round: number }
   | { kind: 'watch'; round: number }
-  | { kind: 'reveal'; round: number; actual: number; scores: Record<string, GuessScore> };
+  | { kind: 'reveal'; round: number; actual: number; scores: Record<string, PickScore> };
 
 interface Plan {
   scene: Scene;
   tod: TimeOfDay;
   density: Density;
   seed: number;
+  /** The two edge numbers players bet around. */
+  line: PickLine;
 }
 
 interface Round {
@@ -55,7 +64,6 @@ export function CctvCount({ ctx, life }: GameAppProps) {
   const solo = players.length === 1;
   const rounds = Number(ctx.settings.rounds ?? '3');
   const secs = Number(ctx.settings.time ?? '15');
-  const rule: Rule = ctx.settings.rule === 'closest' ? 'closest' : 'under';
   const mods = {
     blind: ctx.modifiers.includes('blind'),
     busStop: ctx.modifiers.includes('busStop'),
@@ -64,26 +72,33 @@ export function CctvCount({ ctx, life }: GameAppProps) {
   const started = life.phase !== 'ready';
   const running = life.phase === 'running';
 
-  // Every round's camera, time of day and traffic are fixed up front from the session seed.
+  // Every round's camera, time of day, traffic and edge numbers are fixed up front from the
+  // session seed. The edges come from a forecast run on a separate random stream.
   const [plans] = useState<Plan[]>(() =>
-    sceneOrder(ctx.rng, rounds).map((scene) => ({
-      scene,
-      tod: pickTimeOfDay(ctx.rng),
-      density: pickDensity(ctx.rng),
-      seed: ctx.rng.int(1, 1e9),
-    })),
+    sceneOrder(ctx.rng, rounds).map((scene) => {
+      const tod = pickTimeOfDay(ctx.rng);
+      const density = pickDensity(ctx.rng);
+      const seed = ctx.rng.int(1, 1e9);
+      const world = createWorld(
+        scene,
+        { density, chaos: mods.chaos, busStop: mods.busStop },
+        createRng(seed),
+      );
+      const line = makeLine(forecast(world, secs, createRng(seed ^ 0x5bd1e995)), ctx.rng);
+      return { scene, tod, density, seed, line };
+    }),
   );
   const [stage, setStage] = useState<Stage>({ kind: 'preview', round: 0 });
   const stageRef = useLatest(stage);
   const [previewLeft, setPreviewLeft] = useState(PREVIEW_SEC);
   const [liveCount, setLiveCount] = useState(0);
-  const [shownGuesses, setShownGuesses] = useState<Record<string, number>>({});
+  const [shownPicks, setShownPicks] = useState<Record<string, Pick>>({});
   const [totals, setTotals] = useState<Record<string, number>>(() =>
     Object.fromEntries(players.map((p) => [p.id, 0])),
   );
   const totalsRef = useRef(totals);
   const exactRef = useRef(0);
-  const guesses = useRef<Record<string, number>>({});
+  const picks = useRef<Record<string, Pick>>({});
   const canvas = useRef<HTMLCanvasElement>(null);
   const roundRef = useRef<Round | null>(null);
   const clock = useRef({ preview: PREVIEW_SEC, elapsed: 0, lastTick: 99 });
@@ -106,25 +121,32 @@ export function CctvCount({ ctx, life }: GameAppProps) {
   const round = plans[stage.round]!;
 
   const afterPreview = (r: number) => {
-    guesses.current = {};
+    picks.current = {};
     setStage(solo ? { kind: 'guess', round: r, i: 0 } : { kind: 'guessHandoff', round: r, i: 0 });
   };
 
   const finishRound = (r: number) => {
     const rd = getRound(r);
     const actual = rd.world.count;
-    const scores = scoreRound(guesses.current, actual, rule);
+    const scores = scorePicks(
+      picks.current,
+      players.map((p) => p.id),
+      actual,
+      plans[r]!.line,
+    );
     const next = { ...totalsRef.current };
-    let anyExact = false;
+    let exactWin = false;
+    let anyWin = false;
     for (const [id, s] of Object.entries(scores)) {
       next[id] = (next[id] ?? 0) + s.points;
       if (s.points) ctx.reportScore(id, s.points);
-      if (s.diff === 0 && !s.over) anyExact = true;
+      if (s.won) anyWin = true;
+      if (s.won && s.pick === 'exact') exactWin = true;
     }
-    if (anyExact) exactRef.current += 1;
+    if (exactWin) exactRef.current += 1;
     totalsRef.current = next;
     setTotals(next);
-    ctx.audio.play(anyExact ? 'win' : 'score');
+    ctx.audio.play(exactWin ? 'win' : anyWin ? 'score' : 'miss');
     setStage({ kind: 'reveal', round: r, actual, scores });
   };
 
@@ -199,9 +221,9 @@ export function CctvCount({ ctx, life }: GameAppProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one run per guesser
   }, [stage]);
 
-  const submitGuess = (n: number) => {
+  const submitPick = (pick: Pick) => {
     if (stage.kind !== 'guess' || !running) return;
-    guesses.current[players[stage.i]!.id] = n;
+    picks.current[players[stage.i]!.id] = pick;
     ctx.audio.play('tap');
     if (stage.i + 1 < players.length) setStage({ kind: 'guessHandoff', round: stage.round, i: stage.i + 1 });
     else setStage({ kind: 'ready', round: stage.round });
@@ -212,7 +234,7 @@ export function CctvCount({ ctx, life }: GameAppProps) {
     clock.current.elapsed = 0;
     clock.current.lastTick = 99;
     setLiveCount(0);
-    setShownGuesses({ ...guesses.current });
+    setShownPicks({ ...picks.current });
     ctx.audio.play('go');
     setStage({ kind: 'watch', round: stage.round });
   };
@@ -239,7 +261,7 @@ export function CctvCount({ ctx, life }: GameAppProps) {
   }
 
   const roundLabel = t.round(stage.round + 1, rounds);
-  const ruleLine = rule === 'under' ? t.ruleUnder : t.ruleClosest;
+  const line = round.line;
   const sceneCard = (
     <div style={{ display: 'grid', gap: 2, justifyItems: 'center' }}>
       <div style={{ fontSize: 13, color: SOFT }}>{roundLabel}</div>
@@ -259,9 +281,12 @@ export function CctvCount({ ctx, life }: GameAppProps) {
             <div style={{ fontFamily: DISPLAY, fontSize: 17, color: PINK }}>
               👀 {t.preview} · {previewLeft}
             </div>
-            <div style={{ fontSize: 12, color: SOFT }}>
-              {t.police} · {ruleLine}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, width: '100%' }}>
+              {PICKS.map((k) => (
+                <PickTag key={k} pick={k} label={t.pick(k, line)} small />
+              ))}
             </div>
+            <div style={{ fontSize: 12, color: SOFT }}>{t.police}</div>
           </div>
         );
       case 'guessHandoff':
@@ -275,15 +300,16 @@ export function CctvCount({ ctx, life }: GameAppProps) {
               <Avatar id={players[stage.i]!.avatarId} color={players[stage.i]!.color.hex} size={36} />
               <Title size={22}>{t.yourGuess(players[stage.i]!.name)}</Title>
             </span>
-            <div style={{ fontSize: 13, color: SOFT }}>
-              {t.within(secs)} · {ruleLine}
+            <div style={{ fontSize: 13, color: SOFT }}>{t.within(secs)}</div>
+            <div style={{ display: 'grid', gap: 8, width: 'min(92%, 340px)' }}>
+              {PICKS.map((k) => (
+                <button key={k} type="button" onClick={() => submitPick(k)} style={pickBtn(k)}>
+                  <span style={{ fontSize: 24 }}>{PICK_STYLE[k].icon}</span>
+                  <span style={{ flex: 1, textAlign: 'left' }}>{t.pick(k, line)}</span>
+                  <span style={{ fontSize: 15, opacity: 0.85 }}>+{PICK_POINTS[k]}</span>
+                </button>
+              ))}
             </div>
-            <NumPad
-              key={`${stage.round}-${stage.i}`}
-              okLabel={t.ok}
-              clearLabel={t.clear}
-              onSubmit={submitGuess}
-            />
           </div>
         );
       case 'ready':
@@ -302,22 +328,26 @@ export function CctvCount({ ctx, life }: GameAppProps) {
         return (
           <div style={{ position: 'absolute', left: 8, right: 8, bottom: 8, display: 'grid', gap: 4 }}>
             {players.map((p) => {
-              const g = shownGuesses[p.id] ?? 0;
-              const over = rule === 'under' && !mods.blind && liveCount > g;
+              const pick = shownPicks[p.id];
+              const status = pick && !mods.blind ? liveStatus(pick, liveCount, line) : 'alive';
               return (
-                <div key={p.id} style={{ ...chip, opacity: over ? 0.55 : 1 }}>
+                <div key={p.id} style={{ ...chip, opacity: status === 'lost' ? 0.55 : 1 }}>
                   <Avatar id={p.avatarId} color={p.color.hex} size={24} />
                   <span style={{ flex: 1, fontFamily: DISPLAY }}>{p.name}</span>
-                  <span style={{ color: '#c9c3dd' }}>{t.guessed(g)}</span>
-                  {rule === 'under' && !mods.blind && (
+                  {pick && (
+                    <span style={{ color: '#e9e3ff', fontSize: 13 }}>
+                      {PICK_STYLE[pick].icon} {t.pick(pick, line)}
+                    </span>
+                  )}
+                  {status !== 'alive' && (
                     <span
                       style={{
                         ...pill,
-                        background: over ? 'rgba(255,70,70,.25)' : 'rgba(60,255,122,.2)',
-                        color: over ? '#ff7b7b' : '#5dff95',
+                        background: status === 'lost' ? 'rgba(255,70,70,.25)' : 'rgba(60,255,122,.25)',
+                        color: status === 'lost' ? '#ff7b7b' : '#5dff95',
                       }}
                     >
-                      {over ? t.over : t.safe}
+                      {status === 'lost' ? t.lost : t.won}
                     </span>
                   )}
                 </div>
@@ -345,18 +375,21 @@ export function CctvCount({ ctx, life }: GameAppProps) {
               <div style={{ fontFamily: DISPLAY, fontSize: 64, lineHeight: 1, color: GREEN }}>
                 {stage.actual}
               </div>
+              <PickTag
+                pick={bucketOf(stage.actual, line)}
+                label={t.winningBox(t.pick(bucketOf(stage.actual, line), line))}
+              />
               <div style={{ display: 'grid', gap: 6, width: '100%' }}>
                 {list.map((p) => {
                   const s = stage.scores[p.id]!;
-                  const verdict = s.over ? t.bust : s.diff === 0 ? t.exact : t.off(s.diff);
                   return (
                     <div key={p.id} style={rowStyle}>
                       <Avatar id={p.avatarId} color={p.color.hex} size={28} />
                       <div style={{ flex: 1, textAlign: 'left', lineHeight: 1.15 }}>
                         <div style={{ fontFamily: DISPLAY }}>{p.name}</div>
-                        <div style={{ fontSize: 12, color: s.over ? PINK : SOFT }}>
-                          {t.guessed(s.guess)} · {verdict}
-                          {s.best ? ` · ${t.best}` : ''}
+                        <div style={{ fontSize: 12, color: s.won ? GREEN : PINK }}>
+                          {s.pick ? `${PICK_STYLE[s.pick].icon} ${t.pick(s.pick, line)}` : t.noPick} ·{' '}
+                          {s.won ? t.won : t.lost}
                         </div>
                       </div>
                       <div style={{ fontFamily: DISPLAY, fontSize: 20, color: s.points ? GREEN : SOFT }}>
@@ -400,61 +433,43 @@ export function CctvCount({ ctx, life }: GameAppProps) {
   );
 }
 
-function NumPad({
-  onSubmit,
-  okLabel,
-  clearLabel,
-}: {
-  onSubmit: (n: number) => void;
-  okLabel: string;
-  clearLabel: string;
-}) {
-  const [value, setValue] = useState('');
-  const press = (d: string) => setValue((v) => (v.length >= 3 ? v : v === '0' ? d : v + d));
-  const key = (label: string, onClick: () => void, extra: CSSProperties = {}, disabled = false) => (
-    <button
-      key={label}
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
+/** Look of each box, after the classic traffic-bet overlay: colour and icon. */
+const PICK_STYLE: Record<Pick, { icon: string; bg: string }> = {
+  under: { icon: '🔻', bg: '#ff5a6e' },
+  range: { icon: '🔷', bg: '#3a86ff' },
+  over: { icon: '🔺', bg: '#2ec27e' },
+  exact: { icon: '⭐', bg: '#ffc93c' },
+};
+
+function pickBtn(k: Pick): CSSProperties {
+  return {
+    ...btn(PICK_STYLE[k].bg, k === 'exact' ? INK : '#fff'),
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    fontSize: 19,
+    padding: '12px 16px',
+  };
+}
+
+function PickTag({ pick, label, small = false }: { pick: Pick; label: string; small?: boolean }) {
+  return (
+    <div
       style={{
-        ...btn(),
-        padding: '10px 0',
-        fontSize: 24,
-        boxShadow: `0 3px 0 ${INK}`,
-        opacity: disabled ? 0.45 : 1,
-        ...extra,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 4,
+        background: PICK_STYLE[pick].bg,
+        color: pick === 'exact' ? INK : '#fff',
+        border: `2px solid ${INK}`,
+        borderRadius: 12,
+        padding: small ? '2px 6px' : '4px 12px',
+        fontFamily: DISPLAY,
+        fontSize: small ? 13 : 16,
       }}
     >
-      {label}
-    </button>
-  );
-  return (
-    <div style={{ display: 'grid', gap: 10, width: 'min(88%, 300px)' }}>
-      <div
-        style={{
-          fontFamily: DISPLAY,
-          fontSize: 44,
-          lineHeight: 1.1,
-          background: '#fff',
-          border: `3px solid ${INK}`,
-          borderRadius: 18,
-          minHeight: 58,
-        }}
-      >
-        {value || <span style={{ color: '#c9c3dd' }}>?</span>}
-      </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-        {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => key(d, () => press(d)))}
-        {key(clearLabel, () => setValue((v) => v.slice(0, -1)), { fontSize: 18 })}
-        {key('0', () => press('0'))}
-        {key(
-          okLabel,
-          () => onSubmit(Number(value)),
-          { background: GREEN, color: '#fff', fontSize: 18 },
-          value === '',
-        )}
-      </div>
+      {PICK_STYLE[pick].icon} {label}
     </div>
   );
 }

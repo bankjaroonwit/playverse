@@ -1,32 +1,33 @@
-import type { Density, TimeOfDay } from './logic';
+import type { Density, Pick, PickLine, TimeOfDay } from './logic';
 
 export const TEXT = {
   th: {
+    pick: (k: Pick, l: PickLine) =>
+      k === 'under'
+        ? `ต่ำกว่า ${l.low}`
+        : k === 'over'
+          ? `มากกว่า ${l.high}`
+          : k === 'range'
+            ? `${l.low + 1}–${l.high - 1}`
+            : `เป๊ะ ${l.low} หรือ ${l.high}`,
+    won: 'ชนะ!',
+    lost: 'ตกรอบ',
+    noPick: 'ไม่ได้เลือก',
+    winningBox: (label: string) => `ช่องที่ออก: ${label}`,
     howTo: 'ทายว่ารถจะผ่านเส้นเขียวกี่คัน!',
-    howToSub: 'ดูกล้องวงจรปิดสักครู่ แอบใส่เลขที่ทาย แล้วลุ้นตัวนับไปด้วยกัน',
+    howToSub: 'ดูกล้องวงจรปิดสักครู่ แอบเลือก 1 ใน 4 ช่อง แล้วลุ้นตัวนับไปด้วยกัน',
     round: (r: number, n: number) => `รอบ ${r}/${n}`,
     preview: 'ดูสภาพถนนก่อน',
     previewIn: (s: number) => `ดูก่อน ${s}`,
-    secretMsg: 'แอบใส่ตัวเลข อย่าให้ใครเห็น!',
-    yourGuess: (name: string) => `${name} ทายว่ากี่คัน?`,
+    secretMsg: 'แอบเลือกช่อง อย่าให้ใครเห็น!',
+    yourGuess: (name: string) => `${name} คิดว่ายอดจะออกช่องไหน?`,
     within: (s: number) => `ใน ${s} วินาที`,
-    ruleUnder: 'ห้ามเกิน! ทายเกินได้ 0 แต้ม',
-    ruleClosest: 'ใกล้สุดชนะ เกินได้ไม่เป็นไร',
     police: '🚓 รถตำรวจนับ 3 คัน',
-    ok: 'ตกลง',
-    clear: 'ลบ',
     readyTitle: 'วางมือถือไว้กลางวง',
     readySub: 'ทุกคนดูพร้อมกัน ตัวนับจะเริ่มทันทีที่กด',
     start: '▶ เริ่มนับ!',
     lastSeconds: 'วินาทีสุดท้าย!',
-    guessed: (n: number) => `ทาย ${n}`,
-    over: 'เกินแล้ว',
-    safe: 'ยังรอด',
     timeUp: 'หมดเวลา! รถผ่านทั้งหมด',
-    exact: 'ตรงเป๊ะ!',
-    bust: 'เกิน',
-    off: (d: number) => `ห่าง ${d}`,
-    best: '🏆 ใกล้สุด',
     pts: (p: number) => `+${p}`,
     total: 'แต้มรวม',
     nextRound: 'รอบต่อไป',
@@ -40,31 +41,33 @@ export const TEXT = {
     >,
   },
   en: {
+    pick: (k: Pick, l: PickLine) =>
+      k === 'under'
+        ? `Under ${l.low}`
+        : k === 'over'
+          ? `Over ${l.high}`
+          : k === 'range'
+            ? `${l.low + 1}–${l.high - 1}`
+            : `Exact ${l.low}/${l.high}`,
+    won: 'Won!',
+    lost: 'Out',
+    noPick: 'No pick',
+    winningBox: (label: string) => `Winning box: ${label}`,
     howTo: 'Guess how many vehicles cross the green line!',
-    howToSub: 'Watch the traffic cam for a moment, enter a secret guess, then follow the counter together.',
+    howToSub:
+      'Watch the traffic cam for a moment, secretly pick one of four boxes, then follow the counter together.',
     round: (r: number, n: number) => `Round ${r}/${n}`,
     preview: 'Check the traffic',
     previewIn: (s: number) => `Preview ${s}`,
-    secretMsg: 'Enter your number in secret!',
-    yourGuess: (name: string) => `${name}, how many?`,
+    secretMsg: 'Pick your box in secret!',
+    yourGuess: (name: string) => `${name}, which box?`,
     within: (s: number) => `in ${s} seconds`,
-    ruleUnder: "Don't go over! Over = 0 points",
-    ruleClosest: 'Closest wins, over is fine',
     police: '🚓 Police cars count as 3',
-    ok: 'OK',
-    clear: 'Del',
     readyTitle: 'Put the phone in the middle',
     readySub: 'Everyone watches together; the counter starts when you tap.',
     start: '▶ Start counting!',
     lastSeconds: 'Final seconds!',
-    guessed: (n: number) => `guessed ${n}`,
-    over: 'Over!',
-    safe: 'Still in',
     timeUp: "Time's up! Vehicles counted",
-    exact: 'Spot on!',
-    bust: 'Over',
-    off: (d: number) => `off by ${d}`,
-    best: '🏆 closest',
     pts: (p: number) => `+${p}`,
     total: 'Total',
     nextRound: 'Next round',
