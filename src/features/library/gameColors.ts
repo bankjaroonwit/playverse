@@ -36,6 +36,7 @@ const COVER: Record<string, string> = {
   'revolver-roulette': '#fed7aa',
   'word-crack': '#bbf7d0',
   'flag-planet': '#c4b5fd',
+  'four-colors': '#fecaca',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

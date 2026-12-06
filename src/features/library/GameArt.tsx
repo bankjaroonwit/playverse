@@ -630,7 +630,6 @@ const ART: Record<string, ReactNode> = {
   // Flag Planet: a smiling planet bristling with flags, one more flag on its way up.
   'flag-planet': (
     <>
-      <rect x="0" y="0" width="160" height="96" fill="#2a1660" />
       {[
         [14, 14],
         [140, 20],
@@ -638,9 +637,27 @@ const ART: Record<string, ReactNode> = {
         [146, 74],
         [120, 8],
         [40, 36],
-      ].map(([x, y]) => (
-        <circle key={`s${x}`} cx={x} cy={y} r="1.6" fill="#fff" />
+      ].map(([x = 0, y = 0]) => (
+        <path
+          key={`s${x}`}
+          d={`M${x} ${y - 4} L${x + 1.2} ${y - 1.2} L${x + 4} ${y} L${x + 1.2} ${y + 1.2} L${x} ${y + 4} L${x - 1.2} ${y + 1.2} L${x - 4} ${y} L${x - 1.2} ${y - 1.2} Z`}
+          fill="#fff"
+          stroke={I}
+          strokeWidth={1.2}
+          strokeLinejoin="round"
+        />
       ))}
+      <ellipse
+        cx="80"
+        cy="38"
+        rx="66"
+        ry="17"
+        fill="none"
+        stroke={I}
+        strokeWidth={1.5}
+        strokeDasharray="3 4"
+        opacity={0.45}
+      />
       {[200, 290, 20, 110].map((deg, i) => {
         const a = (deg * Math.PI) / 180;
         const x1 = 80 + Math.cos(a) * 18;
@@ -653,7 +670,7 @@ const ART: Record<string, ReactNode> = {
         const by = Math.sin(a) * 9;
         return (
           <g key={`f${deg}`}>
-            <path d={`M${x1} ${y1} L${x2} ${y2}`} {...W} stroke="#e8e4f0" strokeWidth={3} />
+            <path d={`M${x1} ${y1} L${x2} ${y2}`} {...W} />
             <path
               d={`M${x2} ${y2} l${px} ${py} l${-bx} ${-by} l${-px} ${-py} z`}
               fill={i === 1 ? '#7cf06b' : [PINK, SUN, BLUE, PINK][i]}
@@ -668,7 +685,7 @@ const ART: Record<string, ReactNode> = {
       <circle cx="88" cy="35" r="2.6" fill={I} />
       <path d="M74 43 q6 5 12 0" fill="none" {...W} strokeWidth={2} />
       <circle cx="68" cy="27" r="4" fill="#fff" opacity="0.5" />
-      <path d="M80 92 V70" {...W} stroke="#e8e4f0" strokeWidth={3} />
+      <path d="M80 92 V70" {...W} />
       <path d="M80 92 l9 0 l0 -9 l-9 0 z" fill={PINK} {...W} strokeWidth={2} />
       <path d="M76 70 l4 -6 l4 6" fill={SUN} {...W} strokeWidth={2} />
       <path
@@ -677,6 +694,35 @@ const ART: Record<string, ReactNode> = {
         {...W}
         strokeWidth={2}
       />
+    </>
+  ),
+  // Four Colors: a fan of four-colour cards and a "last card!" call
+  'four-colors': (
+    <>
+      <rect x="18" y="30" width="28" height="40" rx="5" fill="#5b3fd1" {...W} transform="rotate(-8 32 50)" />
+      {[
+        ['#ef3b45', '7', -24, 58],
+        ['#2f7cf6', '⊘', -8, 74],
+        ['#ffcf1f', '+2', 8, 90],
+        ['#2a1f4f', '★', 24, 106],
+      ].map(([fill, label, rot, x]) => (
+        <g key={label as string} transform={`rotate(${rot} ${x} 92)`}>
+          <rect x={(x as number) - 14} y="34" width="28" height="42" rx="5" fill={fill as string} {...W} />
+          <circle cx={x as number} cy="55" r="9" fill="#fff" {...W} strokeWidth={2} />
+          <Txt
+            x={x as number}
+            y={60}
+            size={label === '+2' ? 10 : 13}
+            fill={fill === '#2a1f4f' ? SUN : (fill as string)}
+          >
+            {label}
+          </Txt>
+        </g>
+      ))}
+      <rect x="112" y="10" width="44" height="18" rx="9" fill={PINK} {...W} strokeWidth={2} />
+      <Txt x={134} y={23} size={10} fill="#fff">
+        1 ใบ!
+      </Txt>
     </>
   ),
 };
