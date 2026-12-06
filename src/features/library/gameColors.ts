@@ -37,6 +37,8 @@ const COVER: Record<string, string> = {
   'word-crack': '#bbf7d0',
   'flag-planet': '#c4b5fd',
   'four-colors': '#fecaca',
+  'x-o': '#bae6fd',
+  makhos: '#fde68a',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

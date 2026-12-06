@@ -725,6 +725,72 @@ const ART: Record<string, ReactNode> = {
       </Txt>
     </>
   ),
+  // X O: a 3×3 grid with a winning line of Xs
+  'x-o': (
+    <>
+      <rect x="44" y="6" width="72" height="84" rx="10" fill="#fff" {...W} />
+      <path d="M68 12 V84 M92 12 V84 M50 36 H110 M50 60 H110" {...W} strokeWidth={3} />
+      {[
+        [56, 24],
+        [80, 48],
+        [104, 72],
+      ].map(([x = 0, y = 0]) => (
+        <path
+          key={`x${x}`}
+          d={`M${x - 7} ${y - 7} L${x + 7} ${y + 7} M${x + 7} ${y - 7} L${x - 7} ${y + 7}`}
+          stroke={PINK}
+          strokeWidth={5}
+          strokeLinecap="round"
+        />
+      ))}
+      {[
+        [104, 24],
+        [56, 72],
+      ].map(([x = 0, y = 0]) => (
+        <circle key={`o${x}${y}`} cx={x} cy={y} r="7.5" fill="none" stroke={BLUE} strokeWidth={4.5} />
+      ))}
+      <path d="M52 20 L108 76" stroke={SUN} strokeWidth={4} strokeLinecap="round" opacity={0.9} />
+    </>
+  ),
+  // หมากฮอส: a corner of the board, a jump over a red piece and a crowned king
+  makhos: (
+    <>
+      <rect x="32" y="6" width="96" height="84" rx="8" fill="#f6e3b4" {...W} />
+      {[0, 1, 2, 3].flatMap((r) =>
+        [0, 1, 2, 3].map((c) =>
+          (r + c) % 2 === 1 ? (
+            <rect key={`${r}${c}`} x={36 + c * 22} y={10 + r * 19} width="22" height="19" fill="#8b5a3c" />
+          ) : null,
+        ),
+      )}
+      <circle cx="69" cy="58" r="8" fill="#e5383b" {...W} strokeWidth={2} />
+      <circle cx="47" cy="77" r="8" fill="#fff4dc" {...W} strokeWidth={2} />
+      <path
+        d="M50 70 Q66 40 88 40"
+        fill="none"
+        stroke={SUN}
+        strokeWidth={3}
+        strokeDasharray="4 3"
+        strokeLinecap="round"
+      />
+      <path
+        d="M86 34 L92 40 L86 46"
+        fill="none"
+        stroke={SUN}
+        strokeWidth={3}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="113" cy="20" r="8" fill="#e5383b" {...W} strokeWidth={2} />
+      <path
+        d="M107 22 l1.5 -6 3 3 1.5 -4 1.5 4 3 -3 1.5 6 z"
+        fill={SUN}
+        stroke={I}
+        strokeWidth={1.2}
+        strokeLinejoin="round"
+      />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

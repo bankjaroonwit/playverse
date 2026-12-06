@@ -29,6 +29,8 @@ import { unstableTower } from './unstable-tower/manifest';
 import { wordCrack } from './word-crack/manifest';
 import { flagPlanet } from './flag-planet/manifest';
 import { fourColors } from './four-colors/manifest';
+import { xO } from './x-o/manifest';
+import { makhos } from './makhos/manifest';
 import { wordScramble } from './word-scramble/manifest';
 import { wordSearch } from './word-search/manifest';
 
@@ -73,5 +75,7 @@ export const manifests: GameManifest[] = [
   wordCrack,
   flagPlanet,
   fourColors,
+  xO,
+  makhos,
   ...devManifests,
 ];
