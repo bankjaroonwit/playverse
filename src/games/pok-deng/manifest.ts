@@ -12,7 +12,7 @@ export const pokDeng: GameManifest = {
   },
   category: 'cards',
   modes: { solo: { minPlayers: 1, maxPlayers: 1 }, passAndPlay: { minPlayers: 2, maxPlayers: 8 } },
-  orientations: ['portrait'],
+  orientations: ['portrait', 'landscape'],
   input: { minTouchPoints: 1 },
   engine: 'dom',
   assets: { locales: ['th', 'en'] },

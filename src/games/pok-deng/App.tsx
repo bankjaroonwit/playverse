@@ -1,22 +1,24 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { SessionPlayer } from '@/core/game/contract';
-import { Avatar } from '@/ui';
-import { isRed, type Card } from '../_shared/cards';
+import type { Card } from '../_shared/cards';
+import {
+  DealerDisc,
+  Felt,
+  HandoffVeil,
+  SeatBadge,
+  TABLE_CSS,
+  THEMES,
+  panelStyle,
+  seatPosition,
+  slotsWithOpposite,
+  tableButton,
+  tableGeometry,
+  useBoxSize,
+} from '../_shared/cardTable';
 import { CardFace } from '../_shared/CardFace';
 import type { GameAppProps } from '../_shared/react';
-import {
-  DISPLAY,
-  GREEN,
-  INK,
-  Note,
-  PINK,
-  PlayerTag,
-  ScoreStrip,
-  SOFT,
-  Title,
-  btn,
-  center,
-} from '../_shared/ui';
+import { CARD_CSS, FlipCard } from '../_shared/tableCards';
+import { DISPLAY, INK, Note, PINK, SUN, Title, center } from '../_shared/ui';
 import {
   botDealerDraws,
   buildResult,
@@ -28,11 +30,11 @@ import {
   totalRounds,
   type Hand,
 } from './logic';
-import { TEXT, type PokText } from './text';
+import { TEXT } from './text';
 
 /** Hand key of the app when it deals (never a player id). */
 const APP = '__app_dealer';
-const BACK = '🎴';
+const THEME = THEMES.pokDeng;
 
 type Stage =
   | { kind: 'dealerHandoff' }
@@ -48,6 +50,13 @@ type Stage =
       dealerPok: boolean;
       dealerDrew: boolean | null;
     };
+
+interface Seat {
+  id: string;
+  name: string;
+  avatarId: string;
+  color: string;
+}
 
 export function PokDeng({ ctx, life }: GameAppProps) {
   const t = TEXT[ctx.locale];
@@ -72,6 +81,11 @@ export function PokDeng({ ctx, life }: GameAppProps) {
     Object.fromEntries(ctx.players.map((p) => [p.id, 0])),
   );
   const totalsRef = useRef(totals);
+  /** Who is holding the phone (sits at the bottom of the table). */
+  const [holder, setHolder] = useState<string>(ctx.players[0]!.id);
+  const [peek, setPeek] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [setBox, size] = useBoxSize();
 
   const seat = dealerSeat(round, n, rotate);
   const dealer: SessionPlayer | null = seat === null ? null : ctx.players[seat]!;
@@ -79,6 +93,13 @@ export function PokDeng({ ctx, life }: GameAppProps) {
   /** Players against the dealer, starting from the dealer's left. */
   const punters =
     seat === null ? ctx.players : Array.from({ length: n - 1 }, (_, k) => ctx.players[(seat + 1 + k) % n]!);
+
+  const hudTurn = (id: string) => {
+    const idx = ctx.players.findIndex((p) => p.id === id);
+    if (idx < 0) return;
+    ctx.turns.reset();
+    for (let k = 0; k < idx; k++) ctx.turns.next();
+  };
 
   const drawFor = (id: string) => {
     const h = handsRef.current;
@@ -97,6 +118,7 @@ export function PokDeng({ ctx, life }: GameAppProps) {
     }
     totalsRef.current = next;
     setTotals(next);
+    setPeek(false);
     ctx.audio.play('score');
     setStage({ kind: 'showdown', payouts, dealerPok, dealerDrew });
   };
@@ -111,6 +133,7 @@ export function PokDeng({ ctx, life }: GameAppProps) {
     setHands(h);
     deck.current = d;
     setRound(r);
+    setPeek(false);
     ctx.audio.play('go');
     if (s !== null) {
       setStage({ kind: 'dealerHandoff' });
@@ -131,43 +154,40 @@ export function PokDeng({ ctx, life }: GameAppProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on start
   }, [started]);
 
-  // Pass the phone: to the dealer to peek, to each player, then back to the dealer.
-  useEffect(() => {
-    if (!stage) return;
-    let target: SessionPlayer | null = null;
-    let then: Stage | null = null;
-    if (stage.kind === 'dealerHandoff') {
-      target = dealer;
-      then = { kind: 'dealerPeek' };
-    } else if (stage.kind === 'playerHandoff') {
-      target = punters[stage.i]!;
-      then = { kind: 'player', i: stage.i, done: false };
-    } else if (stage.kind === 'dealerTurnHandoff') {
-      target = dealer;
-      then = { kind: 'dealerTurn', done: false };
-    }
-    if (!then || !target) return;
-    const go = then;
-    let alive = true;
-    void ctx.turns.handoff(target.id, { message: t.secret }).then(() => {
-      if (alive) setStage(go);
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- one run per handoff
-  }, [stage]);
-
   // The app as dealer takes a moment, then draws or stays.
   useEffect(() => {
     if (stage?.kind !== 'appDealer') return;
     return ctx.timer.after(1200, () => {
       const drew = botDealerDraws(handsRef.current[APP]!, ctx.rng);
       if (drew) drawFor(APP);
-      showdown(false, drew);
+      ctx.timer.after(drew ? 700 : 0, () => showdown(false, drew));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one run per dealer turn
   }, [stage]);
+
+  /** Who the phone goes to at a hand-over stage, and what comes after. */
+  const handoffTarget = (s: Stage | null): [SessionPlayer, Stage] | null => {
+    if (!s) return null;
+    if (s.kind === 'dealerHandoff' && dealer) return [dealer, { kind: 'dealerPeek' }];
+    if (s.kind === 'playerHandoff') return [punters[s.i]!, { kind: 'player', i: s.i, done: false }];
+    if (s.kind === 'dealerTurnHandoff' && dealer) return [dealer, { kind: 'dealerTurn', done: false }];
+    return null;
+  };
+
+  const takePhone = () => {
+    const target = handoffTarget(stage);
+    if (!target || leaving || !running) return;
+    const [p, then] = target;
+    ctx.audio.play('handoff');
+    setLeaving(true);
+    ctx.timer.after(240, () => {
+      setHolder(p.id);
+      hudTurn(p.id);
+      setPeek(false);
+      setLeaving(false);
+      setStage(then);
+    });
+  };
 
   const afterPlayers = () => setStage(dealer ? { kind: 'dealerTurnHandoff' } : { kind: 'appDealer' });
 
@@ -192,338 +212,453 @@ export function PokDeng({ ctx, life }: GameAppProps) {
     );
   }
 
-  const header = (
-    <div style={{ fontSize: 13, color: SOFT }}>
-      {t.round(round + 1, total)} · {t.dealerIs(dealer?.name ?? t.appDealer)}
+  // ---- who sits where ----
+  const appSeat: Seat = { id: APP, name: t.appDealer, avatarId: 'robot', color: '#d9a441' };
+  const people: Seat[] = [
+    ...(dealer ? [] : [appSeat]),
+    ...ctx.players.map((p) => ({ id: p.id, name: p.name, avatarId: p.avatarId, color: p.color.hex })),
+  ];
+  const viewerIdx = Math.max(
+    0,
+    people.findIndex((p) => p.id === holder),
+  );
+  const g = tableGeometry(size.w, size.h, { portrait: 140, landscape: 180 });
+  // The dealer sits straight across from whoever holds the phone.
+  const slots = slotsWithOpposite(
+    people.length,
+    viewerIdx,
+    people.findIndex((p) => p.id === dealerId),
+  );
+  const mini = g.card * 0.66;
+  const big = g.card * (g.landscape ? 1.05 : 1.12);
+
+  /** Whose private cards are in play right now (the phone holder in their own stage). */
+  const ownStage =
+    stage.kind === 'dealerPeek' || stage.kind === 'dealerTurn'
+      ? dealerId
+      : stage.kind === 'player'
+        ? punters[stage.i]!.id
+        : null;
+  const showdownStage = stage.kind === 'showdown' ? stage : null;
+  const myCards = hands[holder] ?? [];
+  const canPeek = ownStage === holder;
+  const myUp = !!showdownStage || (canPeek && (solo || peek));
+  const myHand = myCards.length ? evaluate(myCards) : null;
+
+  const handLabel = (h: Hand) => `${t.handName(h)}${h.deng > 1 ? ` · ${t.deng(h.deng)}` : ''}`;
+
+  const seatView = (s: Seat, i: number) => {
+    const [x, y] = seatPosition(g, i, people.length, viewerIdx, mini * 1.15, slots[i]);
+    const isViewer = s.id === holder;
+    const cards = hands[s.id] ?? [];
+    const isDealer = s.id === dealerId;
+    const active =
+      (ownStage === s.id && stage.kind !== 'showdown') || (stage.kind === 'appDealer' && s.id === APP);
+    const pay = showdownStage?.payouts[s.id];
+    const hand = cards.length ? evaluate(cards) : null;
+    return (
+      <div
+        key={s.id}
+        className="ct-seat"
+        style={{
+          position: 'absolute',
+          left: x,
+          top: y,
+          transform: 'translate(-50%, -50%)',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          zIndex: isViewer ? 3 : 2,
+        }}
+      >
+        {!isViewer && cards.length > 0 && (
+          <div style={{ display: 'flex', marginBottom: -g.avatar * 0.25, zIndex: 1 }}>
+            {cards.map((c, k) => (
+              <div
+                key={`${round}-${k}`}
+                style={{ transform: `rotate(${(k - (cards.length - 1) / 2) * 9}deg)`, margin: '0 -3px' }}
+              >
+                <FlipCard
+                  card={c}
+                  w={mini}
+                  faceUp={!!showdownStage}
+                  delay={k * 90}
+                  back={THEME.back}
+                  from={k === 2 ? [0, -g.ry * 0.6] : undefined}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+        <SeatBadge
+          name={s.name}
+          avatarId={s.avatarId}
+          color={s.color}
+          size={g.avatar}
+          ring={
+            pay !== undefined && pay > 0
+              ? 'linear-gradient(135deg, #ffe680, #ffb300)'
+              : active
+                ? SUN
+                : isDealer
+                  ? '#d9a441'
+                  : '#2a2a3a'
+          }
+          pulse={active}
+          sub={s.id === APP ? t.dealerTag : `${totals[s.id] ?? 0}`}
+          subColor={s.id === APP ? '#ffd27a' : '#7cc8ff'}
+          corner={isDealer ? <DealerDisc size={g.avatar * 0.36} label={t.dealerShort} /> : undefined}
+        />
+        {showdownStage && hand && (
+          <div
+            className="ct-pop"
+            style={{ ...handTag, background: hand.kind === 'points' ? 'rgba(0,0,0,.6)' : PINK }}
+          >
+            {handLabel(hand)}
+          </div>
+        )}
+        {pay !== undefined && s.id !== dealerId && (
+          <div
+            className="ct-pop"
+            style={{
+              ...payTag,
+              color: pay > 0 ? '#7dffb0' : pay < 0 ? '#ff8a9a' : '#ddd',
+              animationDelay: '500ms',
+            }}
+          >
+            {pay > 0 ? t.win(pay) : pay < 0 ? t.lose(Math.abs(pay)) : t.tie}
+          </div>
+        )}
+        {stage.kind === 'appDealer' && s.id === APP && (
+          <div className="ct-bubble" style={bubble}>
+            {t.dealerThinking}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ---- the phone holder's own cards, big, hold to peek ----
+  const [vx, vy] = seatPosition(g, viewerIdx, people.length, viewerIdx, mini * 1.15, 0);
+  const bigCards = myCards.length > 0 && (
+    <div
+      role="button"
+      aria-label={t.holdToPeek}
+      tabIndex={0}
+      onPointerDown={() => canPeek && setPeek(true)}
+      onPointerUp={() => setPeek(false)}
+      onPointerLeave={() => setPeek(false)}
+      onPointerCancel={() => setPeek(false)}
+      onContextMenu={(e) => e.preventDefault()}
+      style={{
+        position: 'absolute',
+        left: vx + g.avatar * 0.55,
+        top: vy - big * 0.8,
+        display: 'flex',
+        touchAction: 'none',
+        cursor: canPeek ? 'pointer' : 'default',
+        zIndex: 4,
+      }}
+    >
+      {myCards.map((c, k) => (
+        <div
+          key={`${round}-${holder}-${k}`}
+          style={{ transform: `rotate(${(k - (myCards.length - 1) / 2) * 7}deg)`, margin: '0 2px' }}
+        >
+          <FlipCard
+            card={c}
+            w={big}
+            faceUp={myUp}
+            back={THEME.back}
+            from={k === 2 ? [0, -g.ry * 0.7] : undefined}
+          />
+        </div>
+      ))}
+      {canPeek && !myUp && <div style={peekHint}>{t.holdToPeek}</div>}
+      {myUp && myHand && !showdownStage && (
+        <div style={{ ...peekHint, background: PINK }}>{handLabel(myHand)}</div>
+      )}
     </div>
   );
 
-  switch (stage.kind) {
-    case 'dealerHandoff':
-    case 'playerHandoff':
-    case 'dealerTurnHandoff':
-      return <div style={center} />;
-
-    case 'dealerPeek': {
-      const cards = hands[dealerId]!;
-      const hand = evaluate(cards);
-      const pok = hand.kind === 'pok';
-      return (
-        <div style={center}>
-          {header}
-          <div style={{ fontSize: 14, color: PINK }}>🤫 {t.dealerCards}</div>
-          <BigHand cards={cards} />
-          <HandBadge hand={hand} t={t} />
-          {pok ? (
+  // ---- action panel ----
+  const status = (text: string) => (
+    <div style={{ fontFamily: DISPLAY, fontSize: 15, textAlign: 'center', color: '#f1e3d0' }}>{text}</div>
+  );
+  const panel = (() => {
+    switch (stage.kind) {
+      case 'dealerHandoff':
+      case 'playerHandoff':
+      case 'dealerTurnHandoff':
+        return status(t.passing);
+      case 'dealerPeek': {
+        const pok = evaluate(hands[dealerId]!).kind === 'pok';
+        return (
+          <>
+            {status(pok ? t.dealerPok : t.dealerCards)}
+            {pok ? (
+              <ActButton label={t.revealPok} onClick={() => running && showdown(true, null)} />
+            ) : (
+              <ActButton
+                label={t.hideAndPass}
+                onClick={() => running && setStage({ kind: 'playerHandoff', i: 0 })}
+                bg="#3a3a4f"
+              />
+            )}
+          </>
+        );
+      }
+      case 'player': {
+        const p = punters[stage.i]!;
+        const cards = hands[p.id]!;
+        const last = stage.i + 1 >= punters.length;
+        const pass = () => {
+          if (!running) return;
+          setPeek(false);
+          if (last) afterPlayers();
+          else setStage({ kind: 'playerHandoff', i: stage.i + 1 });
+        };
+        if (canDraw(cards) && !stage.done)
+          return (
             <>
-              <Note color={PINK}>{t.dealerPok}</Note>
-              <button type="button" onClick={() => running && showdown(true, null)} style={btn(PINK, '#fff')}>
-                {t.revealPok}
-              </button>
-            </>
-          ) : (
-            <button
-              type="button"
-              onClick={() => running && setStage({ kind: 'playerHandoff', i: 0 })}
-              style={btn()}
-            >
-              {t.hideAndPass}
-            </button>
-          )}
-        </div>
-      );
-    }
-
-    case 'player': {
-      const p = punters[stage.i]!;
-      const cards = hands[p.id]!;
-      const hand = evaluate(cards);
-      const last = stage.i + 1 >= punters.length;
-      const pass = () => {
-        if (!running) return;
-        if (last) afterPlayers();
-        else setStage({ kind: 'playerHandoff', i: stage.i + 1 });
-      };
-      const choose = canDraw(cards) && !stage.done;
-      return (
-        <div style={center}>
-          {header}
-          <PlayerTag player={p} big />
-          <div style={{ fontSize: 14, color: PINK }}>🤫 {t.yourCards}</div>
-          <BigHand cards={cards} />
-          <HandBadge hand={hand} t={t} />
-          {hand.kind === 'pok' && <Note color={PINK}>{t.pokNoDraw}</Note>}
-          {choose ? (
-            <div
-              style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, width: 'min(92%, 340px)' }}
-            >
-              <button
-                type="button"
-                onClick={() => {
+              {status(t.yourTurn(p.name))}
+              <DrawStay
+                draw={t.draw}
+                stay={t.stay}
+                onDraw={() => {
                   if (!running) return;
                   drawFor(p.id);
                   setStage({ ...stage, done: true });
                 }}
-                style={{ ...btn(PINK, '#fff'), fontSize: 24 }}
-              >
-                {t.draw}
-              </button>
-              <button
-                type="button"
-                onClick={() => running && setStage({ ...stage, done: true })}
-                style={{ ...btn(), fontSize: 24 }}
-              >
-                {t.stay}
-              </button>
-            </div>
-          ) : (
-            <button type="button" onClick={pass} style={btn(INK, '#fff')}>
-              {solo ? t.reveal : last && !dealer ? t.hide : t.hideAndPass}
-            </button>
-          )}
-        </div>
-      );
-    }
-
-    case 'dealerTurn': {
-      const cards = hands[dealerId]!;
-      const hand = evaluate(cards);
-      const choose = canDraw(cards) && !stage.done;
-      return (
-        <div style={center}>
-          {header}
-          <div style={{ fontSize: 14, color: PINK }}>🤫 {t.dealerCards}</div>
-          <BigHand cards={cards} />
-          <HandBadge hand={hand} t={t} />
-          <div style={{ fontSize: 13, color: SOFT }}>{t.others}</div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
-            {punters.map((p) => (
-              <span key={p.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 14 }}>
-                <Avatar id={p.avatarId} color={p.color.hex} size={22} />
-                {p.name} · {t.holding(hands[p.id]!.length)}
-              </span>
-            ))}
-          </div>
-          {choose ? (
-            <div
-              style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, width: 'min(92%, 340px)' }}
-            >
-              <button
-                type="button"
-                onClick={() => {
+                onStay={() => running && setStage({ ...stage, done: true })}
+              />
+            </>
+          );
+        return (
+          <>
+            {status(evaluate(cards).kind === 'pok' ? t.pokNoDraw : t.yourTurn(p.name))}
+            <ActButton
+              label={solo ? t.reveal : last && !dealer ? t.hide : t.hideAndPass}
+              onClick={pass}
+              bg={solo ? PINK : '#3a3a4f'}
+            />
+          </>
+        );
+      }
+      case 'dealerTurn': {
+        const cards = hands[dealerId]!;
+        if (canDraw(cards) && !stage.done)
+          return (
+            <>
+              {status(t.dealerCards)}
+              <DrawStay
+                draw={t.draw}
+                stay={t.stay}
+                onDraw={() => {
                   if (!running) return;
                   drawFor(dealerId);
                   setStage({ ...stage, done: true });
                 }}
-                style={{ ...btn(PINK, '#fff'), fontSize: 24 }}
-              >
-                {t.draw}
-              </button>
-              <button
-                type="button"
-                onClick={() => running && setStage({ ...stage, done: true })}
-                style={{ ...btn(), fontSize: 24 }}
-              >
-                {t.stay}
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => running && showdown(false, cards.length === 3)}
-              style={btn(PINK, '#fff')}
-            >
-              {t.reveal}
-            </button>
-          )}
-        </div>
-      );
-    }
-
-    case 'appDealer':
-      return (
-        <div style={center}>
-          {header}
-          <div style={{ display: 'flex', gap: 8 }}>
-            <CardFace size={90} back={BACK} />
-            <CardFace size={90} back={BACK} />
-          </div>
-          <Title size={22}>🤖 {t.dealerThinking}</Title>
-        </div>
-      );
-
-    case 'showdown': {
-      const dHand = evaluate(hands[dealerId]!);
-      const dealerNet = stage.payouts[dealerId] ?? 0;
-      return (
-        <div
-          style={{
-            ...center,
-            justifyContent: 'flex-start',
-            overflow: 'auto',
-            gap: 10,
-            padding: '16px 12px 12px',
-          }}
-        >
-          {header}
-          {stage.dealerPok && <div style={{ fontFamily: DISPLAY, color: PINK }}>{t.dealerPok}</div>}
-          <Row
-            label={
-              dealer ? (
-                <PlayerTag player={dealer} size={26} />
-              ) : (
-                <span style={{ fontFamily: DISPLAY }}>🤖 {t.appDealer}</span>
-              )
-            }
-            cards={hands[dealerId]!}
-            hand={dHand}
-            t={t}
-            right={
-              dealer ? (
-                <Money v={dealerNet} t={t} />
-              ) : stage.dealerDrew !== null ? (
-                <span style={{ fontSize: 12, color: SOFT }}>
-                  {stage.dealerDrew ? t.dealerDrew : t.dealerStayed}
-                </span>
-              ) : null
-            }
-            dealerRow
-          />
-          <div style={{ fontSize: 13, color: SOFT }}>{t.vsDealer}</div>
-          <div style={{ display: 'grid', gap: 6, width: 'min(96%, 400px)' }}>
-            {punters.map((p) => (
-              <Row
-                key={p.id}
-                label={<PlayerTag player={p} size={26} />}
-                cards={hands[p.id]!}
-                hand={evaluate(hands[p.id]!)}
-                t={t}
-                right={<Money v={stage.payouts[p.id] ?? 0} t={t} />}
+                onStay={() => running && setStage({ ...stage, done: true })}
               />
-            ))}
-          </div>
-          {!solo && <ScoreStrip players={ctx.players} totals={totals} highlight={dealer?.id} />}
-          {solo && (
-            <Title size={20}>
-              {ctx.players[0]!.name}: {totals[ctx.players[0]!.id] ?? 0}
-            </Title>
-          )}
-          <button type="button" onClick={() => running && nextRound()} style={btn(PINK, '#fff')}>
-            {round + 1 >= total ? t.finish : t.next}
-          </button>
-        </div>
-      );
+            </>
+          );
+        return (
+          <>
+            {status(t.dealerCards)}
+            <ActButton label={t.reveal} onClick={() => running && showdown(false, cards.length === 3)} />
+          </>
+        );
+      }
+      case 'appDealer':
+        return status(t.dealerThinking);
+      case 'showdown': {
+        const dealerNet = stage.payouts[dealerId] ?? 0;
+        const line = stage.dealerPok
+          ? t.dealerPok
+          : dealer
+            ? t.dealerNet(dealerNet)
+            : stage.dealerDrew === null
+              ? ''
+              : stage.dealerDrew
+                ? t.dealerDrew
+                : t.dealerStayed;
+        return (
+          <>
+            {line && status(line)}
+            <ActButton
+              label={round + 1 >= total ? t.finish : t.next}
+              onClick={() => running && nextRound()}
+            />
+          </>
+        );
+      }
     }
-  }
-}
+  })();
 
-function BigHand({ cards }: { cards: readonly Card[] }) {
-  const size = cards.length > 2 ? 96 : 118;
-  return (
-    <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
-      {cards.map((c, i) => (
-        <div key={`${c.rank}${c.suit}`} className={i === 2 ? 'animate-pop-in' : undefined}>
-          <CardFace card={c} size={size} />
-        </div>
-      ))}
-    </div>
-  );
-}
+  const handoff = handoffTarget(stage);
 
-function HandBadge({ hand, t }: { hand: Hand; t: PokText }) {
-  const special = hand.kind !== 'points';
   return (
     <div
+      ref={setBox}
       style={{
-        fontFamily: DISPLAY,
-        fontSize: 24,
-        padding: '4px 16px',
-        borderRadius: 999,
-        background: special ? PINK : '#fff',
-        color: special ? '#fff' : INK,
-        border: `3px solid ${INK}`,
+        position: 'absolute',
+        inset: 0,
+        overflow: 'hidden',
+        background: THEME.bg,
+        fontFamily: 'Kanit, sans-serif',
+        color: '#fff',
+        userSelect: 'none',
       }}
     >
-      {t.handName(hand)}
-      {hand.deng > 1 && <span style={{ fontSize: 16 }}> · {t.deng(hand.deng)}</span>}
+      <style>{TABLE_CSS + CARD_CSS}</style>
+      <Felt g={g} theme={THEME} />
+      <div
+        style={{ position: 'absolute', left: 10, top: 8, fontSize: 11.5, color: '#e9c9a8', lineHeight: 1.35 }}
+      >
+        <div>{t.round(round + 1, total)}</div>
+        <div>{t.dealerIs(dealer?.name ?? t.appDealer)}</div>
+      </div>
+      {/* Printed on the felt, like a real Pok Deng mat. */}
+      <div
+        style={{
+          position: 'absolute',
+          left: g.cx,
+          top: g.cy,
+          transform: 'translate(-50%, -50%)',
+          textAlign: 'center',
+          color: 'rgba(255, 220, 140, .55)',
+          fontFamily: DISPLAY,
+          pointerEvents: 'none',
+        }}
+      >
+        <div style={{ fontSize: g.card * 0.55, letterSpacing: 2 }}>ป๊อกเด้ง</div>
+        <div style={{ fontSize: Math.max(10, g.card * 0.2) }}>{t.matLine}</div>
+      </div>
+
+      {people.map((s, i) => seatView(s, i))}
+      {bigCards}
+
+      <div style={panelStyle(g)}>
+        {panel}
+        {showdownStage && !solo && (
+          <div style={{ fontSize: 11.5, color: '#cfc3b0' }}>
+            {ctx.players.map((p) => `${p.name} ${totals[p.id] ?? 0}`).join(' · ')}
+          </div>
+        )}
+      </div>
+
+      {handoff && (
+        <HandoffVeil
+          player={{ name: handoff[0].name, avatarId: handoff[0].avatarId, color: handoff[0].color.hex }}
+          title={t.passTo}
+          message={t.secret}
+          ready={t.ready}
+          leaving={leaving}
+          onReady={takePhone}
+        />
+      )}
     </div>
   );
 }
 
-function MiniCard({ card }: { card: Card }) {
-  return (
-    <span
-      style={{
-        display: 'inline-block',
-        minWidth: 30,
-        padding: '2px 3px',
-        borderRadius: 6,
-        border: `2px solid ${INK}`,
-        background: '#fff',
-        color: isRed(card) ? '#e5383b' : INK,
-        fontFamily: DISPLAY,
-        fontSize: 14,
-        lineHeight: 1.2,
-        textAlign: 'center',
-      }}
-    >
-      {card.rank}
-      {card.suit}
-    </span>
-  );
-}
-
-function Money({ v, t }: { v: number; t: PokText }) {
-  return (
-    <b style={{ fontFamily: DISPLAY, color: v > 0 ? GREEN : v < 0 ? PINK : SOFT, whiteSpace: 'nowrap' }}>
-      {v > 0 ? t.win(v) : v < 0 ? t.lose(v) : t.tie}
-    </b>
-  );
-}
-
-function Row({
+function ActButton({
   label,
-  cards,
-  hand,
-  t,
-  right,
-  dealerRow = false,
+  onClick,
+  bg = PINK,
+  color = '#fff',
 }: {
-  label: ReactNode;
-  cards: readonly Card[];
-  hand: Hand;
-  t: PokText;
-  right: ReactNode;
-  dealerRow?: boolean;
+  label: string;
+  onClick: () => void;
+  bg?: string;
+  color?: string;
 }) {
   return (
-    <div
-      className="animate-pop-in"
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        background: dealerRow ? '#fff6d6' : '#fff',
-        border: `2px solid ${INK}`,
-        borderRadius: 14,
-        padding: '6px 10px',
-        width: dealerRow ? 'min(96%, 400px)' : undefined,
-        boxSizing: 'border-box',
-      }}
+    <button
+      type="button"
+      onClick={onClick}
+      style={{ ...tableButton(bg, color), fontSize: 17, padding: '10px 22px' }}
     >
-      <div style={{ flex: 1, minWidth: 0, textAlign: 'left', display: 'grid', gap: 4 }}>
-        {label}
-        <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-          {cards.map((c) => (
-            <MiniCard key={`${c.rank}${c.suit}`} card={c} />
-          ))}
-          <span style={{ fontSize: 13, color: hand.kind === 'points' ? SOFT : PINK, fontFamily: DISPLAY }}>
-            {t.handName(hand)}
-            {hand.deng > 1 ? ` · ${t.deng(hand.deng)}` : ''}
-          </span>
-        </span>
-      </div>
-      {right}
+      {label}
+    </button>
+  );
+}
+
+function DrawStay({
+  draw,
+  stay,
+  onDraw,
+  onStay,
+}: {
+  draw: string;
+  stay: string;
+  onDraw: () => void;
+  onStay: () => void;
+}) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, width: '100%' }}>
+      <button type="button" onClick={onDraw} style={{ ...tableButton(SUN, INK), fontSize: 19 }}>
+        {draw}
+      </button>
+      <button type="button" onClick={onStay} style={{ ...tableButton('#3a3a4f', '#fff'), fontSize: 19 }}>
+        {stay}
+      </button>
     </div>
   );
 }
+
+const handTag: CSSProperties = {
+  position: 'relative',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  marginTop: 3,
+  padding: '1px 9px',
+  borderRadius: 999,
+  fontFamily: DISPLAY,
+  fontSize: 12,
+  color: '#fff',
+  whiteSpace: 'nowrap',
+  width: 'max-content',
+};
+
+const payTag: CSSProperties = {
+  position: 'relative',
+  left: '50%',
+  transform: 'translateX(-50%)',
+  marginTop: 2,
+  fontFamily: DISPLAY,
+  fontSize: 15,
+  textShadow: '0 2px 4px rgba(0,0,0,.6)',
+  whiteSpace: 'nowrap',
+  width: 'max-content',
+};
+
+const bubble: CSSProperties = {
+  position: 'absolute',
+  left: '50%',
+  top: -16,
+  transform: 'translateX(-50%)',
+  background: '#fff',
+  color: INK,
+  fontSize: 11,
+  fontFamily: DISPLAY,
+  padding: '1px 8px',
+  borderRadius: 999,
+  whiteSpace: 'nowrap',
+  boxShadow: '0 2px 6px rgba(0,0,0,.35)',
+  zIndex: 4,
+};
+
+const peekHint: CSSProperties = {
+  position: 'absolute',
+  left: '50%',
+  bottom: -20,
+  transform: 'translateX(-50%)',
+  fontSize: 11.5,
+  whiteSpace: 'nowrap',
+  background: 'rgba(0,0,0,.65)',
+  borderRadius: 999,
+  padding: '1px 9px',
+  color: '#fff',
+  fontFamily: DISPLAY,
+};

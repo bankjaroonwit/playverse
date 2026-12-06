@@ -19,7 +19,7 @@ import {
   type HandResult,
   type Table,
 } from './logic';
-import { CARD_CSS, FlipCard } from './cards';
+import { CARD_CSS, FlipCard } from '../_shared/tableCards';
 import { TEXT } from './text';
 
 interface SeatInfo {

@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { isRed, type Card } from '../_shared/cards';
+import { isRed, type Card } from './cards';
 
 /**
  * Poker card visuals: a clean face (big corner rank, suit pip), a patterned back, and a
@@ -59,7 +59,7 @@ export function CardFront({ card, w }: { card: Card; w: number }) {
   );
 }
 
-export function CardBack({ w }: { w: number }) {
+export function CardBack({ w, back = ['#e8467c', '#ff6f9f'] }: { w: number; back?: [string, string] }) {
   return (
     <div
       style={{
@@ -68,8 +68,7 @@ export function CardBack({ w }: { w: number }) {
         borderRadius: w * 0.1,
         boxSizing: 'border-box',
         border: `${Math.max(2, w * 0.06)}px solid #fff`,
-        background:
-          'repeating-linear-gradient(45deg, #e8467c 0 4px, #ff6f9f 4px 8px), radial-gradient(circle, #fff 0 20%, transparent 21%)',
+        background: `repeating-linear-gradient(45deg, ${back[0]} 0 4px, ${back[1]} 4px 8px)`,
         boxShadow: '0 2px 0 rgba(0,0,0,.25), 0 6px 14px rgba(0,0,0,.35)',
         display: 'grid',
         placeItems: 'center',
@@ -92,6 +91,7 @@ export function FlipCard({
   faceUp,
   delay = 0,
   from,
+  back,
 }: {
   card: Card;
   w: number;
@@ -99,6 +99,8 @@ export function FlipCard({
   delay?: number;
   /** Slide in from this offset (px) when it first appears. */
   from?: [number, number];
+  /** Card back stripe colours (per game theme). */
+  back?: [string, string];
 }) {
   // Start face down, then turn on the next frame so a card that mounts face up still flips.
   const [up, setUp] = useState(false);
@@ -132,7 +134,7 @@ export function FlipCard({
           <CardFront card={card} w={w} />
         </div>
         <div style={{ ...face, transform: 'rotateY(180deg)' }}>
-          <CardBack w={w} />
+          <CardBack w={w} back={back} />
         </div>
       </div>
     </div>
