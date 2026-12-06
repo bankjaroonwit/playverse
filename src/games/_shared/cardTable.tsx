@@ -47,6 +47,14 @@ export const THEMES = {
     line: 'rgba(255, 230, 160, .35)',
     back: ['#1d4f9c', '#3b7ad1'],
   },
+  /** Ohana Cards: a tropical teal felt with a bamboo rim and hibiscus-pink backs. */
+  ohana: {
+    bg: 'radial-gradient(ellipse at 50% 35%, #123a3a 0%, #071c1d 78%)',
+    felt: ['#22a596', '#147a70', '#0b524c'],
+    rim: ['#d6a764', '#7d5426'],
+    line: 'rgba(255, 236, 190, .32)',
+    back: ['#e8467c', '#ff7aa8'],
+  },
 } satisfies Record<string, TableTheme>;
 
 /** Track the size of the element the ref is attached to. */

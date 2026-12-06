@@ -164,6 +164,12 @@ export const TEXT = {
     mini: MINI_TH,
     kingRules: KING_RULES_TH,
     hits: 'ครั้งที่โดน',
+    hitsShort: (n: number) => `โดน ${n}`,
+    tapDeck: 'แตะกองไพ่กลางโต๊ะ',
+    drawBtn: 'จั่วไพ่',
+    tapTable: 'แตะที่นั่งบนโต๊ะ',
+    cardNo: (i: number, n: number) => `ใบที่ ${i}/${n}`,
+    pickRule: 'เลือกกฎ',
   },
   en: {
     howTo:
@@ -223,6 +229,12 @@ export const TEXT = {
     mini: MINI_EN,
     kingRules: KING_RULES_EN,
     hits: 'Hits',
+    hitsShort: (n: number) => `Hits ${n}`,
+    tapDeck: 'Tap the deck',
+    drawBtn: 'Draw',
+    tapTable: 'Tap a seat on the table',
+    cardNo: (i: number, n: number) => `Card ${i}/${n}`,
+    pickRule: 'Pick a rule',
   },
 };
 
