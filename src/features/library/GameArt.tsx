@@ -899,6 +899,48 @@ const ART: Record<string, ReactNode> = {
       </Txt>
     </>
   ),
+  // โป๊กเกอร์: two hole cards (a pair of aces) over green felt with chips
+  poker: (
+    <>
+      <ellipse cx="80" cy="62" rx="70" ry="28" fill="#1f8a5b" {...W} />
+      <ellipse cx="80" cy="62" rx="58" ry="20" fill="none" stroke="#c79a5a" strokeWidth={2.5} />
+      <g transform="rotate(-12 62 42)">
+        <rect x="46" y="16" width="32" height="44" rx="5" fill="#fff" {...W} />
+        <Txt x={62} y={36} size={13}>
+          A
+        </Txt>
+        <Txt x={62} y={52} size={14}>
+          ♠
+        </Txt>
+      </g>
+      <g transform="rotate(10 96 42)">
+        <rect x="80" y="16" width="32" height="44" rx="5" fill="#fff" {...W} />
+        <Txt x={96} y={36} size={13} fill={RED}>
+          A
+        </Txt>
+        <Txt x={96} y={52} size={14} fill={RED}>
+          ♥
+        </Txt>
+      </g>
+      {[
+        [30, 70, RED],
+        [36, 64, BLUE],
+        [124, 72, SUN],
+        [130, 66, GREEN],
+      ].map(([x, y, c]) => (
+        <ellipse
+          key={`${x}${y}`}
+          cx={x as number}
+          cy={y as number}
+          rx="9"
+          ry="4"
+          fill={c as string}
+          {...W}
+          strokeWidth={2}
+        />
+      ))}
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
