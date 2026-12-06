@@ -42,6 +42,7 @@ const COVER: Record<string, string> = {
   'cctv-count': '#a7f3d0',
   'weigh-it': '#fed7aa',
   'fair-slice': '#fbcfe8',
+  chess: '#e9d5ff',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

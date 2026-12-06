@@ -34,6 +34,7 @@ import { makhos } from './makhos/manifest';
 import { cctvCount } from './cctv-count/manifest';
 import { weighIt } from './weigh-it/manifest';
 import { fairSlice } from './fair-slice/manifest';
+import { chess } from './chess/manifest';
 import { wordScramble } from './word-scramble/manifest';
 import { wordSearch } from './word-search/manifest';
 
@@ -83,5 +84,6 @@ export const manifests: GameManifest[] = [
   cctvCount,
   weighIt,
   fairSlice,
+  chess,
   ...devManifests,
 ];

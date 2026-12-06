@@ -871,6 +871,34 @@ const ART: Record<string, ReactNode> = {
       <rect x="132" y="2" width="18" height="8" rx="3" transform="rotate(-15 141 6)" fill={I} />
     </>
   ),
+  // หมากรุกสากล: a corner of the board with a knight checking a dark king
+  chess: (
+    <>
+      <rect x="34" y="8" width="92" height="80" rx="8" fill="#f6e3b4" {...W} />
+      {[0, 1, 2, 3].flatMap((r) =>
+        [0, 1, 2, 3].map((c) =>
+          (r + c) % 2 === 1 ? (
+            <rect key={`${r}${c}`} x={38 + c * 21} y={12 + r * 18} width="21" height="18" fill="#b98a5a" />
+          ) : null,
+        ),
+      )}
+      <path
+        d="M52 80 C52 70 56 66 61 63 C57 63 53 64 50 67 L47 62 C51 53 57 47 66 47 C73 47 77 54 77 63 C77 71 73 75 73 80 Z"
+        fill={PAPER}
+        {...W}
+      />
+      <circle cx="64" cy="55" r="2" fill={I} />
+      <path d="M98 50 C96 41 100 36 108 36 C116 36 120 41 118 50 Z" fill="#3f3466" {...W} />
+      <path d="M108 20 V33 M103 25 H113" stroke={I} strokeWidth={5} strokeLinecap="round" />
+      <path d="M108 20 V33 M103 25 H113" stroke="#3f3466" strokeWidth={2} strokeLinecap="round" />
+      <rect x="96" y="50" width="24" height="6" rx="2" fill="#3f3466" {...W} strokeWidth={2} />
+      <path d="M80 54 L94 46" stroke={RED} strokeWidth={3} strokeLinecap="round" strokeDasharray="3 3" />
+      <rect x="122" y="10" width="30" height="16" rx="8" fill={RED} {...W} strokeWidth={2} />
+      <Txt x={137} y={22} size={10} fill="#fff">
+        +
+      </Txt>
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
