@@ -31,6 +31,7 @@ import { flagPlanet } from './flag-planet/manifest';
 import { fourColors } from './four-colors/manifest';
 import { xO } from './x-o/manifest';
 import { makhos } from './makhos/manifest';
+import { cctvCount } from './cctv-count/manifest';
 import { wordScramble } from './word-scramble/manifest';
 import { wordSearch } from './word-search/manifest';
 
@@ -77,5 +78,6 @@ export const manifests: GameManifest[] = [
   fourColors,
   xO,
   makhos,
+  cctvCount,
   ...devManifests,
 ];

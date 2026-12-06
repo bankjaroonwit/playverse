@@ -39,6 +39,7 @@ const COVER: Record<string, string> = {
   'four-colors': '#fecaca',
   'x-o': '#bae6fd',
   makhos: '#fde68a',
+  'cctv-count': '#a7f3d0',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

@@ -791,6 +791,35 @@ const ART: Record<string, ReactNode> = {
       />
     </>
   ),
+  // กล้องนับรถ: a CCTV view down a road, a green count line and the red counter
+  'cctv-count': (
+    <>
+      <rect x="20" y="6" width="120" height="84" rx="10" fill="#c7d1d6" {...W} />
+      <path d="M22 88 L72 30 H88 L138 88 Z" fill="#4a4d52" />
+      <path d="M22 88 L72 30 L58 30 L22 66 Z M138 88 L88 30 L102 30 L138 66 Z" fill="#b6b0a1" />
+      <path d="M80 34 V40 M80 46 V54 M80 62 V74" stroke="#e8e6dc" strokeWidth={2} strokeLinecap="round" />
+      <path d="M36 70 H124" stroke={GREEN} strokeWidth={3} strokeLinecap="round" />
+      <rect x="86" y="50" width="22" height="14" rx="3" fill={RED} {...W} strokeWidth={1.8} />
+      <rect x="89" y="52" width="16" height="5" rx="1.5" fill="#1b2533" />
+      <circle cx="90" cy="61" r="1.6" fill="#fff5cc" />
+      <circle cx="104" cy="61" r="1.6" fill="#fff5cc" />
+      <rect x="62" y="62" width="6" height="13" rx="2" fill={BLUE} {...W} strokeWidth={1.5} />
+      <circle cx="65" cy="60" r="3.2" fill="#fff" {...W} strokeWidth={1.5} />
+      <path
+        d="M58 46 h10 v12 h-10 z M95 36 h8 v9 h-8 z"
+        fill="none"
+        stroke={GREEN}
+        strokeWidth={1.2}
+        strokeDasharray="3 2"
+      />
+      <rect x="26" y="10" width="38" height="18" rx="5" fill="#141821" {...W} strokeWidth={1.8} />
+      <Txt x={45} y={25} size={15} fill="#ff4646">
+        45
+      </Txt>
+      <circle cx="128" cy="15" r="3.2" fill={RED} />
+      <path d="M112 76 l6 -4 v8 z M120 72 h12 v8 h-12 z" fill={I} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
