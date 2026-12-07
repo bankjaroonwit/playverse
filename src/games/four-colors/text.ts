@@ -39,6 +39,8 @@ export const TEXT = {
     nextRound: 'รอบต่อไป',
     results: 'ดูผล',
     handoff: 'ตาของคุณ อย่าให้คนอื่นเห็นไพ่!',
+    passTo: 'ส่งมือถือให้',
+    ready: 'พร้อมแล้ว ดูไพ่',
   },
   en: {
     colors: { red: 'red', yellow: 'yellow', green: 'green', blue: 'blue' } satisfies Record<Color, string>,
@@ -78,6 +80,8 @@ export const TEXT = {
     nextRound: 'Next round',
     results: 'See results',
     handoff: "Your turn. Don't let anyone see your cards!",
+    passTo: 'Pass the phone to',
+    ready: 'Ready — show my cards',
   },
 };
 

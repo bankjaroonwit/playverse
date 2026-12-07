@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Avatar } from '@/ui';
 import type { GameAppProps } from '../_shared/react';
+import { HandoffVeil, TABLE_CSS } from '../_shared/cardTable';
 import { CardView } from './CardView';
 import {
   COLORS,
@@ -38,7 +39,7 @@ interface Seat {
 
 type Phase =
   | { kind: 'idle' }
-  | { kind: 'handoff' }
+  | { kind: 'handoff'; seat: number }
   | { kind: 'turn' }
   | { kind: 'drawn'; cardId: number }
   | { kind: 'pickColor'; cardId: number; from: 'turn' | 'drawn' }
@@ -137,6 +138,7 @@ export function FourColors({ ctx, life }: GameAppProps) {
   const [flights, setFlights] = useState<Flight[]>([]);
   const [toast, setToast] = useState<{ id: number; text: string } | null>(null);
   const [turnFlash, setTurnFlash] = useState(0);
+  const [leaving, setLeaving] = useState(false);
   const [badges, setBadges] = useState<Record<number, { id: number; text: string }>>({});
   const nextId = useRef(1);
   const epoch = useRef(0);
@@ -258,12 +260,19 @@ export function FourColors({ ctx, life }: GameAppProps) {
       startHumanTurn(s);
       return;
     }
-    setPhase({ kind: 'handoff' });
-    const e = epoch.current;
-    void ctx.turns.handoff(seats[s]!.id, { message: t.handoff }).then(() => {
-      if (!alive.current || e !== epoch.current) return;
-      setViewer(s);
-      startHumanTurn(s);
+    // In-game hand-over: the table dims and blurs under a card naming the next player.
+    setPhase({ kind: 'handoff', seat: s });
+  };
+
+  const takePhone = () => {
+    const p = phaseRef.current;
+    if (p.kind !== 'handoff' || leaving || !running) return;
+    ctx.audio.play('handoff');
+    setLeaving(true);
+    later(240, () => {
+      setLeaving(false);
+      setViewer(p.seat);
+      startHumanTurn(p.seat);
     });
   };
 
@@ -483,17 +492,59 @@ export function FourColors({ ctx, life }: GameAppProps) {
           userSelect: 'none',
           fontFamily: 'Kanit, sans-serif',
           color: '#fff',
-          background: 'radial-gradient(ellipse at 50% 40%, #2f8a70 0%, #1d5f4d 60%, #154a3c 100%)',
+          background: 'radial-gradient(ellipse at 50% 35%, #1f2742 0%, #0c1020 78%)',
           '--cw': 'min(18cqw, 16cqh, 96px)',
           '--pw': 'min(19cqw, 15cqh, 96px)',
           '--bw': small ? 'min(4.4cqw, 4.6cqh, 20px)' : 'min(5.4cqw, 5.6cqh, 26px)',
         } as CSSProperties
       }
     >
-      <style>{CSS}</style>
+      <style>{TABLE_CSS + CSS}</style>
 
       {/* Table */}
       <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+        {/* The oval table: a rim in the four suit colours round a green felt. */}
+        <div
+          aria-hidden
+          style={{
+            position: 'absolute',
+            left: '50%',
+            top: opponents.length === 1 ? '56%' : '52%',
+            // Keep it a pleasant oval round the deck and pile, even on a short landscape screen.
+            width: 'min(84%, calc(var(--pw) * 6.5))',
+            height: `max(${opponents.length === 1 ? 60 : 68}%, calc(var(--pw) * 2.3))`,
+            transform: 'translate(-50%, -50%)',
+            borderRadius: '50%',
+            padding: 'min(2.6cqw, 14px)',
+            boxSizing: 'border-box',
+            background: `conic-gradient(from -45deg, ${PAINT.red.dark} 0 25%, ${PAINT.yellow.dark} 0 50%, ${PAINT.green.dark} 0 75%, ${PAINT.blue.dark} 0)`,
+            boxShadow: '0 18px 40px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,255,255,.25)',
+          }}
+        >
+          <div
+            style={{
+              width: '100%',
+              height: '100%',
+              borderRadius: '50%',
+              background: 'radial-gradient(ellipse at 50% 45%, #2fa67e 0%, #1d7a5c 60%, #135740 100%)',
+              boxShadow: 'inset 0 0 0 3px rgba(255,255,255,.1), inset 0 10px 30px rgba(0,0,0,.4)',
+              display: 'grid',
+              placeItems: 'end center',
+            }}
+          >
+            <div
+              style={{
+                marginBottom: '9%',
+                fontFamily: 'Mitr, Kanit, sans-serif',
+                fontSize: 'min(3.4cqw, 16px)',
+                letterSpacing: 3,
+                color: 'rgba(255,255,255,.28)',
+              }}
+            >
+              {`${PAINT.red.shape} ${PAINT.yellow.shape} ${PAINT.green.shape} ${PAINT.blue.shape}`}
+            </div>
+          </div>
+        </div>
         {totalRounds > 1 && (
           <div style={{ position: 'absolute', top: 8, left: 10, fontSize: 13, opacity: 0.85 }}>
             {t.round(roundNo + 1, totalRounds)}
@@ -954,6 +1005,21 @@ export function FourColors({ ctx, life }: GameAppProps) {
           <CardView card={f.card} w="calc(var(--pw) * 0.8)" />
         </div>
       ))}
+
+      {phase.kind === 'handoff' && (
+        <HandoffVeil
+          player={{
+            name: seats[phase.seat]!.name,
+            avatarId: seats[phase.seat]!.avatarId,
+            color: seats[phase.seat]!.color,
+          }}
+          title={t.passTo}
+          message={t.handoff}
+          ready={t.ready}
+          leaving={leaving}
+          onReady={takePhone}
+        />
+      )}
 
       {phase.kind === 'roundEnd' && (
         <div style={{ ...overlay, background: 'rgba(16,40,33,0.82)' }}>
