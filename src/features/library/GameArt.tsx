@@ -941,6 +941,24 @@ const ART: Record<string, ReactNode> = {
       ))}
     </>
   ),
+  // ซ่อนแล้วหา: a night-market stall with a rubber duck peeking out from behind a crate
+  'hide-seek': (
+    <>
+      <rect x="10" y="8" width="140" height="80" rx="10" fill="#2a2546" {...W} />
+      <path d="M22 44 L30 22 H96 L104 44 Z" fill="#e8467c" {...W} />
+      <path d="M44 44 L50 22 H58 L52 44 Z M72 44 L76 22 H84 L80 44 Z" fill="#fff" opacity={0.7} />
+      <rect x="26" y="44" width="74" height="30" fill="#6e4f3a" {...W} />
+      <circle cx="40" cy="40" r="5" fill="#ffc94a" />
+      <circle cx="54" cy="40" r="5" fill="#2ec27e" />
+      <circle cx="68" cy="40" r="5" fill="#ff8a3d" />
+      <ellipse cx="118" cy="68" rx="9" ry="6" fill="#ffd21f" {...W} strokeWidth={2} />
+      <circle cx="124" cy="60" r="5" fill="#ffd21f" {...W} strokeWidth={2} />
+      <path d="M128 60 L134 62 L128 64 Z" fill="#ff8a1f" />
+      <rect x="96" y="66" width="26" height="18" fill="#b07a4a" {...W} />
+      <circle cx="130" cy="30" r="13" fill="#fff6e9" opacity={0.9} {...W} />
+      <path d="M139 39 L150 50" stroke={I} strokeWidth={5} strokeLinecap="round" />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

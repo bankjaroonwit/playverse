@@ -44,6 +44,7 @@ const COVER: Record<string, string> = {
   'fair-slice': '#fbcfe8',
   chess: '#e9d5ff',
   poker: '#bbf7d0',
+  'hide-seek': '#c7d2fe',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {
