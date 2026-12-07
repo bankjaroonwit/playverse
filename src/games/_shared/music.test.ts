@@ -144,6 +144,8 @@ describe('lyric passages', () => {
 describe('song language and genre', () => {
   it('every song has a genre, and the main combinations have enough songs', () => {
     for (const s of SONGS) expect(SONG_GENRES).toContain(s.genre);
+    expect(songsIn('th', 'tiktok').length).toBeGreaterThanOrEqual(MIN_POOL);
+    expect(songsIn('intl', 'tiktok').length).toBeGreaterThanOrEqual(60);
     const main = [
       ['th', 'pop'],
       ['th', 'rock'],

@@ -1,6 +1,6 @@
 /**
- * Song catalogue for the music games (440 songs; first 215 checked 2026-12-03, the
- * rest added 2026-12-05).
+ * Song catalogue for the music games (579 songs; first 215 checked 2026-12-03, 225
+ * added 2026-12-05, 139 TikTok / teen hits added 2026-12-07).
  *
  * - International: Billboard Year-End Hot 100 top songs, 1980–2025 (2–4 per year),
  *   plus well-known rock, hip-hop / R&B, pop and K-pop hits (year = release year).
@@ -27,6 +27,8 @@ export interface Song {
   itunes: number;
   /** Chart year (international songs: Billboard Year-End). */
   year?: number;
+  /** A TikTok / teen hit (the "TikTok hits" setting). */
+  tiktok?: boolean;
 }
 
 const S = (
@@ -38,7 +40,7 @@ const S = (
   year?: number,
 ): Song => ({ title, artist, lang, genre, itunes, year });
 
-export const SONGS: readonly Song[] = [
+const CATALOGUE: Song[] = [
   // ── Thai ──
   S('ด้วยรักและผูกพัน', 'เบิร์ด ธงไชย', 'th', 'pop', 1792746910),
   S('ต้องโทษดาว', 'เบิร์ด ธงไชย', 'th', 'pop', 1792748734),
@@ -485,9 +487,232 @@ export const SONGS: readonly Song[] = [
   S('Manchild', 'Sabrina Carpenter', 'intl', 'pop', 1819377511, 2025),
 ];
 
+/** A TikTok / teen hit, added 2026-12-07 (matched on Apple Music Thailand like the rest). */
+const V = (...args: Parameters<typeof S>): Song => ({ ...S(...args), tiktok: true });
+
+/** TikTok and teen hits, mostly 2019–2025 (plus older songs that went viral there). */
+const TIKTOK: Song[] = [
+  // Thai
+  V('วาดไว้', 'BOWKYLION', 'th', 'pop', 1829231896),
+  V('โต๊ะริม', 'NONT TANONT', 'th', 'pop', 1622714542),
+  V('ลาลาลอย', 'THE TOYS', 'th', 'pop', 1829232231),
+  V('แค่คุณ', 'Musketeers', 'th', 'pop', 1066211448),
+  V('ห่อหมกฮวกไปฝากป้า', 'ลำเพลิน วงศกร', 'th', 'country', 1793184644),
+  V('รักติดไซเรน', 'Ice Paris & PEARWAH', 'th', 'country', 1577034270),
+  V('เลิกคุยทั้งอำเภอเพื่อเธอ', 'หลิน ไหมมัดใจซ่อนเชือน', 'th', 'country', 1457543019),
+  V('ระยะทำใจ', 'Pondering', 'th', 'pop', 6815826904),
+  V('ฉันมันเป็นใคร', 'Tilly Birds', 'th', 'pop', 1792751731),
+  V('เจ้าของที่', 'Mirrr', 'th', 'hiphop', 1829228424),
+  V('มูเตลู', 'PiXXiE', 'th', 'pop', 1872687412),
+  V('Ghost', 'Jeff Satur', 'th', 'pop', 1724685427),
+  V('พี่ชอบหนูที่สุดเลย', 'PONCHET', 'th', 'pop', 1871796186),
+  V('คนไม่คุย', 'PROXIE', 'th', 'pop', 1839137951),
+  V('Dum Dum', 'Jeff Satur', 'th', 'pop', 1676360181),
+  V('ลืมไปแล้วว่าลืมยังไง', 'Jeff Satur', 'th', 'pop', 1644859514),
+  V('ยินดีที่ไม่รู้จัก', '25 Hours', 'th', 'pop', 1793101999),
+  V('ลูกอม', 'วัชราวลี', 'th', 'pop', 1138672132),
+  V('ชอบตัวเองตอนอยู่กับเธอ', 'BILLKIN', 'th', 'pop', 1635564114),
+  V('กีดกัน', 'BILLKIN', 'th', 'pop', 1577034184),
+  V('รู้งี้เป็นแฟนกันตั้งนานแล้ว', 'BILLKIN & PP KRIT', 'th', 'pop', 1577033809),
+  V('ลามปาม', 'BOWKYLION & Jeff Satur', 'th', 'pop', 1830402788),
+  V('คิด(แต่ไม่)ถึง', 'Tilly Birds', 'th', 'pop', 1792753544),
+  V('ล้มแชมป์', 'Tilly Birds & Polycat', 'th', 'pop', 1792747376),
+  V('ไม่ให้ไป', 'Three Man Down', 'th', 'pop', 1792747238),
+  V('เพลงรัก', 'Three Man Down', 'th', 'pop', 1792753683),
+  V('ไอ้ต้าว', 'SPRITE', 'th', 'hiphop', 1540545530),
+  V('บังอร', 'SPRITE', 'th', 'hiphop', 1573684006),
+  V('ฉ่ำ (CHARM)', 'LYKN', 'th', 'pop', 1792747285),
+  V('เกินต้าน', 'PiXXiE', 'th', 'pop', 1872685433),
+  // International / K-pop
+  V('Mantra', 'JENNIE', 'intl', 'kpop', 1772760254, 2024),
+  V('toxic till the end', 'ROSÉ', 'intl', 'kpop', 1771105929, 2024),
+  V('Who', 'Jimin', 'intl', 'kpop', 1751773093, 2024),
+  V('Standing Next to You', 'Jung Kook', 'intl', 'kpop', 1709554997, 2023),
+  V('How Sweet', 'NewJeans', 'intl', 'kpop', 1744448416, 2024),
+  V('After LIKE', 'IVE', 'intl', 'kpop', 1639416903, 2022),
+  V('Shut Down', 'BLACKPINK', 'intl', 'kpop', 1644020440, 2022),
+  V('Tomboy', '(G)I-DLE', 'intl', 'kpop', 1802621240, 2022),
+  V('CRAZY', 'LE SSERAFIM', 'intl', 'kpop', 1763658321, 2024),
+  V('Whiplash', 'aespa', 'intl', 'kpop', 1772644601, 2024),
+  V('Spicy', 'aespa', 'intl', 'kpop', 1890393511, 2023),
+  V('Sticky', 'KISS OF LIFE', 'intl', 'kpop', 1753900853, 2024),
+  V('DRIP', 'BABYMONSTER', 'intl', 'kpop', 1773262055, 2024),
+  V('Gnarly', 'KATSEYE', 'intl', 'pop', 1809020562, 2025),
+  V('Gabriela', 'KATSEYE', 'intl', 'pop', 1811464273, 2025),
+  V('Golden', 'HUNTR/X (KPop Demon Hunters)', 'intl', 'kpop', 1867521421, 2025),
+  V('Your Idol', 'Saja Boys (KPop Demon Hunters)', 'intl', 'kpop', 1820264156, 2025),
+  V('Love wins all', 'IU', 'intl', 'kpop', 1726888402, 2024),
+  V('MONTERO', 'Lil Nas X', 'intl', 'hiphop', 1559318719, 2021),
+  V('Paint The Town Red', 'Doja Cat', 'intl', 'hiphop', 1705257405, 2023),
+  V('Savage Love', 'Jawsh 685 & Jason Derulo', 'intl', 'pop', 1517698089, 2020),
+  V('Laxed (Siren Beat)', 'Jawsh 685', 'intl', 'hiphop', 1511241211, 2020),
+  V('Supalonely', 'BENEE', 'intl', 'pop', 1486925302, 2020),
+  V('Roses', 'SAINt JHN', 'intl', 'hiphop', 1711846986, 2019),
+  V('Mood', '24kGoldn', 'intl', 'hiphop', 1559066401, 2020),
+  V('Houdini', 'Dua Lipa', 'intl', 'pop', 1714502827, 2023),
+  V('Dance The Night', 'Dua Lipa', 'intl', 'pop', 1689238922, 2023),
+  V('Running Up That Hill', 'Kate Bush', 'intl', 'pop', 1675560578, 2022),
+  V('About Damn Time', 'Lizzo', 'intl', 'pop', 1619135106, 2022),
+  V('Unholy', 'Sam Smith & Kim Petras', 'intl', 'pop', 1680907765, 2022),
+  V('Bloody Mary', 'Lady Gaga', 'intl', 'pop', 1440857734, 2022),
+  V('Abracadabra', 'Lady Gaga', 'intl', 'pop', 1792667005, 2025),
+  V('Calm Down', 'Rema', 'intl', 'pop', 1614063459, 2023),
+  V('Water', 'Tyla', 'intl', 'pop', 1699082734, 2023),
+  V('Sweater Weather', 'The Neighbourhood', 'intl', 'rock', 1682584224, 2013),
+  V('Little Dark Age', 'MGMT', 'intl', 'rock', 1334814531, 2018),
+  V('Daylight', 'David Kushner', 'intl', 'pop', 1796004433, 2023),
+  V('Glimpse of Us', 'Joji', 'intl', 'pop', 1776741889, 2022),
+  V('Until I Found You', 'Stephen Sanchez', 'intl', 'pop', 1581702085, 2022),
+  V('Sure Thing', 'Miguel', 'intl', 'hiphop', 439618071, 2010),
+  V('Apocalypse', 'Cigarettes After Sex', 'intl', 'rock', 1217977755, 2017),
+  V('I Wanna Be Yours', 'Arctic Monkeys', 'intl', 'rock', 663098065, 2013),
+  V('505', 'Arctic Monkeys', 'intl', 'rock', 251127052, 2007),
+  V('Dandelions', 'Ruth B.', 'intl', 'pop', 1219506529, 2017),
+  V('Into Your Arms', 'Witt Lowry', 'intl', 'hiphop', 1390134105, 2017),
+  V('Sunroof', 'Nicky Youre & Dazy', 'intl', 'pop', 1689433299, 2022),
+  V('Bad Habit', 'Steve Lacy', 'intl', 'hiphop', 6788150545, 2022),
+  V('Golden Hour', 'JVKE', 'intl', 'pop', 1631223935, 2022),
+  V('Made You Look', 'Meghan Trainor', 'intl', 'pop', 1630437329, 2022),
+  V('Lil Boo Thang', 'Paul Russell', 'intl', 'pop', 1702576701, 2023),
+  V('Stargazing', 'Myles Smith', 'intl', 'pop', 1742275653, 2024),
+  V('Too Sweet', 'Hozier', 'intl', 'pop', 1738512902, 2024),
+  V('End of Beginning', 'Djo', 'intl', 'rock', 1740299854, 2024),
+  V('Feather', 'Sabrina Carpenter', 'intl', 'pop', 1677892279, 2023),
+  V('Taste', 'Sabrina Carpenter', 'intl', 'pop', 1795512308, 2024),
+  V("we can't be friends (wait for your love)", 'Ariana Grande', 'intl', 'pop', 1735162206, 2024),
+  V('What Was I Made For?', 'Billie Eilish', 'intl', 'pop', 1696819855, 2023),
+  V('HOT TO GO!', 'Chappell Roan', 'intl', 'pop', 1698723221, 2024),
+  V('Pink Pony Club', 'Chappell Roan', 'intl', 'pop', 1675173768, 2025),
+  V('Million Dollar Baby', 'Tommy Richman', 'intl', 'hiphop', 1778258695, 2024),
+  V("That's So True", 'Gracie Abrams', 'intl', 'pop', 1775581103, 2025),
+  V('Messy', 'Lola Young', 'intl', 'pop', 1746042186, 2025),
+  V('Peaches', 'Justin Bieber', 'intl', 'pop', 1556170101, 2021),
+  V('Leave The Door Open', 'Silk Sonic', 'intl', 'hiphop', 1612867242, 2021),
+  V('Snooze', 'SZA', 'intl', 'hiphop', 1658650499, 2023),
+  V('Ella Baila Sola', 'Eslabon Armado & Peso Pluma', 'intl', 'pop', 1677446410, 2023),
+  V('Tattoo', 'Loreen', 'intl', 'pop', 1672056675, 2023),
+  V('Seven', 'Jung Kook & Latto', 'intl', 'kpop', 1709555102, 2023),
+  V('Soda Pop', 'Saja Boys (KPop Demon Hunters)', 'intl', 'kpop', 1820264147, 2025),
+  V('Pretty Little Baby', 'Connie Francis', 'intl', 'pop', 1645556889, 1962),
+  V('Another Love', 'Tom Odell', 'intl', 'pop', 1064992880, 2013),
+  V('Somewhere Only We Know', 'Keane', 'intl', 'rock', 1440798037, 2004),
+  V('Saturn', 'SZA', 'intl', 'hiphop', 1732348414, 2024),
+  // Trap / plugnb / hip-hop (Thai and international, clean versions)
+  V('เศร้าก็โทรมา', 'SARAN ft. NO-N-ON & Sonofo', 'th', 'hiphop', 1450499651),
+  V('อะไรฉันก็ยอม', 'SARAN', 'th', 'hiphop', 1576958519),
+  V('GOLOGOSO', 'SARAN ft. DIAMOND MQT & JONIN', 'th', 'hiphop', 1589208060),
+  V('จำเลยรัก', 'F.HERO ft. Txrbo', 'th', 'hiphop', 1829217006),
+  V('เสือสิ้นลาย', 'F.HERO ft. YOUNGOHM, P-HOT & Fymme', 'th', 'hiphop', 1829217321),
+  V('Mirror Mirror', 'F.HERO & MILLI ft. Changbin', 'th', 'hiphop', 1590513969),
+  V('จำเก่ง', 'F.HERO ft. Tilly Birds', 'th', 'hiphop', 1829958971),
+  V('เอาดีดีดิ', 'URBOYTJ ft. Twopee', 'th', 'hiphop', 1136154136),
+  V('เค้าก่อน', 'URBOYTJ', 'th', 'hiphop', 1089850749),
+  V('อย่าหายไปไหนอีกเลย', 'Twopee Southside', 'th', 'hiphop', 1476344372),
+  V('รู้ทั้งรู้', 'OG-ANIC', 'th', 'hiphop', 1410138150),
+  V('หลอก', 'NICECNX', 'th', 'hiphop', 1441392662),
+  V('ปิ้ว ปิ้ว', 'SPRITE & GUYGEEGEE', 'th', 'hiphop', 1595550354),
+  V('BAD', 'SPRITE ft. SARAN & DIAMOND MQT', 'th', 'hiphop', 1690533449),
+  V('แฟนใหม่หน้าคุ้น', 'Maiyarap ft. MILLI', 'th', 'hiphop', 1779813626),
+  V("I'M SAD", 'Maiyarap ft. Stickyrice Killah', 'th', 'hiphop', 1779812678),
+  V('รักได้ป่าว', 'GAVIN:D ft. PUI, VARINZ, NONNY9, Z TRIP & MITEENNN', 'th', 'hiphop', 1491661837),
+  V('ROR T MT', 'GAVIN:D ft. 1Mill', 'th', 'hiphop', 1485699158),
+  V('UFO', 'YOUNGGU ft. YOUNGOHM, M-Flow, Doper & Sonofo', 'th', 'hiphop', 1396075951),
+  V('โตมาดี', 'KANGSOMKS ft. Cdgt', 'th', 'hiphop', 1479175805),
+  V('เอ็นดู', 'VARINZ, Z TRIP & Kanom ft. PONCHET & NONNY9', 'th', 'hiphop', 1871652341),
+  V('Me Tung', 'YOUNGOHM ft. Sonofo & Young Bong', 'th', 'hiphop', 1332004385),
+  V('FE!N', 'Travis Scott ft. Playboi Carti', 'intl', 'hiphop', 1708274783, 2023),
+  V('BUTTERFLY EFFECT', 'Travis Scott', 'intl', 'hiphop', 1421243623, 2018),
+  V('Just Wanna Rock', 'Lil Uzi Vert', 'intl', 'hiphop', 1650201274, 2022),
+  V("Creepin'", 'Metro Boomin, The Weeknd & 21 Savage', 'intl', 'hiphop', 1657584259, 2022),
+  V('Calling', 'Metro Boomin, Swae Lee & NAV', 'intl', 'hiphop', 1690685617, 2023),
+  V('Am I Dreaming', 'Metro Boomin, A$AP Rocky & Roisee', 'intl', 'hiphop', 1690685353, 2023),
+  V('500lbs', 'Lil Tecca', 'intl', 'hiphop', 1697372045, 2023),
+  V('No Idea', 'Don Toliver', 'intl', 'hiphop', 1502319171, 2020),
+  V('Rich Flex', 'Drake & 21 Savage', 'intl', 'hiphop', 1653012565, 2022),
+  V('Not Like Us', 'Kendrick Lamar', 'intl', 'hiphop', 1781353929, 2024),
+  V('overseas', 'Ken Carson', 'intl', 'hiphop', 1739186207, 2024),
+  V('Timeless', 'The Weeknd & Playboi Carti', 'intl', 'hiphop', 1770393194, 2024),
+  V('Miss The Rage', 'Trippie Redd & Playboi Carti', 'intl', 'hiphop', 1711601134, 2021),
+  V('BAND4BAND', 'Central Cee & Lil Baby', 'intl', 'hiphop', 1749412138, 2024),
+];
+
+/** Songs already in the catalogue above that are also TikTok / teen hits. */
+const ALSO_TIKTOK = new Set<number>([
+  1793089546, // ทรงอย่างแบด
+  1792752632, // ฝนตกไหม
+  1829232175, // ลงใจ
+  1792755131, // ถ้าเราเจอกันอีก
+  1792753812, // เพื่อนเล่น ไม่เล่นเพื่อน
+  1793013554, // นะหน้าทอง
+  1319442143, // คุกกี้เสี่ยงทาย
+  1830150038, // ก่อนฤดูฝน
+  948365566, // ใจความสำคัญ
+  1792756076, // ภาพจำ
+  1836152468, // ทักครับ
+  1776762387, // ดาวหางฮัลเลย์
+  1793377106, // ไม่เคย
+  1584313399, // Lalisa
+  1584313400, // Money
+  1698404904, // Rockstar
+  1627575419, // Dynamite
+  1627575769, // Butter
+  1635469851, // Hype Boy
+  1657231962, // Ditto
+  1616804152, // Love Dive
+  1639063352, // Pink Venom
+  1519364407, // How You Like That
+  170147030, // JUMP
+  1682502298, // ANTIFRAGILE
+  1567326688, // Next Level
+  1456313177, // Old Town Road
+  1486465101, // Say So
+  1577637152, // Kiss Me More
+  1475930045, // Dance Monkey
+  1560735480, // drivers license
+  1560735856, // good 4 u
+  1552269073, // Levitating
+  1574968888, // STAY
+  1606896972, // Heat Waves
+  1615585008, // As It Was
+  1468058171, // Cruel Summer
+  1485802967, // Watermelon Sugar
+  1505683988, // Blinding Lights
+  1744253558, // Espresso
+  1762656732, // Die With A Smile
+  1771105935, // APT.
+  1800281048, // like JENNIE
+  1692686518, // Super Shy
+  1762365714, // Cupid
+  1734500896, // Magnetic
+  1702906535, // Flowers
+  1706942560, // greedy
+  1694768031, // vampire
+  1739659142, // BIRDS OF A FEATHER
+  1724488124, // Beautiful Things
+  1804419953, // Ordinary
+  1819377511, // Manchild
+  1657869393, // Kill Bill
+  1691699836, // Lose Control
+  1811448568, // A Bar Song (Tipsy)
+  1844797799, // นครดารา
+  1802203640, // STUNNER
+  1684982165, // แค่เธอ (Why Don't You Stay)
+  1829905640, // ที่คั่นหนังสือ
+  1861522255, // ลบไม่ได้ช่วยให้ลืม
+]);
+
+export const SONGS: readonly Song[] = [
+  ...CATALOGUE.map((s) => (ALSO_TIKTOK.has(s.itunes) ? { ...s, tiktok: true } : s)),
+  ...TIKTOK,
+];
+
 /** Songs matching a language and a genre (see songCategories.ts). */
 export function songsIn(lang: SongLang, genre: SongGenre): Song[] {
-  return SONGS.filter((s) => (lang === 'mix' || s.lang === lang) && (genre === 'all' || s.genre === genre));
+  return SONGS.filter(
+    (s) =>
+      (lang === 'mix' || s.lang === lang) &&
+      (genre === 'all' || (genre === 'tiktok' ? !!s.tiktok : s.genre === genre)),
+  );
 }
 
 /** Enough for a full game without repeats and for four multiple-choice answers. */

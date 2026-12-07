@@ -6,7 +6,8 @@
 export const SONG_LANGS = ['mix', 'th', 'intl'] as const;
 export type SongLang = (typeof SONG_LANGS)[number];
 
-export const SONG_GENRES = ['all', 'pop', 'rock', 'hiphop', 'country', 'kpop'] as const;
+/** 'tiktok' is not a genre of its own: it picks the songs flagged as TikTok / teen hits. */
+export const SONG_GENRES = ['all', 'tiktok', 'pop', 'rock', 'hiphop', 'country', 'kpop'] as const;
 export type SongGenre = (typeof SONG_GENRES)[number];
 
 const opt = (value: string, th: string, en: string) => ({ value, label: { th, en } });
@@ -29,6 +30,7 @@ export const GENRE_SETTING = {
   label: { th: 'แนวเพลง', en: 'Genre' },
   options: [
     opt('all', 'ทุกแนว', 'All'),
+    opt('tiktok', '🔥 ฮิต TikTok วัยรุ่น', '🔥 TikTok hits'),
     opt('pop', 'ป๊อป', 'Pop'),
     opt('rock', 'ร็อก', 'Rock'),
     opt('hiphop', 'ฮิปฮอป / R&B', 'Hip-hop / R&B'),

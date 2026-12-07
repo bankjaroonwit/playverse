@@ -8,8 +8,8 @@ export const wordSearch: GameManifest = {
   emoji: '🔍',
   name: { th: 'ค้นหาคำศัพท์', en: 'Word Search' },
   description: {
-    th: 'หาคำที่ซ่อนอยู่ในตารางตัวอักษร เจอแล้วลากนิ้วผ่านคำนั้น คำไทยหรืออังกฤษตามภาษาที่เลือก เล่นคนเดียวหรือผลัดกันแข่ง',
-    en: 'Find the words hidden in the letter grid and drag across them. Thai or English words follow your language. Solo or take turns.',
+    th: 'หาคำที่ซ่อนอยู่ในตารางตัวอักษร เจอแล้วลากนิ้วผ่านคำนั้น เลือกได้ทั้งคำไทยและคำอังกฤษ เล่นคนเดียวหรือผลัดกันแข่ง',
+    en: 'Find the words hidden in the letter grid and drag across them. Thai or English words. Solo or take turns.',
   },
   category: 'brain',
   modes: {
@@ -21,6 +21,16 @@ export const wordSearch: GameManifest = {
   engine: 'dom',
   assets: { locales: ['th', 'en'] },
   settings: [
+    {
+      id: 'words',
+      label: { th: 'ภาษาของคำ', en: 'Word language' },
+      options: [
+        opt('auto', 'ตามภาษาแอป', 'Same as the app'),
+        opt('th', 'คำไทย', 'Thai words'),
+        opt('en', 'คำอังกฤษ', 'English words'),
+      ],
+      default: 'auto',
+    },
     {
       id: 'size',
       label: { th: 'ขนาดตาราง', en: 'Grid' },

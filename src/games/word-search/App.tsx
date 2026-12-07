@@ -56,8 +56,15 @@ interface Puzzle {
 }
 
 /** Pick a category with enough words that fit, and hide them. */
+/** The "word language" setting; "auto" (and older saved settings) follow the app language. */
+function wordLang(ctx: PlayProps['ctx']): 'th' | 'en' {
+  const v = ctx.settings.words;
+  return v === 'th' || v === 'en' ? v : ctx.locale;
+}
+
 function makePuzzle(ctx: PlayProps['ctx'], size: number, count: number, hard: boolean): Puzzle {
-  const bank = WORDS[ctx.locale];
+  const lang = wordLang(ctx);
+  const bank = WORDS[lang];
   const fits = bank.filter((w) => {
     const n = tiles(w.word).length;
     return n >= 3 && n <= size;
@@ -67,9 +74,9 @@ function makePuzzle(ctx: PlayProps['ctx'], size: number, count: number, hard: bo
   const cats = [...byCat.entries()].filter(([, ws]) => ws.length >= count);
   // Avoid the last few categories (across turns and games) while others are left.
   const recent = new Set(loadRecent(RECENT_KEY));
-  const fresh = cats.filter(([c]) => !recent.has(`${ctx.locale}:${c}`));
+  const fresh = cats.filter(([c]) => !recent.has(`${lang}:${c}`));
   const [category, pool] = ctx.rng.pick(fresh.length ? fresh : cats.length ? cats : [...byCat.entries()]);
-  rememberRecent(RECENT_KEY, [`${ctx.locale}:${category}`], 3);
+  rememberRecent(RECENT_KEY, [`${lang}:${category}`], 3);
   const filler = bank.flatMap((w) => tiles(w.word));
   // Keep only the words that were actually placed (a rare long word may not fit).
   const picked = ctx.rng.shuffle(pool).slice(0, count);
@@ -190,7 +197,7 @@ function Play({ ctx, running, onScore, onEnd }: PlayProps) {
   for (const [i, cells] of Object.entries(found))
     for (const [r, c] of cells) mark.set(`${r},${c}`, MARKS[Number(i) % MARKS.length]!);
   const selected = new Set((sel ? (lineCells(sel.start, sel.end) ?? []) : []).map(([r, c]) => `${r},${c}`));
-  const thai = ctx.locale === 'th';
+  const thai = wordLang(ctx) === 'th';
   const fontSize = (size >= 10 ? 17 : 21) - (thai ? 1 : 0);
 
   return (
