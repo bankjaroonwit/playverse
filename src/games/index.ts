@@ -37,6 +37,7 @@ import { fairSlice } from './fair-slice/manifest';
 import { chess } from './chess/manifest';
 import { poker } from './poker/manifest';
 import { hideSeek } from './hide-seek/manifest';
+import { trueOrFake } from './true-or-fake/manifest';
 import { wordScramble } from './word-scramble/manifest';
 import { wordSearch } from './word-search/manifest';
 
@@ -89,5 +90,6 @@ export const manifests: GameManifest[] = [
   chess,
   poker,
   hideSeek,
+  trueOrFake,
   ...devManifests,
 ];

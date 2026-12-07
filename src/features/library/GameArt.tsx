@@ -959,6 +959,26 @@ const ART: Record<string, ReactNode> = {
       <path d="M139 39 L150 50" stroke={I} strokeWidth={5} strokeLinecap="round" />
     </>
   ),
+  'true-or-fake': (
+    <>
+      <rect x="40" y="10" width="80" height="44" rx="10" fill="#fff8e7" {...W} />
+      <text x="80" y="40" textAnchor="middle" fontSize="26" fontWeight="bold" fill={I}>
+        ?!
+      </text>
+      <path d="M70 54 L78 64 L86 54" fill="#fff8e7" {...W} />
+      <rect x="14" y="62" width="58" height="26" rx="9" fill="#2a9d55" {...W} />
+      <path
+        d="M32 75 L39 81 L52 68"
+        fill="none"
+        stroke="#fff"
+        strokeWidth={5}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect x="88" y="62" width="58" height="26" rx="9" fill="#e63946" {...W} />
+      <path d="M109 68 L125 82 M125 68 L109 82" stroke="#fff" strokeWidth={5} strokeLinecap="round" />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

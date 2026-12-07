@@ -45,6 +45,7 @@ const COVER: Record<string, string> = {
   chess: '#e9d5ff',
   poker: '#bbf7d0',
   'hide-seek': '#c7d2fe',
+  'true-or-fake': '#bbf7d0',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {
