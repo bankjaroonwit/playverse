@@ -1,6 +1,7 @@
 /**
- * Song catalogue for the music games (579 songs; first 215 checked 2026-12-03, 225
- * added 2026-12-05, 139 TikTok / teen hits added 2026-12-07).
+ * Song catalogue for the music games (680 songs; first 215 checked 2026-12-03, 225
+ * added 2026-12-05, 167 TikTok / teen hits and
+ * 73 Gen Z childhood hits added 2026-12-07).
  *
  * - International: Billboard Year-End Hot 100 top songs, 1980–2025 (2–4 per year),
  *   plus well-known rock, hip-hop / R&B, pop and K-pop hits (year = release year).
@@ -29,6 +30,8 @@ export interface Song {
   year?: number;
   /** A TikTok / teen hit (the "TikTok hits" setting). */
   tiktok?: boolean;
+  /** A hit of 2005–2015, when Gen Z were kids (the "Gen Z childhood" setting). */
+  genz?: boolean;
 }
 
 const S = (
@@ -634,6 +637,35 @@ const TIKTOK: Song[] = [
   V('Timeless', 'The Weeknd & Playboi Carti', 'intl', 'hiphop', 1770393194, 2024),
   V('Miss The Rage', 'Trippie Redd & Playboi Carti', 'intl', 'hiphop', 1711601134, 2021),
   V('BAND4BAND', 'Central Cee & Lil Baby', 'intl', 'hiphop', 1749412138, 2024),
+  // Thai plugg / plugnb scene (Yungtarr, spingy, SURIYA MQT, CDGUNTEE and friends)
+  V('มีร่มให้ยืม', 'Yungtarr', 'th', 'hiphop', 1696590377),
+  V('รบกวนไปไหม', 'Yungtarr', 'th', 'hiphop', 1702129072),
+  V('วิคตอเรีย', 'Yungtarr', 'th', 'hiphop', 6824993194),
+  V('แฟนจ๋า', 'SURIYA MQT & Yungtarr', 'th', 'hiphop', 6823068392),
+  V('บักหำน้อย', 'CDGUNTEE, Sirpoppa & GUYGEEGEE ft. Yungtarr', 'th', 'hiphop', 1834644842),
+  V('PHOM BLONDE', 'spingy, Stickyrice Killah & Yungtarr', 'th', 'hiphop', 1851417595),
+  V('SEE THROUGH', 'spingy ft. YUNGTARR', 'th', 'hiphop', 1826055736),
+  V('MOVE', 'FLUKIE ft. YUNGTARR', 'th', 'hiphop', 1826958029),
+  V('White Goyard', 'AKITO ft. Yungtarr', 'th', 'hiphop', 1816878756),
+  V('นอนก่อนเลย', 'spingy', 'th', 'hiphop', 1772096294),
+  V('Normal Gal', 'spingy ft. Stickyrice Killah', 'th', 'hiphop', 1760410691),
+  V('ในวันที่ไม่มีผม…', 'spingy ft. Stickyrice Killah', 'th', 'hiphop', 1817380419),
+  V('Bleach me', 'spingy', 'th', 'hiphop', 1743232037),
+  V('หนุ่มบ้านนอก', 'SURIYA MQT', 'th', 'hiphop', 1871992798),
+  V('1 OF 1', 'SURIYA MQT', 'th', 'hiphop', 1821195458),
+  V('BU', 'SURIYA MQT & P6ICK', 'th', 'hiphop', 1837335637),
+  V('หนุ่มเมกา', 'P6ICK & SURIYA MQT ft. Sexski', 'th', 'hiphop', 1855833855),
+  V('สวรรค์ นรก', 'P6ICK ft. SUMDONG', 'th', 'hiphop', 1670622978),
+  V('ชิซุกะ', 'CDGUNTEE', 'th', 'hiphop', 1696246454),
+  V('BUTTERFLY', 'CDGUNTEE', 'th', 'hiphop', 1653770750),
+  V('ใจบาง', 'Sirpoppa ft. KS & CDGUNTEE', 'th', 'hiphop', 1440459277),
+  V('ระยะหัวใจ', 'FLUKIE', 'th', 'hiphop', 1610931230),
+  V('CURSE (รักใครไม่เป็น)', 'Z9 ft. 2K & SARAN', 'th', 'hiphop', 1789520073),
+  V('Dara', 'Jayrun', 'th', 'hiphop', 1829897948),
+  V('กอดกัน', 'K6Y ft. LAZYLOXY & Jayrun', 'th', 'hiphop', 1575838223),
+  V('FIRST TIME', 'ELMA$ & YUNGWE1R', 'th', 'hiphop', 1676410589),
+  V('พยากรณ์', 'Skeechy ft. Stickyrice Killah', 'th', 'hiphop', 1651356263),
+  V('ทิ้งระยะห่าง', 'KANDIKEV ft. StickyRice Killah', 'th', 'hiphop', 1522786164),
 ];
 
 /** Songs already in the catalogue above that are also TikTok / teen hits. */
@@ -701,17 +733,150 @@ const ALSO_TIKTOK = new Set<number>([
   1861522255, // ลบไม่ได้ช่วยให้ลืม
 ]);
 
-export const SONGS: readonly Song[] = [
-  ...CATALOGUE.map((s) => (ALSO_TIKTOK.has(s.itunes) ? { ...s, tiktok: true } : s)),
-  ...TIKTOK,
+/** A 2005–2015 hit, when Gen Z were kids (added 2026-12-07). */
+const G = (...args: Parameters<typeof S>): Song => ({ ...S(...args), genz: true });
+
+/** Gen Z childhood hits: Disney, Bieber / 1D era pop, 2nd-gen K-pop and Thai 2005–2015. */
+const GENZ: Song[] = [
+  // Thai
+  G('รักเธอทั้งหมดของหัวใจ', 'Pause', 'th', 'pop', 1021186407),
+  G('ฤดูที่ฉันเหงา', 'Flure', 'th', 'rock', 1291372562),
+  G('ห่างไกลเหลือเกิน', 'บอย โกสิยพงษ์ ft. ป๊อด โมเดิร์นด็อก', 'th', 'pop', 1289328447),
+  G('ทนไม่ไหว', 'Big Ass', 'th', 'pop', 1792749653),
+  G('เสียดาย', 'Bodyslam', 'th', 'rock', 1793191488),
+  G('ใจ...กลางเมือง', 'Labanoon', 'th', 'pop', 1793245551),
+  G('ยิ่งรู้ยิ่งไม่เข้าใจ', 'Bodyslam', 'th', 'pop', 1792753332),
+  G('ปล่อย', 'ป๊อบ ปองกูล', 'th', 'pop', 1792748127),
+  G('เหนื่อยไหมหัวใจ', 'Retrospect', 'th', 'pop', 1793143261),
+  G('ใครคนนั้น', 'Bedroom Audio', 'th', 'pop', 1685270865),
+  // International / K-pop / Disney
+  G('Baby', 'Justin Bieber ft. Ludacris', 'intl', 'pop', 1440803626, 2010),
+  G('One Time', 'Justin Bieber', 'intl', 'pop', 1440802986, 2009),
+  G('Never Say Never', 'Justin Bieber', 'intl', 'pop', 1440802980, 2010),
+  G('Boyfriend', 'Justin Bieber', 'intl', 'pop', 1440650857, 2012),
+  G('What Do You Mean?', 'Justin Bieber', 'intl', 'pop', 1440829606, 2015),
+  G('What Makes You Beautiful', 'One Direction', 'intl', 'pop', 505055781, 2011),
+  G('Story of My Life', 'One Direction', 'intl', 'pop', 695318302, 2013),
+  G('Best Song Ever', 'One Direction', 'intl', 'pop', 695318301, 2013),
+  G('Party in the U.S.A.', 'Miley Cyrus', 'intl', 'pop', 1445007713, 2009),
+  G('Wrecking Ball', 'Miley Cyrus', 'intl', 'pop', 904438781, 2013),
+  G('The Climb', 'Miley Cyrus', 'intl', 'pop', 1440632860, 2009),
+  G('The Best of Both Worlds', 'Hannah Montana', 'intl', 'pop', 1440778789, 2006),
+  G("Nobody's Perfect", 'Hannah Montana', 'intl', 'pop', 1549934929, 2007),
+  G("We're All In This Together", 'High School Musical Cast', 'intl', 'pop', 1440747354, 2006),
+  G('This Is Me', 'Demi Lovato & Joe Jonas', 'intl', 'pop', 1440657006, 2008),
+  G('Let It Go', 'Idina Menzel', 'intl', 'pop', 1440618281, 2013),
+  G('Do You Want to Build a Snowman?', 'Frozen Cast', 'intl', 'pop', 1440825499, 2013),
+  G('Love You Like a Love Song', 'Selena Gomez & The Scene', 'intl', 'pop', 1440619218, 2011),
+  G('Naturally', 'Selena Gomez & The Scene', 'intl', 'pop', 1440638661, 2009),
+  G('Girlfriend', 'Avril Lavigne', 'intl', 'pop', 356980430, 2007),
+  G('What the Hell', 'Avril Lavigne', 'intl', 'pop', 532458095, 2011),
+  G('Hot N Cold', 'Katy Perry', 'intl', 'pop', 715733797, 2008),
+  G('Teenage Dream', 'Katy Perry', 'intl', 'pop', 1013032937, 2010),
+  G('Last Friday Night (T.G.I.F.)', 'Katy Perry', 'intl', 'pop', 716341130, 2011),
+  G('Just Dance', "Lady Gaga ft. Colby O'Donis", 'intl', 'pop', 1476727861, 2008),
+  G('Telephone', 'Lady Gaga ft. Beyoncé', 'intl', 'pop', 1476727675, 2010),
+  G('Born This Way', 'Lady Gaga', 'intl', 'pop', 1440824264, 2011),
+  G("Wavin' Flag", "K'naan", 'intl', 'pop', 1442772599, 2010),
+  G('Whatcha Say', 'Jason Derulo', 'intl', 'pop', 353554372, 2009),
+  G("Ridin' Solo", 'Jason Derulo', 'intl', 'pop', 1524097129, 2010),
+  G('Like a G6', 'Far East Movement', 'intl', 'hiphop', 1443121533, 2010),
+  G('Airplanes', 'B.o.B ft. Hayley Williams', 'intl', 'hiphop', 367377663, 2010),
+  G("Nothin' on You", 'B.o.B ft. Bruno Mars', 'intl', 'hiphop', 367377661, 2010),
+  G('Price Tag', 'Jessie J ft. B.o.B', 'intl', 'pop', 1440719543, 2011),
+  G('The Lazy Song', 'Bruno Mars', 'intl', 'pop', 578054247, 2011),
+  G('Only Girl (In the World)', 'Rihanna', 'intl', 'pop', 1440808179, 2010),
+  G('We Found Love', 'Rihanna ft. Calvin Harris', 'intl', 'pop', 1443062143, 2011),
+  G('Give Me Everything', 'Pitbull ft. Ne-Yo, Afrojack & Nayer', 'intl', 'hiphop', 443232565, 2011),
+  G('Timber', 'Pitbull ft. Kesha', 'intl', 'hiphop', 721686248, 2013),
+  G('Good Feeling', 'Flo Rida', 'intl', 'hiphop', 631801054, 2011),
+  G('Whistle', 'Flo Rida', 'intl', 'hiphop', 631801049, 2012),
+  G('Titanium', 'David Guetta ft. Sia', 'intl', 'pop', 726390516, 2011),
+  G('The Fox (What Does the Fox Say?)', 'Ylvis', 'intl', 'pop', 690233856, 2013),
+  G('Lean On', 'Major Lazer & DJ Snake ft. MØ', 'intl', 'pop', 1694819214, 2015),
+  G('Shut Up and Dance', 'WALK THE MOON', 'intl', 'rock', 961298418, 2015),
+  G('Watch Me (Whip / Nae Nae)', 'Silentó', 'intl', 'hiphop', 1445036897, 2015),
+  G('You Belong with Me', 'Taylor Swift', 'intl', 'country', 1440670795, 2009),
+  G('Love Me Like You Do', 'Ellie Goulding', 'intl', 'pop', 1442846232, 2015),
+  G('Pumped Up Kicks', 'Foster the People', 'intl', 'rock', 435761212, 2011),
+  G('Animals', 'Maroon 5', 'intl', 'pop', 1422651844, 2014),
+  G('Genie', "Girls' Generation", 'intl', 'kpop', 1440660437, 2009),
+  G('Nobody', 'Wonder Girls', 'intl', 'kpop', 1699171680, 2008),
+  G('Tell Me', 'Wonder Girls', 'intl', 'kpop', 1698697000, 2007),
+  G('I Am the Best', '2NE1', 'intl', 'kpop', 1445168940, 2011),
+  G('Fire', '2NE1', 'intl', 'kpop', 1339060468, 2009),
+  G('Sorry, Sorry', 'Super Junior', 'intl', 'kpop', 854890251, 2009),
+  G('Mr. Simple', 'Super Junior', 'intl', 'kpop', 854896138, 2011),
+  G('Haru Haru', 'BIGBANG', 'intl', 'kpop', 1346470976, 2008),
+  G('Ring Ding Dong', 'SHINee', 'intl', 'kpop', 854916106, 2009),
+  G('Roly-Poly', 'T-ara', 'intl', 'kpop', 1804698378, 2011),
+  G('Bad Girl Good Girl', 'miss A', 'intl', 'kpop', 1698413099, 2010),
+  G('Overdose', 'EXO-K', 'intl', 'kpop', 874164828, 2014),
+  G('Like Ooh-Ahh', 'TWICE', 'intl', 'kpop', 1555401293, 2015),
 ];
+
+/** Thai songs already in the catalogue that were hits in 2005–2015 (Thai songs carry no year). */
+const ALSO_GENZ = new Set<number>([
+  1792747897, // ซ่อนกลิ่น
+  1792752842, // ความเชื่อ
+  1792752835, // ยาพิษ
+  1793624673, // เรือเล็กควรออกจากฝั่ง
+  1792749728, // ขอบฟ้า
+  1792752792, // คราม
+  1021308253, // งมงาย
+  1792753218, // เล่นของสูง
+  1792753494, // ปากดี
+  1793129966, // สิ่งของ
+  1685271016, // ไม่บอกเธอ
+  1793458397, // ไกลแค่ไหน คือ ใกล้
+  1793075510, // คำถามซึ่งไร้คนตอบ
+  1792752169, // คู่ชีวิต
+  1219179091, // เวลาเธอยิ้ม
+  1793309811, // แพ้ทาง
+  1792753950, // ภูมิแพ้กรุงเทพ
+  1793330679, // ขอใจเธอแลกเบอร์โทร
+  1793455056, // คาเฟอีน
+  1793075504, // เรื่องที่ขอ
+  1793074289, // ไม่อยู่ในชีวิตแต่อยู่ในหัวใจ
+  555751316, // ทุกอย่าง
+  6763197200, // ฉันมาบอกว่า
+  1792747349, // สลักจิต
+  1793075235, // แตกต่างเหมือนกัน
+  1792753461, // ขอบคุณที่รักกัน
+  1793089143, // หลับข้ามวัน
+  1792747922, // ไม่เดียงสา
+  1792752798, // แสงสุดท้าย
+  1793624677, // ชีวิตยังคงสวยงาม
+  1792752838, // ความรักทำให้คนตาบอด
+  1793128005, // ไม่ใช่แฟนทำแทนไม่ได้
+  1793210176, // ซังได้ซังแล้ว
+  1793073611, // คำยินดี
+  1793467411, // ตรงนั้นคือหน้าที่ ตรงนี้คือหัวใจ
+  1793010582, // กอด
+]);
+
+export const SONGS: readonly Song[] = [
+  ...CATALOGUE.map((s) => ({
+    ...s,
+    ...(ALSO_TIKTOK.has(s.itunes) ? { tiktok: true } : {}),
+    ...(ALSO_GENZ.has(s.itunes) ? { genz: true } : {}),
+  })),
+  ...TIKTOK,
+  ...GENZ,
+];
+
+/** A Gen Z childhood hit: flagged, or an international chart hit of 2005–2015. */
+export function isGenZ(s: Song): boolean {
+  return !!s.genz || (s.year !== undefined && s.year >= 2005 && s.year <= 2015);
+}
 
 /** Songs matching a language and a genre (see songCategories.ts). */
 export function songsIn(lang: SongLang, genre: SongGenre): Song[] {
   return SONGS.filter(
     (s) =>
       (lang === 'mix' || s.lang === lang) &&
-      (genre === 'all' || (genre === 'tiktok' ? !!s.tiktok : s.genre === genre)),
+      (genre === 'all' ||
+        (genre === 'tiktok' ? !!s.tiktok : genre === 'genz' ? isGenZ(s) : s.genre === genre)),
   );
 }
 

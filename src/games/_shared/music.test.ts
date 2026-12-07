@@ -146,6 +146,8 @@ describe('song language and genre', () => {
     for (const s of SONGS) expect(SONG_GENRES).toContain(s.genre);
     expect(songsIn('th', 'tiktok').length).toBeGreaterThanOrEqual(MIN_POOL);
     expect(songsIn('intl', 'tiktok').length).toBeGreaterThanOrEqual(60);
+    expect(songsIn('th', 'genz').length).toBeGreaterThanOrEqual(MIN_POOL);
+    expect(songsIn('intl', 'genz').length).toBeGreaterThanOrEqual(100);
     const main = [
       ['th', 'pop'],
       ['th', 'rock'],
