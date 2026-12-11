@@ -10,6 +10,18 @@ import { router } from './app/router';
 import { startAppAudio } from './app/appAudio';
 import { bootstrap } from './app/bootstrap';
 
+// After a deploy, a page that was already open still points at the old build's
+// chunk files, which no longer exist, so every game and lazy page fails to load.
+// Reload once to pick up the new build (at most once a minute, to avoid a loop).
+window.addEventListener('vite:preloadError', (event) => {
+  const KEY = 'playverse:chunk-reload';
+  const last = Number(sessionStorage.getItem(KEY) ?? 0);
+  if (Date.now() - last < 60_000) return;
+  event.preventDefault();
+  sessionStorage.setItem(KEY, String(Date.now()));
+  window.location.reload();
+});
+
 bootstrap();
 // Intro jingle, menu clicks and menu music (audio unlocks on the first tap).
 startAppAudio(
