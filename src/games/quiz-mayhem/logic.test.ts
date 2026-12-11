@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/core/services';
-import { QUESTIONS } from './content/questions';
-import { BASE_POINTS, SPEED_BONUS, buildResult, choiceOrders, pickQuestions, scoreAnswer } from './logic';
+import { CATEGORIES, QUESTIONS } from './content/questions';
+import {
+  BASE_POINTS,
+  SPEED_BONUS,
+  buildResult,
+  choiceOrders,
+  filterBank,
+  pickQuestions,
+  scoreAnswer,
+} from './logic';
 
 describe('content pack', () => {
   it('has unique ids, four parallel choices and a valid answer in both languages', () => {
@@ -16,7 +24,25 @@ describe('content pack', () => {
       expect(new Set(q.choices.th).size).toBe(4);
       expect(new Set(q.choices.en).size).toBe(4);
       expect([0, 1, 2, 3]).toContain(q.answer);
+      expect(CATEGORIES).toContain(q.category);
     }
+  });
+
+  it('has plenty of deep questions in every category', () => {
+    for (const c of CATEGORIES) {
+      expect(QUESTIONS.filter((q) => q.category === c && q.level === 'deep').length).toBeGreaterThanOrEqual(
+        20,
+      );
+    }
+  });
+
+  it('filters by category and level, topping up from the category when short', () => {
+    const deepSci = filterBank(QUESTIONS, 'science', 'deep', 10);
+    expect(deepSci.every((q) => q.category === 'science' && q.level === 'deep')).toBe(true);
+    const easyTech = filterBank(QUESTIONS, 'tech', 'easy', 10);
+    expect(easyTech.length).toBeGreaterThanOrEqual(10);
+    expect(easyTech.every((q) => q.category === 'tech')).toBe(true);
+    expect(filterBank(QUESTIONS, 'all', 'mix', 10)).toHaveLength(QUESTIONS.length);
   });
 });
 

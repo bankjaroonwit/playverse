@@ -12,6 +12,25 @@ export const BLACKOUT_MS = 3000;
 /** Questions asked in recent games are remembered so they don't come back soon. */
 export const RECENT_CAP = 150;
 
+/**
+ * The questions a game draws from, by the "category" and "level" settings
+ * ('all' / 'mix' mean no filter). If the chosen level has fewer questions in that
+ * category than the game needs, the rest of the category tops it up so a game is
+ * never cut short.
+ */
+export function filterBank(
+  bank: readonly Question[],
+  category: string,
+  level: string,
+  count: number,
+): Question[] {
+  const inCategory = category === 'all' ? [...bank] : bank.filter((q) => q.category === category);
+  if (level !== 'easy' && level !== 'deep') return inCategory;
+  const atLevel = inCategory.filter((q) => q.level === level);
+  if (atLevel.length >= count) return atLevel;
+  return [...atLevel, ...inCategory.filter((q) => q.level !== level)];
+}
+
 export function pickQuestions(
   rng: SeededRng,
   bank: readonly Question[],

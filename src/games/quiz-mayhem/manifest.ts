@@ -7,8 +7,8 @@ export const quizMayhem: GameManifest = {
   emoji: '🧠',
   name: { th: 'ตอบคำถามแข่งกัน', en: 'Quiz Battle' },
   description: {
-    th: 'ควิซจับเวลา ตอบถูกและเร็วได้คะแนนมาก เล่นพร้อมกันบนจอเดียว (คนละโซน) หรือผลัดกันตอบลับ พร้อมตัวป่วนสลับคำตอบและคำถามหาย',
-    en: 'Timed quiz — fast correct answers score more. Play at once on one screen (one zone each) or answer secretly in turns, with chaos modifiers.',
+    th: 'ควิซจับเวลา เลือกหมวดได้ 12 หมวด มีคำถามลึกๆ ให้คิดหนัก ตอบถูกและเร็วได้คะแนนมาก เล่นพร้อมกันบนจอเดียว (คนละโซน) หรือผลัดกันตอบลับ พร้อมตัวป่วนสลับคำตอบและคำถามหาย',
+    en: 'Timed quiz in 12 categories, with deep questions to chew on — fast correct answers score more. Play at once on one screen (one zone each) or answer secretly in turns, with chaos modifiers.',
   },
   category: 'party',
   modes: {
@@ -22,6 +22,36 @@ export const quizMayhem: GameManifest = {
   assets: { locales: ['th', 'en'] },
   settings: [
     {
+      id: 'category',
+      label: { th: 'หมวดคำถาม', en: 'Category' },
+      options: [
+        opt('all', '🎲 ทุกหมวด', '🎲 All'),
+        opt('science', '🔬 วิทยาศาสตร์', '🔬 Science'),
+        opt('nature', '🐙 ธรรมชาติและสัตว์', '🐙 Nature'),
+        opt('world', '🌍 ภูมิศาสตร์โลก', '🌍 World'),
+        opt('thai', '🐘 ประเทศไทย', '🐘 Thailand'),
+        opt('history', '🏛️ ประวัติศาสตร์', '🏛️ History'),
+        opt('math', '🧮 คณิตและตรรกะ', '🧮 Maths & logic'),
+        opt('food', '🍜 อาหาร', '🍜 Food'),
+        opt('sports', '⚽ กีฬา', '⚽ Sports'),
+        opt('tech', '💻 เทคโนโลยี', '💻 Tech'),
+        opt('arts', '🎨 ศิลปะและดนตรี', '🎨 Arts & music'),
+        opt('body', '🫀 ร่างกายมนุษย์', '🫀 Human body'),
+        opt('everyday', '🧩 ปริศนาและรอบตัว', '🧩 Riddles & everyday'),
+      ],
+      default: 'all',
+    },
+    {
+      id: 'level',
+      label: { th: 'ระดับคำถาม', en: 'Difficulty' },
+      options: [
+        opt('deep', '🔥 ลึก (ยาก)', '🔥 Deep (hard)'),
+        opt('mix', 'ผสม', 'Mixed'),
+        opt('easy', 'ง่าย (เหมาะกับเด็ก)', 'Easy (kid friendly)'),
+      ],
+      default: 'deep',
+    },
+    {
       id: 'questions',
       label: { th: 'จำนวนข้อ', en: 'Questions' },
       options: [opt('5', '5 ข้อ', '5'), opt('10', '10 ข้อ', '10'), opt('15', '15 ข้อ', '15')],
@@ -30,8 +60,13 @@ export const quizMayhem: GameManifest = {
     {
       id: 'time',
       label: { th: 'เวลาต่อข้อ', en: 'Time per question' },
-      options: [opt('10', '10 วินาที', '10 s'), opt('15', '15 วินาที', '15 s'), opt('20', '20 วินาที', '20 s')],
-      default: '15',
+      options: [
+        opt('10', '10 วินาที', '10 s'),
+        opt('15', '15 วินาที', '15 s'),
+        opt('20', '20 วินาที', '20 s'),
+        opt('30', '30 วินาที', '30 s'),
+      ],
+      default: '20',
     },
   ],
   modifiers: [

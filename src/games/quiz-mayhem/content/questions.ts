@@ -1,3 +1,4 @@
+import { DEEP } from './deep';
 import { PACK2, type Row } from './pack2';
 
 /**
@@ -5,8 +6,24 @@ import { PACK2, type Row } from './pack2';
  * `answer` is the index of the correct choice in BOTH languages (choices are parallel).
  * The game shuffles choice order at runtime, so the correct answer is often listed first here.
  */
-export type QuestionCategory =
-  'science' | 'nature' | 'world' | 'math' | 'everyday' | 'thai' | 'food' | 'sports';
+export const CATEGORIES = [
+  'science',
+  'nature',
+  'world',
+  'thai',
+  'history',
+  'math',
+  'food',
+  'sports',
+  'tech',
+  'arts',
+  'body',
+  'everyday',
+] as const;
+export type QuestionCategory = (typeof CATEGORIES)[number];
+
+/** easy = the family pack; deep = harder questions (content/deep.ts). */
+export type QuestionLevel = 'easy' | 'deep';
 
 export interface Question {
   id: string;
@@ -14,6 +31,7 @@ export interface Question {
   q: { th: string; en: string };
   choices: { th: [string, string, string, string]; en: [string, string, string, string] };
   answer: 0 | 1 | 2 | 3;
+  level: QuestionLevel;
 }
 
 const Q = (
@@ -24,7 +42,14 @@ const Q = (
   choicesTh: Question['choices']['th'],
   choicesEn: Question['choices']['en'],
   answer: Question['answer'] = 0,
-): Question => ({ id, category, q: { th, en }, choices: { th: choicesTh, en: choicesEn }, answer });
+): Question => ({
+  id,
+  category,
+  q: { th, en },
+  choices: { th: choicesTh, en: choicesEn },
+  answer,
+  level: 'easy',
+});
 
 const PACK1: Question[] = [
   // Science
@@ -451,5 +476,9 @@ const split4 = (s: string) => s.split('|') as [string, string, string, string];
 const fromRow = ([id, category, th, en, cth, cen]: Row): Question =>
   Q(id, category as QuestionCategory, th, en, split4(cth), split4(cen));
 
-/** All questions: pack v1 + pack v2. */
-export const QUESTIONS: Question[] = [...PACK1, ...PACK2.map(fromRow)];
+/** All questions: pack v1 + pack v2 (easy) and the deep pack. */
+export const QUESTIONS: Question[] = [
+  ...PACK1,
+  ...PACK2.map(fromRow),
+  ...DEEP.map((row) => ({ ...fromRow(row), level: 'deep' as const })),
+];

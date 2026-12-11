@@ -41,6 +41,22 @@ export const TEXT = {
   },
 } as const;
 
+/** Small chip shown above each question. */
+export const CATEGORY_CHIP: Record<string, { emoji: string; th: string; en: string }> = {
+  science: { emoji: '🔬', th: 'วิทยาศาสตร์', en: 'Science' },
+  nature: { emoji: '🐙', th: 'ธรรมชาติ', en: 'Nature' },
+  world: { emoji: '🌍', th: 'โลก', en: 'World' },
+  thai: { emoji: '🐘', th: 'ประเทศไทย', en: 'Thailand' },
+  history: { emoji: '🏛️', th: 'ประวัติศาสตร์', en: 'History' },
+  math: { emoji: '🧮', th: 'คณิต', en: 'Maths' },
+  food: { emoji: '🍜', th: 'อาหาร', en: 'Food' },
+  sports: { emoji: '⚽', th: 'กีฬา', en: 'Sports' },
+  tech: { emoji: '💻', th: 'เทคโนโลยี', en: 'Tech' },
+  arts: { emoji: '🎨', th: 'ศิลปะ', en: 'Arts' },
+  body: { emoji: '🫀', th: 'ร่างกาย', en: 'Body' },
+  everyday: { emoji: '🧩', th: 'ปริศนา', en: 'Riddles' },
+};
+
 /** Answer slots: colour + shape, so colour is never the only cue. */
 export const SLOTS = [
   { color: '#e63946', shape: '▲' },

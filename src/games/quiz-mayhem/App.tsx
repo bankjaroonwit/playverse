@@ -6,9 +6,17 @@ import type { GameAppProps } from '../_shared/react';
 import { loadRecent, rememberRecent } from '../_shared/recent';
 import { ZoneBox } from '../_shared/ZoneBox';
 import { QUESTIONS } from './content/questions';
-import { BLACKOUT_MS, RECENT_CAP, buildResult, choiceOrders, pickQuestions, scoreAnswer } from './logic';
+import {
+  BLACKOUT_MS,
+  RECENT_CAP,
+  buildResult,
+  choiceOrders,
+  filterBank,
+  pickQuestions,
+  scoreAnswer,
+} from './logic';
 
-import { SLOTS, TEXT } from './text';
+import { CATEGORY_CHIP, SLOTS, TEXT } from './text';
 
 const RECENT_KEY = 'quiz-mayhem';
 
@@ -32,7 +40,7 @@ export function QuizMayhem({ ctx, life }: GameAppProps) {
   const t = TEXT[ctx.locale];
   const passAndPlay = ctx.mode === 'passAndPlay';
   const count = Number(ctx.settings.questions ?? '10');
-  const limitMs = Number(ctx.settings.time ?? '15') * 1000;
+  const limitMs = Number(ctx.settings.time ?? '20') * 1000;
   const mods = {
     shuffle: ctx.modifiers.includes('shuffle'),
     blackout: ctx.modifiers.includes('blackout'),
@@ -43,7 +51,8 @@ export function QuizMayhem({ ctx, life }: GameAppProps) {
 
   // Fixed for the whole game (and identical for every player in pass & play).
   const [plan] = useState(() => {
-    const questions = pickQuestions(ctx.rng, QUESTIONS, count, loadRecent(RECENT_KEY));
+    const bank = filterBank(QUESTIONS, ctx.settings.category ?? 'all', ctx.settings.level ?? 'deep', count);
+    const questions = pickQuestions(ctx.rng, bank, count, loadRecent(RECENT_KEY));
     rememberRecent(
       RECENT_KEY,
       questions.map((q) => q.id),
@@ -319,7 +328,26 @@ export function QuizMayhem({ ctx, life }: GameAppProps) {
                 }}
               >
                 <span style={{ fontFamily: 'Mitr, Kanit, sans-serif', color: p.color.hex }}>{p.name}</span>
-                {started && stage.kind !== 'handoff' && <span>{t.question(qIndex + 1, total)}</span>}
+                {started && stage.kind !== 'handoff' && (
+                  <span>
+                    {t.question(qIndex + 1, total)}
+                    {CATEGORY_CHIP[question.category] && (
+                      <span
+                        style={{
+                          marginLeft: 6,
+                          padding: '1px 8px',
+                          borderRadius: 999,
+                          background: '#f1ecff',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {CATEGORY_CHIP[question.category]!.emoji}{' '}
+                        {CATEGORY_CHIP[question.category]![ctx.locale]}
+                        {question.level === 'deep' ? ' 🔥' : ''}
+                      </span>
+                    )}
+                  </span>
+                )}
                 <span>
                   <span style={{ color: '#2a9d55' }}>✓ {t.correct(correct[p.id] ?? 0)}</span> · {t.total}{' '}
                   {totals[p.id] ?? 0}
