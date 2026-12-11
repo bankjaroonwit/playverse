@@ -979,6 +979,33 @@ const ART: Record<string, ReactNode> = {
       <path d="M109 68 L125 82 M125 68 L109 82" stroke="#fff" strokeWidth={5} strokeLinecap="round" />
     </>
   ),
+  'flash-number': (
+    <>
+      <rect x="30" y="12" width="100" height="58" rx="10" fill="#1f1a33" {...W} />
+      <text
+        x="80"
+        y="52"
+        textAnchor="middle"
+        fontSize="28"
+        fontWeight="bold"
+        fill="#fffdf5"
+        letterSpacing="2"
+      >
+        4709
+      </text>
+      <path
+        d="M118 6 L104 30 H114 L100 54"
+        fill="none"
+        stroke="#ffc93c"
+        strokeWidth={5}
+        strokeLinejoin="round"
+      />
+      <circle cx="56" cy="82" r="9" fill="#fff" {...W} />
+      <circle cx="58" cy="82" r="4" fill={I} />
+      <circle cx="104" cy="82" r="9" fill="#fff" {...W} />
+      <circle cx="106" cy="82" r="4" fill={I} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

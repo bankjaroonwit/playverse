@@ -46,6 +46,7 @@ const COVER: Record<string, string> = {
   poker: '#bbf7d0',
   'hide-seek': '#c7d2fe',
   'true-or-fake': '#bbf7d0',
+  'flash-number': '#fde68a',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {
