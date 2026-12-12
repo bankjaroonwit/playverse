@@ -1006,6 +1006,22 @@ const ART: Record<string, ReactNode> = {
       <circle cx="106" cy="82" r="4" fill={I} />
     </>
   ),
+  'mix-right': (
+    <>
+      <ellipse cx="80" cy="64" rx="44" ry="30" fill="#c9ccd6" {...W} />
+      <ellipse cx="80" cy="60" rx="34" ry="21" fill="#f2efe8" stroke={I} strokeWidth={2} />
+      <circle cx="68" cy="58" r="10" fill="#3f6fce" />
+      <circle cx="88" cy="56" r="11" fill="#f6e135" />
+      <circle cx="80" cy="66" r="7" fill="#fafafa" />
+      <path d="M62 60 Q80 44 98 60" fill="none" stroke="#558948" strokeWidth={5} strokeLinecap="round" />
+      <rect x="18" y="12" width="40" height="22" rx="6" fill="#558948" {...W} />
+      <text x="38" y="28" textAnchor="middle" fontSize="11" fontWeight="bold" fill="#fff">
+        98%
+      </text>
+      <path d="M122 10 L130 38" stroke={I} strokeWidth={4} strokeLinecap="round" />
+      <path d="M126 36 Q133 46 128 54 Q120 50 124 38 Z" fill="#e74b76" {...W} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
