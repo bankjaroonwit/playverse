@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { makeAttemptsApp, type PlayProps } from '../_shared/AttemptRunner';
 import { useLatest } from '../_shared/hooks';
+import { loadRecent, rememberRecent } from '../_shared/recent';
 import type { GameAppProps } from '../_shared/react';
 import { GEO, PaintSim } from './sim';
 import {
@@ -110,12 +111,21 @@ const CSS = `
 .mr-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: none !important; }
 `;
 
+const RECENT_KEY = 'mix-right.names';
+const RECENT_CAP = 80;
+
 /** Everyone in a game chases the same colours: the set is made once per game. */
 const TARGETS = new WeakMap<object, Target[]>();
 function targetsFor(ctx: PlayProps['ctx'], count: number): Target[] {
   let t = TARGETS.get(ctx);
   if (!t) {
-    t = makeTargets(ctx.rng, count);
+    // Colour names from recent games are avoided so the same ones don't keep coming back.
+    t = makeTargets(ctx.rng, count, loadRecent(RECENT_KEY));
+    rememberRecent(
+      RECENT_KEY,
+      t.map((x) => x.name.th),
+      RECENT_CAP,
+    );
     TARGETS.set(ctx, t);
   }
   return t;
@@ -184,12 +194,7 @@ function Play({ ctx, running, onScore, onEnd }: PlayProps) {
     const flow = flowFactor();
     // Paint lands under its nozzle, somewhere along the depth of the bucket.
     const sx = nozzleX(order.indexOf(id));
-    sim.startPour(
-      sx,
-      sx - GEO.CX + ctx.rng.range(-4, 4),
-      ctx.rng.range(-GEO.PR * 0.5, GEO.PR * 0.5),
-      paintColor(id),
-    );
+    sim.startPour(sx, sx - GEO.CX + ctx.rng.range(-4, 4), ctx.rng.range(-GEO.PR * 0.5, GEO.PR * 0.5), id);
     const ml = TAP_ML * flow;
     sim.addPaint(ml);
     sim.tapKick();

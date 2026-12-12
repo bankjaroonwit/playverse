@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/core/services';
+import { COLOR_NAMES } from './names';
 import {
   EMPTY,
   deltaE2000,
@@ -10,6 +11,7 @@ import {
   mixColor,
   paintColor,
   pointsFor,
+  shadeOf,
   starsFor,
   toLab,
   type Amounts,
@@ -79,15 +81,45 @@ describe('scoring', () => {
 });
 
 describe('targets', () => {
-  it('makes distinct, named, reproducible targets', () => {
-    for (let seed = 1; seed <= 30; seed++) {
-      const t = makeTargets(createRng(seed), 5);
-      expect(t).toHaveLength(5);
-      expect(new Set(t.map((x) => x.name.th)).size).toBe(5);
+  it('makes distinct, correctly named, reproducible targets', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      const t = makeTargets(createRng(seed), 8);
+      expect(t).toHaveLength(8);
+      expect(new Set(t.map((x) => x.name.th)).size).toBe(8);
+      for (const x of t) {
+        const f = familyOf(x.rgb);
+        expect(COLOR_NAMES[f][shadeOf(x.rgb, f)].map(([th]) => th)).toContain(x.name.th);
+      }
       for (let i = 0; i < t.length; i++)
         for (let j = i + 1; j < t.length; j++)
           expect(deltaE2000(t[i]!.rgb, t[j]!.rgb)).toBeGreaterThanOrEqual(15);
     }
     expect(makeTargets(createRng(7), 3)).toEqual(makeTargets(createRng(7), 3));
+  });
+
+  it('spreads targets over every colour group and most names', () => {
+    const families = new Map<string, number>();
+    const names = new Set<string>();
+    for (let seed = 1; seed <= 300; seed++) {
+      for (const t of makeTargets(createRng(seed), 3)) {
+        families.set(familyOf(t.rgb), (families.get(familyOf(t.rgb)) ?? 0) + 1);
+        names.add(t.name.th);
+      }
+    }
+    expect(families.size).toBe(10);
+    for (const n of families.values()) expect(n).toBeGreaterThan(900 * 0.03);
+    expect(names.size).toBeGreaterThan(120);
+    // No group twice in one game while others are left.
+    for (let seed = 1; seed <= 50; seed++) {
+      const fams = makeTargets(createRng(seed), 5).map((t) => familyOf(t.rgb));
+      expect(new Set(fams).size).toBe(5);
+    }
+  });
+
+  it('avoids names from recent games', () => {
+    const recent = makeTargets(createRng(3), 8).map((t) => t.name.th);
+    for (let seed = 10; seed < 30; seed++) {
+      for (const t of makeTargets(createRng(seed), 5, recent)) expect(recent).not.toContain(t.name.th);
+    }
   });
 });

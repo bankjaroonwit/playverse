@@ -1,16 +1,19 @@
-import type { Rgb } from './logic';
+import { EMPTY, PAINT_IDS, mixColor, type PaintId, type Rgb } from './logic';
 
 /**
  * Visual paint physics for the bucket (no game rules here: scores come from logic.ts).
  *
- * - Paint on the surface is a cloud of particles in top-down coordinates around the
- *   bucket centre. New paint spreads out from where it lands and slows down with
- *   viscous drag; later paint in the same pour pushes further, so pools grow.
+ * - Paint on the surface is a small fluid made of particles (top-down coordinates
+ *   around the bucket centre). Neighbouring particles push each other apart, so a
+ *   pour spreads into a puddle that keeps growing, and puddles shove into each other.
+ * - Each particle carries how much of each paint it holds. Where puddles touch, the
+ *   paint diffuses across the boundary, and the colour is worked out with the same
+ *   pigment model as the score, so blue running into yellow turns green right there.
  * - The pour stream accelerates under gravity, so it narrows as it falls (the same
  *   flow through a faster, thinner column). On release its tail falls away.
  * - Impacts throw splash droplets that fly in 3D, fall back and join the surface.
  * - Mixing is a vortex that spins the middle faster than the edge, which stretches
- *   the colours into marbled spirals while they slowly blend into the final colour.
+ *   the colours into marbled spirals while diffusion blends them into one colour.
  * - The bucket rocks on a damped spring, kicked by impacts and by the stirring.
  *
  * Randomness here is cosmetic only, so it uses Math.random.
@@ -30,19 +33,26 @@ export const GEO = {
 
 const GRAVITY = 900; // screen units / s²
 const STREAM_V0 = 60;
-const PARTICLES_PER_ML = 46;
-const MAX_PARTICLES = 2200;
-const DRAG = 3.2; // 1/s, viscous slowdown of spreading paint
-const BASE_RAD = 8.5;
+const PARTICLES_PER_ML = 36;
+const MAX_PARTICLES = 1500;
+/** Interaction range between fluid particles (top-down units). */
+const H = 11;
+const PRESSURE = 1400;
+const DRAG = 2.6; // 1/s, viscous slowdown
+const DIFFUSE = 0.9; // how fast paint creeps across a boundary while pouring (1/s)
+const DRAW_RAD = 8.2;
+const N = PAINT_IDS.length;
 
 interface Particle {
   x: number;
   y: number;
   vx: number;
   vy: number;
+  /** Share of each paint (sums to 1), in PAINT_IDS order. */
+  q: number[];
   c: Rgb;
+  dirty: boolean;
   age: number;
-  rad: number;
 }
 
 interface Drop {
@@ -52,6 +62,7 @@ interface Drop {
   vx: number;
   vy: number;
   vz: number;
+  paint: number;
   c: Rgb;
   size: number;
 }
@@ -61,6 +72,7 @@ interface Stream {
   /** Landing point, top-down. */
   lx: number;
   ly: number;
+  paint: number;
   c: Rgb;
   on: boolean;
   top: number;
@@ -71,13 +83,20 @@ const rgb = (c: Rgb, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const randn = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
 
+/** Pigment colour of a particle's paint shares (same model as scoring). */
+export function colorOfShares(q: readonly number[]): Rgb {
+  const a = { ...EMPTY };
+  PAINT_IDS.forEach((id, i) => (a[id] = q[i]!));
+  return mixColor(a) ?? [236, 234, 228];
+}
+
+const oneHot = (i: number) => Array.from({ length: N }, (_, k) => (k === i ? 1 : 0));
+
 export class PaintSim {
   private parts: Particle[] = [];
   private drops: Drop[] = [];
   private streams: Stream[] = [];
   private carry = 0;
-  /** ml poured so far in the current pour, which drives how far its paint spreads. */
-  private pourMl = 0;
   private mix: { t: number; dur: number; to: Rgb } | null = null;
   private blended: Rgb | null = null;
   private time = 0;
@@ -85,15 +104,36 @@ export class PaintSim {
   wobble = 0;
   private wobbleV = 0;
 
-  get empty() {
-    return this.parts.length === 0 && this.drops.length === 0;
+  get count() {
+    return this.parts.length;
   }
 
-  /** Start pouring from a nozzle at screen x; paint lands at top-down (lx, ly). */
-  startPour(sx: number, lx: number, ly: number, c: Rgb) {
+  /** Total paint shares over all particles (for tests: diffusion must conserve paint). */
+  totals(): number[] {
+    const t = new Array<number>(N).fill(0);
+    for (const p of this.parts) for (let k = 0; k < N; k++) t[k]! += p.q[k]!;
+    return t;
+  }
+
+  /** Colours currently on the surface (for tests). */
+  colors(): Rgb[] {
+    return this.parts.map((p) => (p.dirty ? colorOfShares(p.q) : p.c));
+  }
+
+  /** Start pouring `paint` from a nozzle at screen x; it lands at top-down (lx, ly). */
+  startPour(sx: number, lx: number, ly: number, paint: PaintId) {
     this.stopPour();
-    this.streams.push({ sx, lx, ly, c, on: true, top: GEO.NOZZLE_Y, vTop: 0 });
-    this.pourMl = 0;
+    const i = PAINT_IDS.indexOf(paint);
+    this.streams.push({
+      sx,
+      lx,
+      ly,
+      paint: i,
+      c: colorOfShares(oneHot(i)),
+      on: true,
+      top: GEO.NOZZLE_Y,
+      vTop: 0,
+    });
   }
 
   /** Release: the stream's tail falls away under gravity. */
@@ -105,38 +145,41 @@ export class PaintSim {
   addPaint(ml: number) {
     const s = this.streams.find((x) => x.on);
     if (!s) return;
-    this.pourMl += ml;
     this.carry += ml * PARTICLES_PER_ML;
     const n = Math.floor(this.carry);
     this.carry -= n;
-    const reach = 22 + 30 * Math.sqrt(this.pourMl);
-    for (let i = 0; i < n; i++) {
-      if (this.parts.length >= MAX_PARTICLES) {
-        // Out of particles: recolour an old one nearby instead, so the pool still grows.
-        const p = this.parts[Math.floor(Math.random() * this.parts.length)]!;
-        p.c = s.c;
-        p.x = s.lx + randn() * 10;
-        p.y = s.ly + randn() * 10;
-        continue;
-      }
-      const a = Math.random() * Math.PI * 2;
-      const v = reach * DRAG * (0.35 + Math.random() * 0.75) * 0.55;
-      this.parts.push({
-        x: s.lx + randn() * 2,
-        y: s.ly + randn() * 2,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
-        c: s.c,
-        age: 0,
-        rad: BASE_RAD * (0.75 + Math.random() * 0.5),
-      });
-    }
-    // Splashes: more of them right at the start of a pour.
+    for (let i = 0; i < n; i++) this.spawn(s.lx + randn() * 2.5, s.ly + randn() * 2.5, s.paint, 26);
     const splashes = Math.random() < Math.min(0.9, ml * 3.5) ? 1 + Math.floor(Math.random() * 2) : 0;
     for (let i = 0; i < splashes; i++) this.splash(s, 1);
   }
 
-  /** A quick tap: a short burst plus a little kick to the bucket. */
+  private spawn(x: number, y: number, paint: number, speed: number) {
+    if (this.parts.length >= MAX_PARTICLES) {
+      // Full: tint the paint already there instead, so the colour still shifts.
+      for (const p of this.parts) {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d > H * 1.5) continue;
+        const w = 0.25 * (1 - d / (H * 1.5));
+        for (let k = 0; k < N; k++) p.q[k] = p.q[k]! * (1 - w) + (k === paint ? w : 0);
+        p.dirty = true;
+      }
+      return;
+    }
+    const a = Math.random() * Math.PI * 2;
+    const v = speed * (0.4 + Math.random() * 0.8);
+    this.parts.push({
+      x,
+      y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v,
+      q: oneHot(paint),
+      c: colorOfShares(oneHot(paint)),
+      dirty: false,
+      age: 0,
+    });
+  }
+
+  /** A quick tap: a few splashes plus a little kick to the bucket. */
   tapKick() {
     this.wobbleV += (Math.random() - 0.5) * 40;
     const s = this.streams.find((x) => x.on);
@@ -153,6 +196,7 @@ export class PaintSim {
       vx: Math.cos(a) * h * 0.55,
       vy: Math.sin(a) * h * 0.55,
       vz: 90 + Math.random() * 120 * power,
+      paint: s.paint,
       c: s.c,
       size: 1.2 + Math.random() * 1.8,
     });
@@ -172,15 +216,19 @@ export class PaintSim {
     this.mix = null;
     this.blended = null;
     this.carry = 0;
-    this.pourMl = 0;
   }
 
   step(dtMs: number) {
-    const dt = Math.min(0.05, dtMs / 1000);
+    const total = Math.min(0.05, dtMs / 1000);
+    // Small substeps keep the pressure stable on slow frames.
+    const sub = Math.max(1, Math.ceil(total / 0.017));
+    for (let i = 0; i < sub; i++) this.substep(total / sub);
+  }
+
+  private substep(dt: number) {
     this.time += dt;
     const { PR, FLAT, SY } = GEO;
 
-    // Streams: a released stream's top falls until it reaches the surface.
     for (const s of this.streams) {
       if (s.on) continue;
       s.vTop += GRAVITY * dt;
@@ -196,18 +244,7 @@ export class PaintSim {
       d.z += d.vz * dt;
     }
     for (const d of this.drops) {
-      if (d.z > 0) continue;
-      if (Math.hypot(d.x, d.y) < PR - 4 && this.parts.length < MAX_PARTICLES) {
-        this.parts.push({
-          x: d.x,
-          y: d.y,
-          vx: d.vx * 0.2,
-          vy: d.vy * 0.2,
-          c: d.c,
-          age: 0,
-          rad: BASE_RAD * 0.6,
-        });
-      }
+      if (d.z <= 0 && Math.hypot(d.x, d.y) < PR - 4) this.spawn(d.x, d.y, d.paint, 10);
     }
     this.drops = this.drops.filter((d) => d.z > 0);
 
@@ -221,12 +258,18 @@ export class PaintSim {
       this.wobbleV += Math.sin(this.time * 6) * omega * 16 * dt;
     }
 
+    this.fluid(dt, this.mix ? DIFFUSE + 9 * f * f : DIFFUSE);
+
     const drag = Math.exp(-DRAG * dt);
-    const blend = this.mix ? 1 - Math.exp(-dt * (f < 0.3 ? 0.15 : 5.5 * f * f)) : 0;
     for (const p of this.parts) {
       p.age += dt;
       p.vx *= drag;
       p.vy *= drag;
+      const sp = Math.hypot(p.vx, p.vy);
+      if (sp > 220) {
+        p.vx *= 220 / sp;
+        p.vy *= 220 / sp;
+      }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (this.mix) {
@@ -237,20 +280,12 @@ export class PaintSim {
         const sin = Math.sin(w);
         const x = p.x * cos - p.y * sin;
         const y = p.x * sin + p.y * cos;
-        // Turbulence fills the bucket: drift outward/inward a little.
-        const k = 1 + (randn() * 0.9 + (0.72 - r / PR) * 0.6) * dt * f;
-        p.x = x * k;
-        p.y = y * k;
-        p.c = [
-          Math.round(lerp(p.c[0], this.mix.to[0], blend)),
-          Math.round(lerp(p.c[1], this.mix.to[1], blend)),
-          Math.round(lerp(p.c[2], this.mix.to[2], blend)),
-        ];
-        p.rad = lerp(p.rad, BASE_RAD * 1.4, dt * 2 * f);
+        p.x = x;
+        p.y = y;
       }
       // The bucket wall stops paint, bouncing it back softly.
       const r = Math.hypot(p.x, p.y);
-      const lim = PR - p.rad * 0.6;
+      const lim = PR - 4;
       if (r > lim) {
         const nx = p.x / r;
         const ny = p.y / r;
@@ -258,11 +293,12 @@ export class PaintSim {
         p.y = ny * lim;
         const vn = p.vx * nx + p.vy * ny;
         if (vn > 0) {
-          p.vx -= 1.4 * vn * nx;
-          p.vy -= 1.4 * vn * ny;
+          p.vx -= 1.5 * vn * nx;
+          p.vy -= 1.5 * vn * ny;
         }
       }
     }
+
     if (this.mix && f >= 1) {
       this.blended = this.mix.to;
       this.mix = null;
@@ -273,6 +309,80 @@ export class PaintSim {
     this.wobbleV += acc * dt;
     this.wobble += this.wobbleV * dt;
     this.wobble = Math.max(-4, Math.min(4, this.wobble));
+  }
+
+  /**
+   * Neighbour interactions on a grid: pressure pushes crowded paint apart (so it
+   * flows outwards), viscosity evens out velocities, and paint diffuses between
+   * touching particles at rate `diffuse` (per second, weighted by closeness).
+   */
+  private fluid(dt: number, diffuse: number) {
+    const parts = this.parts;
+    if (parts.length < 2) return;
+    const cells = new Map<number, number[]>();
+    const key = (cx: number, cy: number) => cx * 1000 + cy;
+    const cellOf = (v: number) => Math.floor((v + GEO.PR) / H);
+    for (let i = 0; i < parts.length; i++) {
+      const k = key(cellOf(parts[i]!.x), cellOf(parts[i]!.y));
+      const list = cells.get(k);
+      if (list) list.push(i);
+      else cells.set(k, [i]);
+    }
+    const mixRate = Math.min(0.5, diffuse * dt);
+    for (let i = 0; i < parts.length; i++) {
+      const a = parts[i]!;
+      const cx = cellOf(a.x);
+      const cy = cellOf(a.y);
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oy = -1; oy <= 1; oy++) {
+          const list = cells.get(key(cx + ox, cy + oy));
+          if (!list) continue;
+          for (const j of list) {
+            if (j <= i) continue;
+            const b = parts[j]!;
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            let d = Math.hypot(dx, dy);
+            if (d >= H) continue;
+            if (d < 1e-4) {
+              dx = Math.random() - 0.5;
+              dy = Math.random() - 0.5;
+              d = Math.hypot(dx, dy);
+            }
+            const w = 1 - d / H;
+            const nx = dx / d;
+            const ny = dy / d;
+            // Pressure.
+            const push = PRESSURE * w * w * dt;
+            a.vx -= nx * push;
+            a.vy -= ny * push;
+            b.vx += nx * push;
+            b.vy += ny * push;
+            // Viscosity.
+            const vis = 0.5 * w * dt * 8;
+            const rvx = (b.vx - a.vx) * vis;
+            const rvy = (b.vy - a.vy) * vis;
+            a.vx += rvx;
+            a.vy += rvy;
+            b.vx -= rvx;
+            b.vy -= rvy;
+            // Paint creeps across the boundary.
+            const m = mixRate * w;
+            let changed = false;
+            for (let k = 0; k < N; k++) {
+              const diff = (b.q[k]! - a.q[k]!) * m;
+              if (Math.abs(diff) > 1e-5) changed = true;
+              a.q[k] = a.q[k]! + diff;
+              b.q[k] = b.q[k]! - diff;
+            }
+            if (changed) {
+              a.dirty = true;
+              b.dirty = true;
+            }
+          }
+        }
+      }
+    }
   }
 
   /** Draw in the stage's 240×250 coordinate space (the caller sets the scale). */
@@ -290,18 +400,22 @@ export class PaintSim {
     g.clip();
     const f = this.mix ? Math.min(1, this.mix.t / this.mix.dur) : this.blended ? 1 : 0;
     const to = this.mix?.to ?? this.blended;
-    if (to && f > 0.25) {
-      g.fillStyle = rgb(to, Math.min(1, (f - 0.25) / 0.45));
+    if (to && f > 0.35) {
+      g.fillStyle = rgb(to, Math.min(1, (f - 0.35) / 0.5));
       g.fillRect(CX - PR, SY - PR, PR * 2, PR * 2);
     }
     g.translate(CX, SY);
     g.scale(1, FLAT);
     if (!this.blended) {
       for (const p of this.parts) {
-        const grow = Math.min(1, 0.35 + p.age * 4);
+        if (p.dirty) {
+          p.c = colorOfShares(p.q);
+          p.dirty = false;
+        }
+        const grow = Math.min(1, 0.4 + p.age * 5);
         g.fillStyle = rgb(p.c);
         g.beginPath();
-        g.arc(p.x, p.y, p.rad * grow, 0, Math.PI * 2);
+        g.arc(p.x, p.y, DRAW_RAD * grow, 0, Math.PI * 2);
         g.fill();
       }
     }
@@ -369,7 +483,6 @@ export class PaintSim {
       g.moveTo(left[0]![0] + 1.4, left[0]![1]);
       for (const [x, y] of left) g.lineTo(x + 1.4, y);
       g.stroke();
-      // Where it hits: a bulge of paint.
       if (s.on) {
         g.fillStyle = rgb(s.c);
         g.beginPath();

@@ -1,4 +1,5 @@
 import type { SeededRng } from '@/core/services';
+import { COLOR_NAMES, type Family, type Shade } from './names';
 
 /**
  * Mix It Right rules (pure, unit-tested). See README.md.
@@ -166,76 +167,16 @@ export interface Target {
   name: { th: string; en: string };
 }
 
-type Family = 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'blue' | 'purple' | 'pink' | 'brown' | 'grey';
+export { type Family, type Shade };
 
-const NAMES: Record<Family, [string, string][]> = {
-  red: [
-    ['แดงทับทิม', 'Ruby Red'],
-    ['แดงพริกสด', 'Fresh Chilli'],
-    ['แดงกุหลาบ', 'Rose Red'],
-    ['แดงแตงโม', 'Watermelon'],
-  ],
-  orange: [
-    ['ส้มพระอาทิตย์ตก', 'Sunset Orange'],
-    ['ส้มมะละกอ', 'Papaya'],
-    ['ส้มฟักทอง', 'Pumpkin'],
-    ['ส้มชาไทย', 'Thai Tea'],
-  ],
-  yellow: [
-    ['เหลืองมะม่วงสุก', 'Ripe Mango'],
-    ['เหลืองดอกคูน', 'Golden Shower'],
-    ['เหลืองกล้วยหอม', 'Banana'],
-    ['เหลืองมัสตาร์ด', 'Mustard'],
-  ],
-  green: [
-    ['เขียวใบเตย', 'Pandan Leaf'],
-    ['เขียวมัทฉะ', 'Matcha'],
-    ['เขียวมะนาว', 'Lime'],
-    ['เขียวป่าฝน', 'Rainforest'],
-    ['เขียวมะกอก', 'Olive'],
-  ],
-  teal: [
-    ['เขียวหยก', 'Jade'],
-    ['ฟ้าน้ำทะเลอันดามัน', 'Andaman Sea'],
-    ['เขียวน้ำตก', 'Waterfall'],
-  ],
-  blue: [
-    ['ฟ้ายีนส์', 'Denim'],
-    ['น้ำเงินยามค่ำ', 'Midnight'],
-    ['ฟ้าทะเลลึก', 'Deep Sea'],
-    ['ฟ้าหน้าร้อน', 'Summer Sky'],
-  ],
-  purple: [
-    ['ม่วงอัญชัน', 'Butterfly Pea'],
-    ['ม่วงมันม่วง', 'Purple Yam'],
-    ['ม่วงลาเวนเดอร์', 'Lavender'],
-    ['ม่วงองุ่น', 'Grape'],
-  ],
-  pink: [
-    ['ชมพูซากุระ', 'Sakura'],
-    ['ชมพูสายไหม', 'Cotton Candy'],
-    ['ชมพูแก้มแดง', 'Rosy Cheeks'],
-    ['ชมพูแก้วมังกร', 'Dragon Fruit'],
-  ],
-  brown: [
-    ['น้ำตาลโกโก้', 'Cocoa'],
-    ['น้ำตาลกาแฟเย็น', 'Iced Coffee'],
-    ['น้ำตาลไม้สัก', 'Teak'],
-    ['น้ำตาลคาราเมล', 'Caramel'],
-  ],
-  grey: [
-    ['เทาเมฆฝน', 'Rain Cloud'],
-    ['เทาหินขัด', 'Polished Stone'],
-    ['เทาควันไฟ', 'Smoke'],
-  ],
-};
-
+/** The colour group a colour belongs to (by hue, with greys, browns and pinks split out). */
 export function familyOf(rgb: Rgb): Family {
   const [L, a, b] = toLab(rgb);
   const C = Math.hypot(a, b);
   const h = (deg(Math.atan2(b, a)) + 360) % 360;
   if (C < 12) return 'grey';
   if (h >= 20 && h < 85 && L < 52) return 'brown';
+  if (h >= 25 && h < 90 && C < 40 && L < 72) return 'brown';
   if ((h >= 345 || h < 40) && L > 68) return 'pink';
   if (h < 40 || h >= 345) return 'red';
   if (h < 70) return 'orange';
@@ -243,43 +184,83 @@ export function familyOf(rgb: Rgb): Family {
   if (h < 165) return 'green';
   if (h < 215) return 'teal';
   if (h < 290) return 'blue';
-  if (h < 330 && L > 70) return 'pink';
   if (h < 330) return 'purple';
   return 'pink';
 }
 
-const half = (rng: SeededRng, min: number, max: number) => rng.int(min * 2, max * 2) / 2;
+/** Lightness cut-offs [light above, dark below] where the default (72, 44) leaves a shade empty. */
+const CUTS: Partial<Record<Family, [number, number]>> = {
+  red: [58, 40],
+  orange: [70, 58],
+  brown: [50, 37],
+  grey: [55, 38],
+  teal: [64, 44],
+  purple: [62, 36],
+};
 
-/** A random recipe a player could pour; the target is its mixed colour. */
+/** Light, mid or dark within a group (yellow is naturally very light, so it gets its own cut-offs). */
+export function shadeOf(rgb: Rgb, family: Family = familyOf(rgb)): Shade {
+  const [L, a, b] = toLab(rgb);
+  const C = Math.hypot(a, b);
+  if (family === 'yellow') return L > 84 && C < 60 ? 'light' : L < 72 ? 'dark' : 'mid';
+  const [light, dark] = CUTS[family] ?? [72, 44];
+  return L > light ? 'light' : L < dark ? 'dark' : 'mid';
+}
+
+const FAMILIES = Object.keys(COLOR_NAMES) as Family[];
+const SHADES: Shade[] = ['light', 'mid', 'dark'];
+const quarter = (rng: SeededRng, min: number, max: number) => rng.int(min * 4, max * 4) / 4;
+
+/** A random recipe a player could pour (in tap-sized steps); the target is its mixed colour. */
 export function randomRecipe(rng: SeededRng): Amounts {
   const a: Amounts = { ...EMPTY };
-  const colours = rng
-    .shuffle(['red', 'yellow', 'blue'] as const)
-    .slice(0, rng.chance(0.2) ? 3 : rng.int(1, 2));
-  for (const id of colours) a[id] = half(rng, 0.5, 4);
-  if (colours.length === 1 || rng.chance(0.5)) a.white = half(rng, 0.5, 5);
-  if (rng.chance(0.2)) a.black = half(rng, 0.5, 1);
+  const roll = rng.next();
+  const k = roll < 0.06 ? 0 : roll < 0.48 ? 1 : roll < 0.86 ? 2 : 3;
+  for (const id of rng.shuffle(['red', 'yellow', 'blue'] as const).slice(0, k)) a[id] = quarter(rng, 0.25, 4);
+  if (k === 0 || rng.chance(0.5)) a.white = quarter(rng, 0.25, 6);
+  if (k === 0 || rng.chance(0.3)) a.black = quarter(rng, 0.25, 1.5);
   return a;
 }
 
 /**
- * `count` targets that are all mixable and clearly different from each other
- * (ΔE ≥ 15 apart), each with a name that matches its colour.
+ * `count` targets for one game. Each one first picks a colour group and shade
+ * (groups spread evenly, no group twice in a game while others are left, greys
+ * rarer), then looks for a pourable recipe that lands there, at least ΔE 15 away
+ * from the others. Names come from that group and shade, preferring ones not in
+ * `recentNames` (Thai names from earlier games, oldest first).
  */
-export function makeTargets(rng: SeededRng, count: number): Target[] {
+export function makeTargets(rng: SeededRng, count: number, recentNames: readonly string[] = []): Target[] {
   const out: Target[] = [];
+  const usedFamilies = new Set<Family>();
   const usedNames = new Set<string>();
-  for (let tries = 0; out.length < count && tries < 500; tries++) {
-    const rgb = mixColor(randomRecipe(rng))!;
-    if (out.some((t) => deltaE2000(t.rgb, rgb) < 15)) continue;
-    const family = familyOf(rgb);
-    // At most one muddy grey per game: they are the least fun to chase.
-    if (family === 'grey' && out.some((t) => familyOf(t.rgb) === 'grey')) continue;
-    const options = NAMES[family].filter(([th]) => !usedNames.has(th));
-    if (options.length === 0) continue;
-    const [th, en] = rng.pick(options);
-    usedNames.add(th);
-    out.push({ rgb, name: { th, en } });
+  const recentAge = new Map(recentNames.map((n, i) => [n, i]));
+
+  const tryBucket = (family: Family, shade: Shade): boolean => {
+    for (let i = 0; i < 260; i++) {
+      const rgb = mixColor(randomRecipe(rng))!;
+      if (familyOf(rgb) !== family || shadeOf(rgb, family) !== shade) continue;
+      if (out.some((t) => deltaE2000(t.rgb, rgb) < 15)) continue;
+      const names = COLOR_NAMES[family][shade].filter(([th]) => !usedNames.has(th));
+      if (names.length === 0) return false;
+      const fresh = names.filter(([th]) => !recentAge.has(th));
+      const [th, en] = fresh.length
+        ? rng.pick(fresh)
+        : names.slice().sort((x, y) => recentAge.get(x[0])! - recentAge.get(y[0])!)[0]!;
+      usedNames.add(th);
+      usedFamilies.add(family);
+      out.push({ rgb, name: { th, en } });
+      return true;
+    }
+    return false;
+  };
+
+  for (let attempt = 0; out.length < count && attempt < count * 12; attempt++) {
+    const open = FAMILIES.filter((f) => !usedFamilies.has(f));
+    const pool = open.length ? open : FAMILIES;
+    // Greys are the least fun to chase: half as likely as any other group.
+    const weighted = pool.flatMap((f) => (f === 'grey' ? [f] : [f, f]));
+    const family = rng.pick(weighted);
+    tryBucket(family, rng.pick(SHADES));
   }
   return out;
 }
