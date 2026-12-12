@@ -40,6 +40,7 @@ import { hideSeek } from './hide-seek/manifest';
 import { trueOrFake } from './true-or-fake/manifest';
 import { flashNumber } from './flash-number/manifest';
 import { mixRight } from './mix-right/manifest';
+import { ballClash } from './ball-clash/manifest';
 import { wordScramble } from './word-scramble/manifest';
 import { wordSearch } from './word-search/manifest';
 
@@ -95,5 +96,6 @@ export const manifests: GameManifest[] = [
   trueOrFake,
   flashNumber,
   mixRight,
+  ballClash,
   ...devManifests,
 ];

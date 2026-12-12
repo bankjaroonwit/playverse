@@ -1022,6 +1022,27 @@ const ART: Record<string, ReactNode> = {
       <path d="M126 36 Q133 46 128 54 Q120 50 124 38 Z" fill="#e74b76" {...W} />
     </>
   ),
+  'ball-clash': (
+    <>
+      <rect x="22" y="8" width="116" height="84" rx="10" fill="#1b2350" {...W} />
+      <path d="M30 50 H130" stroke="#ffffff" strokeOpacity=".2" strokeWidth={1.5} strokeDasharray="4 4" />
+      <circle cx="58" cy="62" r="18" fill="#e63946" {...W} />
+      <text x="58" y="68" textAnchor="middle" fontSize="18">
+        🌶️
+      </text>
+      <circle cx="104" cy="36" r="18" fill="#2a9d55" {...W} />
+      <text x="104" y="42" textAnchor="middle" fontSize="18">
+        🐢
+      </text>
+      <path
+        d="M78 44 L84 52 L90 46 L86 56 L94 58 L84 60"
+        fill="#ffd23f"
+        stroke={I}
+        strokeWidth={1.8}
+        strokeLinejoin="round"
+      />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
