@@ -33,7 +33,12 @@ export type Sfx =
   | 'zap'
   | 'boo'
   | 'laser'
-  | 'rewind';
+  | 'rewind'
+  | 'bell'
+  | 'drum'
+  | 'magic'
+  | 'bite'
+  | 'coin';
 
 let master: { c: AudioContext; out: AudioNode } | null = null;
 let noise: AudioBuffer | null = null;
@@ -305,6 +310,33 @@ const KIT: Record<Sfx, (c: AudioContext, out: AudioNode, power: number) => void>
     tone(c, out, { type: 'triangle', from: 1400, to: 300, dur: 0.45, gain: 0.14 });
     hiss(c, out, { type: 'bandpass', freq: 4000, to: 600, dur: 0.45, gain: 0.2, q: 2 });
     tone(c, out, { type: 'triangle', from: 660, dur: 0.25, gain: 0.12, at: 0.45 });
+  },
+  bell(c, out) {
+    // A bright strike with inharmonic partials and a long ring.
+    for (const [f, gain] of [
+      [880, 0.12],
+      [1320, 0.06],
+      [2210, 0.04],
+    ] as const)
+      tone(c, out, { from: f, dur: 1.1, gain });
+  },
+  drum(c, out) {
+    tone(c, out, { from: 150, to: 55, dur: 0.22, gain: 0.3 });
+    hiss(c, out, { type: 'lowpass', freq: 900, dur: 0.08, gain: 0.25 });
+  },
+  magic(c, out) {
+    [784, 988, 1175, 1568].forEach((f, i) =>
+      tone(c, out, { type: 'triangle', from: f, dur: 0.18, gain: 0.08, at: i * 0.05 }),
+    );
+    hiss(c, out, { type: 'highpass', freq: 5000, dur: 0.3, gain: 0.08 });
+  },
+  bite(c, out) {
+    hiss(c, out, { type: 'bandpass', freq: 1800, dur: 0.06, gain: 0.3, q: 3 });
+    tone(c, out, { type: 'square', from: 300, to: 90, dur: 0.1, gain: 0.12, lp: 1500 });
+  },
+  coin(c, out) {
+    tone(c, out, { type: 'square', from: 988, dur: 0.07, gain: 0.07, lp: 4000 });
+    tone(c, out, { type: 'square', from: 1319, dur: 0.2, gain: 0.07, lp: 4000, at: 0.07 });
   },
   select(c, out) {
     tone(c, out, { type: 'triangle', from: 520, to: 780, dur: 0.09, gain: 0.18 });

@@ -36,6 +36,12 @@ export interface BallLook {
   spinning: boolean;
   /** Basketball wall bounces stored. */
   stacks: number;
+  /** Mask has used its swap. */
+  masked: boolean;
+  /** Drum beats stored. */
+  beats: number;
+  /** Raccoon steals so far. */
+  steals: number;
 }
 
 export const IDLE_LOOK: BallLook = {
@@ -56,6 +62,9 @@ export const IDLE_LOOK: BallLook = {
   puffed: false,
   spinning: false,
   stacks: 0,
+  masked: false,
+  beats: 0,
+  steals: 0,
 };
 
 type G = CanvasRenderingContext2D;
@@ -1458,6 +1467,284 @@ const ART: Record<BallId, (g: G, r: number, s: BallLook) => void> = {
     g.ellipse(0, r * 0.3, r * 0.1, r * (k ? 0.12 : 0.06), 0, 0, Math.PI * 2);
     g.stroke();
     finish(g, r);
+  },
+  mask(g, r, s) {
+    glow(g, r, s.masked ? '#fbbf24' : '#c084fc', s.masked ? 0.9 : 0.5);
+    body(g, r, '#e9d5ff', '#a855f7', '#4c1d95');
+    // A theatre mask: smiling until it has made its swap, then a sly gold grin.
+    const face = s.masked ? '#fde68a' : '#fafafa';
+    g.save();
+    g.rotate(Math.sin(s.t * 1.5) * 0.08);
+    icon(g, r, face, () => {
+      g.moveTo(-r * 0.62, -r * 0.42);
+      g.quadraticCurveTo(0, -r * 0.62, r * 0.62, -r * 0.42);
+      g.quadraticCurveTo(r * 0.7, r * 0.25, 0, r * 0.66);
+      g.quadraticCurveTo(-r * 0.7, r * 0.25, -r * 0.62, -r * 0.42);
+    });
+    for (const sx of [-1, 1]) {
+      g.fillStyle = INK;
+      g.beginPath();
+      g.ellipse(sx * r * 0.26, -r * 0.12, r * 0.15, r * 0.09, sx * 0.35, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.08;
+    g.lineCap = 'round';
+    g.beginPath();
+    if (s.masked) {
+      g.moveTo(-r * 0.25, r * 0.22);
+      g.quadraticCurveTo(0, r * 0.32, r * 0.28, r * 0.14);
+    } else g.arc(0, r * 0.12, r * 0.24, 0.25, Math.PI - 0.25);
+    g.stroke();
+    g.lineCap = 'butt';
+    g.restore();
+    finish(g, r);
+  },
+  magician(g, r, s) {
+    glow(g, r, '#818cf8', 0.5);
+    body(g, r, '#6366f1', '#312e81', '#0f0b3a');
+    // Little stars twinkle on the cloak.
+    inside(g, r, () => {
+      for (const [x, y, k] of [
+        [-0.5, 0.35, 0.12],
+        [0.45, 0.45, 0.1],
+        [0.05, 0.62, 0.08],
+      ]) {
+        g.fillStyle = '#fde68a';
+        g.beginPath();
+        starPath(g, r * x!, r * y!, r * k! * (1 + Math.sin(s.t * 4 + x! * 7) * 0.3), 0.4, 4);
+        g.fill();
+      }
+    });
+    eyes(g, r, s.facing, false, 0.12);
+    finish(g, r);
+    // Top hat sitting on top, with a red band.
+    icon(g, r, INK, () => {
+      g.rect(-r * 0.75, -r * 0.62, r * 1.5, r * 0.16);
+    });
+    icon(g, r, '#1e1b4b', () => {
+      g.rect(-r * 0.45, -r * 1.35, r * 0.9, r * 0.75);
+    });
+    g.fillStyle = '#ef4444';
+    g.fillRect(-r * 0.43, -r * 0.84, r * 0.86, r * 0.14);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(-r * 0.36, -r * 1.28, r * 0.12, r * 0.42);
+  },
+  shark(g, r, s) {
+    // Dorsal fin first so the body overlaps its base.
+    const up = -Math.PI / 2;
+    icon(g, r, '#475569', () => {
+      g.moveTo(Math.cos(up - 0.45) * r * 0.85, Math.sin(up - 0.45) * r * 0.85);
+      g.quadraticCurveTo(r * 0.05, -r * 1.55, r * 0.35, -r * 1.45);
+      g.lineTo(Math.cos(up + 0.35) * r * 0.9, Math.sin(up + 0.35) * r * 0.9);
+      g.closePath();
+    });
+    body(g, r, '#cbd5e1', '#64748b', '#1e293b');
+    inside(g, r, () => {
+      g.fillStyle = '#f8fafc';
+      g.beginPath();
+      g.ellipse(0, r * 0.62, r * 0.95, r * 0.55, 0, 0, Math.PI * 2);
+      g.fill();
+      // Gills.
+      g.strokeStyle = 'rgba(15,23,42,0.5)';
+      g.lineWidth = r * 0.05;
+      for (const x of [0.55, 0.68]) {
+        g.beginPath();
+        g.arc(r * x, 0, r * 0.22, -0.9, 0.9);
+        g.stroke();
+      }
+    });
+    eyes(g, r, s.facing, true, -0.15);
+    // Toothy grin.
+    icon(g, r, '#7f1d1d', () => {
+      g.moveTo(-r * 0.4, r * 0.25);
+      g.quadraticCurveTo(0, r * 0.62, r * 0.4, r * 0.25);
+      g.closePath();
+    });
+    g.fillStyle = '#fff';
+    for (let i = 0; i < 5; i++) {
+      const x = -r * 0.32 + i * r * 0.16;
+      g.beginPath();
+      g.moveTo(x - r * 0.06, r * 0.27);
+      g.lineTo(x + r * 0.06, r * 0.27);
+      g.lineTo(x, r * 0.4);
+      g.closePath();
+      g.fill();
+    }
+    finish(g, r);
+  },
+  raccoon(g, r, s) {
+    // Striped tail behind.
+    const back = s.facing + Math.PI;
+    g.save();
+    g.rotate(back);
+    icon(g, r, '#a8a29e', () => {
+      g.ellipse(r * 1.15, 0, r * 0.55, r * 0.26, 0, 0, Math.PI * 2);
+    });
+    g.fillStyle = INK;
+    for (const x of [0.95, 1.3]) g.fillRect(r * x, -r * 0.24, r * 0.12, r * 0.48);
+    g.restore();
+    // Ears.
+    for (const sx of [-1, 1])
+      icon(g, r, '#57534e', () => {
+        g.moveTo(sx * r * 0.35, -r * 0.8);
+        g.lineTo(sx * r * 0.75, -r * 1.12);
+        g.lineTo(sx * r * 0.85, -r * 0.5);
+        g.closePath();
+      });
+    body(g, r, '#e7e5e4', '#a8a29e', '#44403c');
+    inside(g, r, () => {
+      // The bandit mask.
+      g.fillStyle = '#292524';
+      g.beginPath();
+      g.ellipse(0, -r * 0.05, r * 0.85, r * 0.26, 0, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#f5f5f4';
+      g.beginPath();
+      g.ellipse(0, r * 0.42, r * 0.45, r * 0.3, 0, 0, Math.PI * 2);
+      g.fill();
+    });
+    eyes(g, r, s.facing, false, -0.05);
+    dot(g, 0, r * 0.32, r * 0.09, INK);
+    finish(g, r);
+    // Loot so far: little gold coins.
+    for (let i = 0; i < s.steals; i++) {
+      const a = s.t * 2 + (i * Math.PI * 2) / Math.max(1, s.steals);
+      dot(g, Math.cos(a) * r * 1.3, Math.sin(a) * r * 1.3, r * 0.13, '#fbbf24');
+    }
+  },
+  bell(g, r, s) {
+    glow(g, r, '#fde047', 0.4);
+    body(g, r, '#fef08a', '#eab308', '#713f12');
+    // A swinging bell.
+    g.save();
+    g.rotate(Math.sin(s.t * 5) * 0.18);
+    icon(g, r, '#fbbf24', () => {
+      g.moveTo(-r * 0.15, -r * 0.6);
+      g.quadraticCurveTo(-r * 0.45, -r * 0.55, -r * 0.45, -r * 0.05);
+      g.quadraticCurveTo(-r * 0.5, r * 0.3, -r * 0.62, r * 0.38);
+      g.lineTo(r * 0.62, r * 0.38);
+      g.quadraticCurveTo(r * 0.5, r * 0.3, r * 0.45, -r * 0.05);
+      g.quadraticCurveTo(r * 0.45, -r * 0.55, r * 0.15, -r * 0.6);
+      g.closePath();
+    });
+    dot(g, 0, -r * 0.66, r * 0.1, INK);
+    dot(g, Math.sin(s.t * 5) * r * 0.08, r * 0.5, r * 0.13, '#92400e');
+    g.fillStyle = 'rgba(255,255,255,0.55)';
+    g.fillRect(-r * 0.3, -r * 0.35, r * 0.08, r * 0.55);
+    g.restore();
+    finish(g, r);
+  },
+  drum(g, r, s) {
+    if (s.beats > 0) glow(g, r, '#f87171', 0.3 + s.beats * 0.2);
+    body(g, r, '#fca5a5', '#dc2626', '#7f1d1d');
+    inside(g, r, () => {
+      // Drum skin on top and the zig-zag rope around.
+      g.fillStyle = '#fef3c7';
+      g.beginPath();
+      g.ellipse(0, -r * 0.45, r * 0.85, r * 0.36, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = INK;
+      g.lineWidth = r * 0.06;
+      g.stroke();
+      g.strokeStyle = '#fef3c7';
+      g.lineWidth = r * 0.07;
+      g.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const x = -r * 0.9 + i * r * 0.3;
+        g.lineTo(x, i % 2 ? r * 0.55 : r * 0.0);
+      }
+      g.stroke();
+    });
+    finish(g, r);
+    // Two sticks that tap with the beat.
+    const tap = Math.max(0, Math.sin(s.t * 8)) * 0.25;
+    for (const sx of [-1, 1]) {
+      g.save();
+      g.translate(sx * r * 0.55, -r * 0.95);
+      g.rotate(sx * (0.6 - tap));
+      icon(g, r, '#d97706', () => g.rect(-r * 0.05, -r * 0.55, r * 0.1, r * 0.6), 0.05);
+      dot(g, 0, -r * 0.58, r * 0.1, '#fef3c7');
+      g.restore();
+    }
+    // Stored beats.
+    for (let i = 0; i < s.beats; i++) {
+      const a = Math.PI / 2 + (i - (s.beats - 1) / 2) * 0.42;
+      dot(g, Math.cos(a) * r * 1.2, Math.sin(a) * r * 1.2, r * 0.12, '#fde047');
+    }
+  },
+  sprout(g, r, s) {
+    body(g, r, '#d9a066', '#92400e', '#3b1d06');
+    inside(g, r, () => {
+      // Soil speckles.
+      for (const [x, y] of [
+        [-0.5, 0.3],
+        [0.3, 0.5],
+        [0.55, -0.1],
+        [-0.15, 0.6],
+        [-0.6, -0.25],
+      ])
+        dot(g, r * x!, r * y!, r * 0.06, 'rgba(59,29,6,0.6)');
+    });
+    eyes(g, r, s.facing, false, 0.1);
+    finish(g, r);
+    // The sprout: a stem and two leaves, swaying.
+    g.save();
+    g.translate(0, -r * 0.8);
+    g.rotate(Math.sin(s.t * 2) * 0.15);
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.18;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(0, -r * 0.45);
+    g.stroke();
+    g.strokeStyle = '#4d7c0f';
+    g.lineWidth = r * 0.09;
+    g.stroke();
+    for (const sx of [-1, 1])
+      icon(g, r, '#84cc16', () => {
+        g.ellipse(sx * r * 0.3, -r * 0.55, r * 0.3, r * 0.15, sx * -0.5, 0, Math.PI * 2);
+      });
+    g.restore();
+  },
+  balloon(g, r, s) {
+    // String trailing behind.
+    const back = s.facing + Math.PI;
+    g.strokeStyle = '#f8fafc';
+    g.lineWidth = r * 0.08;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(Math.cos(back) * r, Math.sin(back) * r);
+    for (let i = 1; i <= 5; i++) {
+      const k = r * (1 + i * 0.13);
+      const wob = Math.sin(s.t * 6 + i) * r * 0.12;
+      g.lineTo(Math.cos(back) * k - Math.sin(back) * wob, Math.sin(back) * k + Math.cos(back) * wob);
+    }
+    g.stroke();
+    g.lineCap = 'butt';
+    // The knot.
+    icon(g, r, '#be123c', () => {
+      const kx = Math.cos(back) * r * 0.98;
+      const ky = Math.sin(back) * r * 0.98;
+      g.moveTo(kx, ky);
+      g.lineTo(kx + Math.cos(back - 0.6) * r * 0.22, ky + Math.sin(back - 0.6) * r * 0.22);
+      g.lineTo(kx + Math.cos(back + 0.6) * r * 0.22, ky + Math.sin(back + 0.6) * r * 0.22);
+      g.closePath();
+    });
+    body(g, r, '#fecdd3', '#f43f5e', '#881337');
+    inside(g, r, () => {
+      g.fillStyle = 'rgba(255,255,255,0.25)';
+      g.beginPath();
+      g.ellipse(r * 0.35, r * 0.3, r * 0.12, r * 0.3, -0.5, 0, Math.PI * 2);
+      g.fill();
+    });
+    eyes(g, r, s.facing, false, -0.05);
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.07;
+    g.beginPath();
+    g.arc(0, r * 0.2, r * 0.16, 0.3, Math.PI - 0.3);
+    g.stroke();
+    finish(g, r, { shine: 1.3 });
   },
 };
 

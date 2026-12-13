@@ -17,7 +17,7 @@ import {
 import { ArenaView, toArena, type AimState } from './render';
 import { sfx, type Sfx } from './sfx';
 import { SIDE_COLORS, THEME } from './theme';
-import { ARENA, Battle, CHEER_COOLDOWN, HATCH_S, SUDDEN_S, type BattleEvent, type Fighter } from './sim';
+import { ARENA, Battle, HATCH_S, SUDDEN_S, cheerCooldown, type BattleEvent, type Fighter } from './sim';
 
 const T = {
   th: {
@@ -68,6 +68,9 @@ const T = {
       lives: (n: number) => `❤️ เหลือ ${n} ชีวิต`,
       egg: (s: number) => `🥚 ฟักใน ${s}`,
       dino: '🦖 ไดโน!',
+      mask: (used: boolean) => (used ? '🎭 ใช้แล้ว' : '🎭 พร้อมสลับ'),
+      steals: (n: number) => `🦝 ขโมย ${n}/5`,
+      beats: (n: number) => `🥁 ${'♪'.repeat(n)}`,
     },
   },
   en: {
@@ -120,6 +123,9 @@ const T = {
       lives: (n: number) => `❤️ ${n} lives left`,
       egg: (s: number) => `🥚 Hatches in ${s}`,
       dino: '🦖 Dino!',
+      mask: (used: boolean) => (used ? '🎭 Used' : '🎭 Swap ready'),
+      steals: (n: number) => `🦝 Stolen ${n}/5`,
+      beats: (n: number) => `🥁 ${'♪'.repeat(n)}`,
     },
   },
 } as const;
@@ -453,6 +459,25 @@ export function BallClash({ ctx, life }: GameAppProps) {
           break;
         case 'swish':
           play('cheer');
+          break;
+        case 'mask':
+        case 'swap':
+          play('magic');
+          break;
+        case 'backstab':
+          play('bite');
+          break;
+        case 'steal':
+          play('coin');
+          break;
+        case 'echo':
+          play('bell');
+          break;
+        case 'beat':
+          play('drum');
+          break;
+        case 'grow':
+          play('pop');
           break;
         case 'sudden':
           play('alarm');
@@ -1328,6 +1353,9 @@ function statusOf(t: Text, f: Fighter, b: Battle): string[] {
   if (f.def.id === 'cat') s.push(t.status.lives(f.lives));
   if (f.def.id === 'egg')
     s.push(f.hatched ? t.status.dino : t.status.egg(Math.max(0, Math.ceil(HATCH_S - now))));
+  if (f.def.id === 'mask') s.push(t.status.mask(f.masked));
+  if (f.def.id === 'raccoon' && f.steals > 0) s.push(t.status.steals(f.steals));
+  if (f.def.id === 'drum' && f.beats > 0) s.push(t.status.beats(f.beats));
   return s;
 }
 
@@ -1356,7 +1384,7 @@ function FighterBar({
   const pct = Math.max(0, Math.min(1, f.hp / f.maxHp));
   const trailPct = Math.max(pct, Math.min(1, trail / f.maxHp));
   const cheerReady = b.launched && b.t >= f.cheerReadyAt;
-  const cheerPct = b.launched ? Math.min(1, 1 - (f.cheerReadyAt - b.t) / CHEER_COOLDOWN) : 0;
+  const cheerPct = b.launched ? Math.min(1, 1 - (f.cheerReadyAt - b.t) / cheerCooldown(f)) : 0;
   const status = statusOf(t, f, b);
   return (
     <div

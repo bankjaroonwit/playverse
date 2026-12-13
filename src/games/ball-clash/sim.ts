@@ -36,6 +36,9 @@ export type HitSrc =
   | 'boomerang'
   | 'laser'
   | 'meteor'
+  | 'echo'
+  | 'tree'
+  | 'magic'
   | 'zap'
   | 'thorns'
   | 'shock'
@@ -101,6 +104,30 @@ export interface Fighter {
   puffUntil: number;
   /** Clock: HP a few seconds ago, sampled every half second (oldest first). */
   hpLog: number[];
+  /** Mask: its one HP swap is used up. */
+  masked: boolean;
+  /** Raccoon: how many times it has stolen. */
+  steals: number;
+  /** Drum: beats stored for the next hit. */
+  beats: number;
+}
+
+/** Sprout's trees: round obstacles every ball bounces off. */
+export interface Tree {
+  owner: 0 | 1;
+  x: number;
+  y: number;
+  r: number;
+  born: number;
+  until: number;
+  hitReadyAt: number;
+}
+
+/** Bell: a hit that rings again later. */
+interface Echo {
+  at: number;
+  target: 0 | 1;
+  raw: number;
 }
 
 export interface Meteor {
@@ -172,6 +199,14 @@ export type BattleEvent =
   | { kind: 'meteor'; x: number; y: number }
   | { kind: 'puff'; side: 0 | 1 }
   | { kind: 'swish'; x: number; y: number; side: 0 | 1; stacks: number }
+  | { kind: 'mask'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'swap'; x1: number; y1: number; x2: number; y2: number; side: 0 | 1 }
+  | { kind: 'backstab'; x: number; y: number }
+  | { kind: 'steal'; x: number; y: number; side: 0 | 1; stacks: number }
+  | { kind: 'echo'; x: number; y: number }
+  | { kind: 'beat'; x: number; y: number; side: 0 | 1; beats: number }
+  | { kind: 'grow'; x: number; y: number }
+  | { kind: 'tree-hit'; x: number; y: number; side: 0 | 1 }
   | { kind: 'sudden' }
   | { kind: 'ko'; side: 0 | 1; x: number; y: number };
 
@@ -194,7 +229,19 @@ const ABILITY_CD: Partial<Record<BallId, number>> = {
   clock: 6,
   meteor: 4,
   puffer: 4,
+  magician: 5,
+  drum: 2.5,
+  sprout: 4,
 };
+
+const MAX_BEATS = 4;
+const MAX_STEALS = 5;
+const SHARP: readonly HitSrc[] = ['blade', 'bolt', 'hook', 'thorns'];
+
+/** Seconds between cheer pushes (the drum recharges twice as fast). */
+export function cheerCooldown(f: Fighter): number {
+  return f.def.id === 'drum' ? CHEER_COOLDOWN / 2 : CHEER_COOLDOWN;
+}
 
 function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
   const def = BALLS[id];
@@ -244,6 +291,9 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
     bounces: 0,
     puffUntil: 0,
     hpLog: [],
+    masked: false,
+    steals: 0,
+    beats: 0,
   };
 }
 
@@ -260,6 +310,15 @@ export class Battle {
   shots: Projectile[] = [];
   spores: Spore[] = [];
   meteors: Meteor[] = [];
+  trees: Tree[] = [];
+  private echoes: Echo[] = [];
+  /** Velocities just before the latest bump (for the shark's from-behind check). */
+  private preVel: [[number, number], [number, number]] = [
+    [0, 0],
+    [0, 0],
+  ];
+  /** How hard the latest bump was (for the balloon). */
+  private bumpRel = 0;
   private logTick = 0;
   t = 0;
   launched = false;
@@ -317,8 +376,9 @@ export class Battle {
     const d = Math.hypot(dx, dy) || 1;
     me.vx += (dx / d) * CHEER_PUSH;
     me.vy += (dy / d) * CHEER_PUSH;
-    me.cheerReadyAt = this.t + CHEER_COOLDOWN;
+    me.cheerReadyAt = this.t + cheerCooldown(me);
     this.events.push({ kind: 'cheer', x, y, side });
+    if (me.def.id === 'drum') this.addBeat(me);
     return true;
   }
 
@@ -337,6 +397,15 @@ export class Battle {
     return t < f.frozenUntil || t < f.stunUntil || t < f.hideUntil || t < f.trappedUntil;
   }
 
+  /** Shark: is its prey swimming away from it? */
+  private fleeing(me: Fighter) {
+    const foe = this.foeOf(me);
+    const sp = Math.hypot(foe.vx, foe.vy);
+    if (sp < 5) return false;
+    const { nx, ny } = this.dirTo(me, foe);
+    return (foe.vx * nx + foe.vy * ny) / sp > 0.2;
+  }
+
   private foeOf(f: Fighter) {
     return this.f[f.side === 0 ? 1 : 0];
   }
@@ -346,11 +415,13 @@ export class Battle {
     const [a, b] = this.f;
     for (const me of this.f) this.ability(me, this.foeOf(me), dt);
     for (const me of this.f) this.move(me, dt);
+    this.bounceTrees();
     this.moveShots(dt);
     this.collide(a, b);
     for (const me of this.f) this.blades(me, this.foeOf(me), dt);
     this.zones(dt);
     this.landMeteors();
+    this.ringEchoes();
     if ((this.logTick += dt) >= 0.5) {
       this.logTick = 0;
       for (const f of this.f) {
@@ -483,6 +554,33 @@ export class Battle {
       me.contact = me.def.contact;
       me.speed = me.def.speed;
     }
+    // Mask: once, when nearly beaten, trade HP shares with the enemy.
+    if (id === 'mask' && !me.masked && me.hp > 0 && me.hp < me.maxHp * 0.25) {
+      const mine = me.hp / me.maxHp;
+      const theirs = foe.hp / foe.maxHp;
+      if (theirs > mine) {
+        me.masked = true;
+        me.hp = theirs * me.maxHp;
+        foe.hp = Math.max(1, mine * foe.maxHp);
+        this.events.push({ kind: 'mask', x: me.x, y: me.y, side: me.side });
+      }
+    }
+    // Shark: circles round to come at its prey from behind.
+    if (id === 'shark' && !this.held(me) && this.t >= me.dashUntil) {
+      const fs = Math.hypot(foe.vx, foe.vy) || 1;
+      const tx = Math.max(me.r, Math.min(ARENA.W - me.r, foe.x - (foe.vx / fs) * 22));
+      const ty = Math.max(me.r, Math.min(ARENA.H - me.r, foe.y - (foe.vy / fs) * 22));
+      const close = Math.hypot(foe.x - me.x, foe.y - me.y) < 26 && this.fleeing(me);
+      const want = close ? Math.atan2(foe.y - me.y, foe.x - me.x) : Math.atan2(ty - me.y, tx - me.x);
+      const cur = Math.atan2(me.vy, me.vx);
+      let da = want - cur;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      const a = cur + Math.max(-2.2 * dt, Math.min(2.2 * dt, da));
+      const sp = Math.hypot(me.vx, me.vy);
+      me.vx = Math.cos(a) * sp;
+      me.vy = Math.sin(a) * sp;
+    }
     // Slime: slowly grows back.
     if (id === 'slime' && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + 1.1 * dt);
     if (!(id in ABILITY_CD)) return;
@@ -585,6 +683,27 @@ export class Battle {
         me.speed = me.def.speed * 0.7;
         this.events.push({ kind: 'puff', side: me.side });
         break;
+      case 'magician': {
+        const x1 = me.x;
+        const y1 = me.y;
+        [me.x, foe.x] = [foe.x, me.x];
+        [me.y, foe.y] = [foe.y, me.y];
+        [me.vx, foe.vx] = [foe.vx, me.vx];
+        [me.vy, foe.vy] = [foe.vy, me.vy];
+        foe.dashUntil = 0;
+        this.events.push({ kind: 'swap', x1, y1, x2: me.x, y2: me.y, side: me.side });
+        if (this.t >= foe.hideUntil) {
+          foe.stunUntil = Math.max(foe.stunUntil, this.t + 0.5);
+          this.damage(foe, 4, me, { src: 'magic' });
+        }
+        break;
+      }
+      case 'drum':
+        this.addBeat(me);
+        break;
+      case 'sprout':
+        this.growTree(me, foe);
+        break;
       case 'gacha': {
         const roll = this.rng.pick(['dash', 'heal', 'freeze', 'bolt', 'blast'] as const);
         me.gacha = roll;
@@ -610,6 +729,77 @@ export class Battle {
     }
   }
 
+  private addBeat(me: Fighter) {
+    if (me.beats >= MAX_BEATS) return;
+    me.beats++;
+    this.events.push({ kind: 'beat', x: me.x, y: me.y, side: me.side, beats: me.beats });
+  }
+
+  /** A tree somewhere clear of both balls. */
+  private growTree(me: Fighter, foe: Fighter) {
+    const r = 6;
+    for (let i = 0; i < 12; i++) {
+      const x = this.rng.range(14, ARENA.W - 14);
+      const y = this.rng.range(16, ARENA.H - 16);
+      const clear =
+        Math.hypot(x - me.x, y - me.y) > me.r + r + 6 &&
+        Math.hypot(x - foe.x, y - foe.y) > foe.r + r + 6 &&
+        this.trees.every((t) => Math.hypot(x - t.x, y - t.y) > t.r + r + 8);
+      if (!clear) continue;
+      this.trees.push({ owner: me.side, x, y, r, born: this.t, until: this.t + 7, hitReadyAt: 0 });
+      if (this.trees.length > 3) this.trees.shift();
+      this.events.push({ kind: 'grow', x, y });
+      return;
+    }
+    me.cd = 0.5; // no room right now: try again soon
+  }
+
+  /** Balls bounce off trees: the enemy gets hurt, the sprout gets a burst of speed. */
+  private bounceTrees() {
+    this.trees = this.trees.filter((t) => this.t < t.until);
+    for (const tree of this.trees) {
+      for (const f of this.f) {
+        if (this.t < f.phaseUntil) continue;
+        const dx = f.x - tree.x;
+        const dy = f.y - tree.y;
+        const d = Math.hypot(dx, dy) || 0.001;
+        if (d >= f.r + tree.r) continue;
+        const nx = dx / d;
+        const ny = dy / d;
+        f.x = tree.x + nx * (f.r + tree.r);
+        f.y = tree.y + ny * (f.r + tree.r);
+        const vn = f.vx * nx + f.vy * ny;
+        if (vn < 0) {
+          f.vx -= 2 * vn * nx;
+          f.vy -= 2 * vn * ny;
+        }
+        if (f.side === tree.owner) {
+          if (this.t >= tree.hitReadyAt) {
+            tree.hitReadyAt = this.t + 0.5;
+            f.vx *= 1.6;
+            f.vy *= 1.6;
+            this.events.push({ kind: 'tree-hit', x: f.x - nx * f.r, y: f.y - ny * f.r, side: f.side });
+          }
+        } else if (this.t >= tree.hitReadyAt) {
+          tree.hitReadyAt = this.t + 0.5;
+          this.events.push({ kind: 'tree-hit', x: f.x - nx * f.r, y: f.y - ny * f.r, side: f.side });
+          this.damage(f, 5, this.f[tree.owner], { src: 'tree' });
+        }
+      }
+    }
+  }
+
+  private ringEchoes() {
+    for (const e of this.echoes) {
+      if (this.t < e.at) continue;
+      e.at = Infinity;
+      const foe = this.f[e.target];
+      this.events.push({ kind: 'echo', x: foe.x, y: foe.y });
+      this.damage(foe, e.raw, this.foeOf(foe), { src: 'echo' });
+    }
+    this.echoes = this.echoes.filter((e) => e.at !== Infinity);
+  }
+
   private dash(me: Fighter, nx: number, ny: number) {
     me.dashUntil = this.t + 0.6;
     me.vx = nx * me.speed * 3;
@@ -632,7 +822,11 @@ export class Battle {
       // Ease back to cruising speed (slower while chilled).
       if (this.t > me.chillUntil) me.chill = 0;
       const target =
-        me.speed * (1 - 0.22 * me.chill) * (this.t < me.spinUntil ? 1.7 : 1) * (1 + 0.05 * me.bounces);
+        me.speed *
+        (1 - 0.22 * me.chill) *
+        (this.t < me.spinUntil ? 1.7 : 1) *
+        (1 + 0.05 * me.bounces) *
+        (me.def.id === 'shark' && this.fleeing(me) ? 1.5 : 1);
       const s = Math.hypot(me.vx, me.vy);
       if (s < 1) {
         const a = this.rng.range(0, Math.PI * 2);
@@ -751,7 +945,7 @@ export class Battle {
         foe.slamDmg = 12;
         this.events.push({ kind: 'yank', x: foe.x, y: foe.y, side: foe.side });
       } else if (s.kind === 'bolt') {
-        this.damage(foe, 6, owner, { src: 'bolt' });
+        this.damage(foe, 5.6, owner, { src: 'bolt' });
         foe.vx += s.vx * 0.15;
         foe.vy += s.vy * 0.15;
       } else if (s.kind === 'clone') {
@@ -815,7 +1009,7 @@ export class Battle {
         (z) => this.t - z.born > 0.4 && Math.hypot(foe.x - z.x, foe.y - z.y) < z.r + foe.r * 0.5,
       );
       if (inside) {
-        const dmg = 5 * dt * DMG_SCALE;
+        const dmg = 4.5 * dt * DMG_SCALE;
         foe.hp -= dmg;
         me.dealt += dmg;
       }
@@ -843,6 +1037,9 @@ export class Battle {
       f.y = Math.max(f.r, Math.min(ARENA.H - f.r, f.y));
     }
     const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+    this.preVel[a.side] = [a.vx, a.vy];
+    this.preVel[b.side] = [b.vx, b.vy];
+    this.bumpRel = Math.abs(rel);
     if (rel > 0) {
       const j = (2 * rel) / (1 / ma + 1 / mb);
       a.vx -= (j / ma) * nx;
@@ -934,6 +1131,21 @@ export class Battle {
       foe.vy = Math.sin(a) * foe.speed * 2;
     }
     if (me.def.id === 'yinyang' && me.hp < me.maxHp / 2) dmg *= 1.5;
+    if (me.def.id === 'drum' && me.beats > 0) {
+      dmg += me.beats * 3;
+      me.beats = 0;
+    }
+    if (me.def.id === 'shark') {
+      // From behind: the enemy was moving away along the line of the hit.
+      const [fvx, fvy] = this.preVel[foe.side];
+      const sp = Math.hypot(fvx, fvy);
+      if (sp > 5 && (fvx * nx + fvy * ny) / sp > 0.2) {
+        dmg *= 2;
+        this.events.push({ kind: 'backstab', x: foe.x, y: foe.y });
+      }
+    }
+    // The balloon soaks up hard knocks: the harder the bump, the less it hurts.
+    if (foe.def.id === 'balloon') dmg *= Math.max(0.4, Math.min(1, 1.15 - this.bumpRel / 110));
     if (me.nextDouble) {
       me.nextDouble = false;
       dmg *= 2;
@@ -945,8 +1157,20 @@ export class Battle {
     if (crit) this.events.push({ kind: 'crit', x: foe.x, y: foe.y });
     const dealt = this.damage(foe, dmg, me, { big: dmg >= 12 || crit, pierce, src: 'bump' });
     if (me.def.id === 'mosquito' && dealt > 0) this.heal(me, dealt * 0.4);
+    if (me.def.id === 'bell' && dealt > 0)
+      this.echoes.push({ at: this.t + 1, target: foe.side, raw: dmg * 0.6 });
+    if (me.def.id === 'raccoon' && dealt > 0 && me.steals < MAX_STEALS) {
+      me.steals++;
+      const power = Math.min(0.7, Math.max(0, foe.contact - 1.5));
+      const pace = Math.min(2.5, Math.max(0, foe.speed - 30));
+      foe.contact -= power;
+      foe.speed -= pace;
+      me.contact += 0.7;
+      me.speed += 2.5;
+      this.events.push({ kind: 'steal', x: foe.x, y: foe.y, side: me.side, stacks: me.steals });
+    }
     // Durian thorns: bumping into it hurts the bumper.
-    if (foe.def.id === 'durian' && dmg > 0) this.damage(me, me.contact * 0.6 + 2, foe, { src: 'thorns' });
+    if (foe.def.id === 'durian' && dmg > 0) this.damage(me, me.contact * 0.55 + 1.8, foe, { src: 'thorns' });
   }
 
   /** Apply damage through invulnerability, hiding and shells. Returns what came off the HP. */
@@ -965,7 +1189,8 @@ export class Battle {
       raw *
       DMG_SCALE *
       (foe.def.id === 'slime' ? 0.8 : 1) *
-      (foe.def.id === 'yinyang' && foe.hp >= foe.maxHp / 2 ? 0.8 : 1);
+      (foe.def.id === 'yinyang' && foe.hp >= foe.maxHp / 2 ? 0.8 : 1) *
+      (foe.def.id === 'balloon' && opts.src && SHARP.includes(opts.src) ? 2 : 1);
     let breakShell = false;
     if (foe.shell > 0 && !opts.pierce) {
       foe.shell -= taken / 2;

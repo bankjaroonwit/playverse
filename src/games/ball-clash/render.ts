@@ -320,6 +320,19 @@ export class ArenaView {
       case 'laser':
       case 'meteor':
         return;
+      case 'echo':
+        this.rings.push({ x, y, life: 0.5, max: 0.5, radius: r * 2.6, color: '#fde047', width: 2 });
+        this.rings.push({ x, y, life: 0.7, max: 0.7, radius: r * 3.6, color: '#fef08a', width: 1 });
+        return;
+      case 'tree':
+        this.burst(x, y, 8, 55, {
+          kind: 'chip',
+          color: pick(['#65a30d', '#84cc16', '#a3e635']),
+          size: 1.6,
+          life: 0.6,
+          gravity: 60,
+        });
+        return;
       case 'shock':
         this.rings.push({
           x: b.f[foe.side === 0 ? 1 : 0].x,
@@ -348,6 +361,24 @@ export class ArenaView {
     }
     if (e.src !== 'bump' || !by) return;
     switch (by) {
+      case 'shark':
+        this.marks.push({
+          kind: 'claw',
+          x,
+          y,
+          angle: rnd(-0.5, 0.5),
+          size: r * 1.6,
+          color: '#f8fafc',
+          life: 0.25,
+          max: 0.25,
+        });
+        break;
+      case 'raccoon':
+        this.sparkles(x, y, 3, '#fbbf24', 40);
+        break;
+      case 'bell':
+        this.rings.push({ x, y, life: 0.35, max: 0.35, radius: r * 2, color: '#fde047', width: 1.5 });
+        break;
       case 'chili':
         this.burst(x, y, 10, 60, { kind: 'flame', color: '#ff7b2a', size: 2.2, life: 0.45, gravity: -60 });
         this.burst(x, y, 8, 90, { kind: 'spark', color: '#ffd166', size: 0.9, gravity: 80, life: 0.5 });
@@ -994,6 +1025,102 @@ export class ArenaView {
           });
           this.sparkles(e.x, e.y, e.stacks, '#fdba74', 35);
           break;
+        case 'mask': {
+          const foe = b.f[e.side === 0 ? 1 : 0];
+          this.screen = { color: '#a855f7', alpha: 0.25 };
+          for (const f of [b.f[e.side], foe]) {
+            this.flash(f.x, f.y, 14, 'rgba(192,132,252,0.9)', 0.4);
+            this.rings.push({
+              x: f.x,
+              y: f.y,
+              life: 0.6,
+              max: 0.6,
+              radius: 26,
+              color: '#c084fc',
+              width: 2.5,
+            });
+          }
+          this.sparkles(e.x, e.y, 8, '#fde68a', 60);
+          this.float(e.x, e.y - 22, '🎭 สลับเลือด!', '#e9d5ff', 7.5);
+          this.hitStop = Math.max(this.hitStop, 0.12);
+          break;
+        }
+        case 'swap':
+          for (const [x, y] of [
+            [e.x1, e.y1],
+            [e.x2, e.y2],
+          ] as const) {
+            this.flash(x, y, 12, 'rgba(129,140,248,0.9)', 0.35);
+            this.burst(x, y, 8, 35, {
+              kind: 'smoke',
+              color: 'rgba(196,181,253,0.55)',
+              size: 2.5,
+              grow: 7,
+              life: 0.6,
+            });
+            this.sparkles(x, y, 4, '#fde68a', 40);
+          }
+          this.float(e.x2, e.y2 - 20, 'สลับที่!', '#c7d2fe', 6.5);
+          break;
+        case 'backstab':
+          this.float(e.x, e.y - 20, 'ลอบกัด ×2!', '#f8fafc', 7, { box: '#334155' });
+          this.flash(e.x, e.y, 10, 'rgba(226,232,240,0.9)', 0.25);
+          this.shake = Math.max(this.shake, 2.5);
+          break;
+        case 'steal':
+          for (let i = 0; i < 5; i++)
+            this.p({
+              kind: 'home',
+              to: e.side,
+              x: e.x + rnd(-5, 5),
+              y: e.y + rnd(-5, 5),
+              vx: rnd(-40, 40),
+              vy: rnd(-40, 40),
+              size: 1.3,
+              color: '#fbbf24',
+              life: 0.8,
+              drag: 0.5,
+            });
+          this.float(e.x, e.y - 18, `ขโมย! ${e.stacks}/5`, '#fde68a', 6);
+          break;
+        case 'echo':
+          this.float(e.x, e.y - 18, '🔔 ก้อง!', '#fef08a', 6);
+          break;
+        case 'beat': {
+          const f = b.f[e.side];
+          this.rings.push({
+            x: f.x,
+            y: f.y,
+            life: 0.3,
+            max: 0.3,
+            radius: f.r + 6,
+            color: '#f87171',
+            width: 1.5,
+          });
+          this.float(f.x + rnd(-6, 6), f.y - 16, '♪'.repeat(e.beats), '#fecaca', 5.5);
+          break;
+        }
+        case 'grow':
+          this.rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, radius: 14, color: '#a3e635', width: 2 });
+          this.burst(e.x, e.y, 10, 40, {
+            kind: 'chip',
+            color: pick(['#65a30d', '#84cc16', '#a16207']),
+            size: 1.4,
+            life: 0.6,
+            gravity: 50,
+          });
+          this.sparkles(e.x, e.y, 3, '#d9f99d', 30);
+          break;
+        case 'tree-hit':
+          this.burst(e.x, e.y, 5, 40, {
+            kind: 'chip',
+            color: pick(['#65a30d', '#84cc16']),
+            size: 1.3,
+            life: 0.5,
+            gravity: 60,
+          });
+          if (b.f[e.side].def.id === 'sprout') this.flash(e.x, e.y, 7, 'rgba(190,242,100,0.9)', 0.25);
+          break;
         case 'sudden':
           this.screen = { color: '#ff4d2a', alpha: 0.3 };
           break;
@@ -1325,6 +1452,7 @@ export class ArenaView {
 
     this.drawArena(g, b, aim !== null);
     this.drawSpores(g, b);
+    this.drawTrees(g, b);
 
     // Black hole pull radius.
     for (const f of b.f) {
@@ -1483,6 +1611,44 @@ export class ArenaView {
     g.stroke();
     g.globalAlpha = 1;
     g.shadowBlur = 0;
+  }
+
+  /** Sprout's trees: they pop up, sway, and shrink away when their time is up. */
+  private drawTrees(g: CanvasRenderingContext2D, b: Battle) {
+    for (const t of b.trees) {
+      const grow = easeOut(Math.min(1, (b.t - t.born) / 0.35));
+      const fade = Math.min(1, (t.until - b.t) / 0.5);
+      const k = grow * (0.6 + 0.4 * fade);
+      if (k <= 0) continue;
+      g.save();
+      g.translate(t.x, t.y);
+      g.scale(k, k);
+      g.globalAlpha = 0.5 + 0.5 * fade;
+      // Shadow, trunk ring, then a leafy canopy of three blobs.
+      g.fillStyle = 'rgba(0,0,0,0.3)';
+      g.beginPath();
+      g.ellipse(1, 2, t.r * 1.1, t.r * 0.9, 0, 0, Math.PI * 2);
+      g.fill();
+      const sway = Math.sin(this.time * 2 + t.x) * 0.6;
+      for (const [dx, dy, rr, c] of [
+        [-2.2, 1, 0.72, '#4d7c0f'],
+        [2.2, 0.8, 0.7, '#3f6212'],
+        [sway, -1.6, 0.8, '#65a30d'],
+      ] as const) {
+        g.fillStyle = c;
+        g.strokeStyle = '#1d1537';
+        g.lineWidth = 0.7;
+        g.beginPath();
+        g.arc(dx, dy, t.r * rr, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      }
+      g.fillStyle = 'rgba(217,249,157,0.6)';
+      g.beginPath();
+      g.arc(sway - 1.5, -3, t.r * 0.22, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
   }
 
   private drawSpores(g: CanvasRenderingContext2D, b: Battle) {
@@ -1908,6 +2074,9 @@ export class ArenaView {
       puffed: b.t < f.puffUntil,
       spinning: b.t < f.spinUntil,
       stacks: f.bounces,
+      masked: f.masked,
+      beats: f.beats,
+      steals: f.steals,
     };
   }
 

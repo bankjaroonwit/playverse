@@ -37,7 +37,15 @@ export type BallId =
   | 'clock'
   | 'meteor'
   | 'basketball'
-  | 'puffer';
+  | 'puffer'
+  | 'mask'
+  | 'magician'
+  | 'shark'
+  | 'raccoon'
+  | 'bell'
+  | 'drum'
+  | 'sprout'
+  | 'balloon';
 
 export type Role = 'attack' | 'tank' | 'magic' | 'ranged' | 'trick' | 'luck';
 
@@ -132,7 +140,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'เปลือกแข็งรับดาเมจไว้ครึ่งหนึ่ง เปลือกแตกแล้วได้น้ำมะพร้าวฟื้นเลือด 25',
       'Its shell soaks half the damage. When it cracks, coconut water heals 25.',
     ],
-    { hp: 105, radius: 10, mass: 1.3, speed: 44, contact: 5.5 },
+    { hp: 112, radius: 10, mass: 1.3, speed: 44, contact: 5.5 },
   ),
   turtle: B(
     'turtle',
@@ -297,7 +305,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'เริ่มต้นเปราะ ถ้ารอดครบ 8 วินาทีจะฟักเป็นไดโนเสาร์ ตัวใหญ่ ฟื้นเลือด 40 และตีแรงมาก',
       'Starts fragile. Survive 8 s and it hatches into a dinosaur: bigger, +40 HP, hits hard.',
     ],
-    { hp: 85, radius: 8.5, mass: 0.9, speed: 44, contact: 3 },
+    { hp: 90, radius: 8.5, mass: 0.9, speed: 44, contact: 3 },
   ),
   magnet: B(
     'magnet',
@@ -417,7 +425,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'ทุก 3.5 วินาทีหมุนติ้ว 1.6 วินาที วิ่งเร็วขึ้นมาก ชนแรงขึ้น และเหวี่ยงศัตรูกระเด็นไปทางมั่ว ๆ',
       'Every 3.5 s spins up for 1.6 s: much faster, hits harder, and flings the enemy any which way.',
     ],
-    { hp: 105, radius: 9, mass: 1, speed: 48, contact: 6 },
+    { hp: 112, radius: 9, mass: 1, speed: 48, contact: 6 },
   ),
   bowling: B(
     'bowling',
@@ -441,7 +449,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'สมดุล: เลือดเกินครึ่งโดนเบาลง 20% พอเลือดต่ำกว่าครึ่งตีแรงขึ้น 50%',
       'Balance: above half HP it takes 20% less, below half it hits 50% harder.',
     ],
-    { hp: 105, radius: 9, mass: 1, speed: 48, contact: 7 },
+    { hp: 110, radius: 9, mass: 1, speed: 48, contact: 7 },
   ),
   clock: B(
     'clock',
@@ -490,6 +498,102 @@ export const BALLS: Record<BallId, BallDef> = {
       'Every 4 s puffs up for 2 s: half again as big, heavier and hits twice as hard, but slower.',
     ],
     { hp: 115, radius: 9, mass: 1.1, speed: 46, contact: 6 },
+  ),
+  mask: B(
+    'mask',
+    '🎭',
+    '#a855f7',
+    'magic',
+    ['ลูกหน้ากาก', 'Mask Ball'],
+    [
+      'ครั้งเดียวต่อไฟต์: พอเลือดต่ำกว่า 25% สลับเปอร์เซ็นต์เลือดกับศัตรูทันที (ถ้าศัตรูเหลือมากกว่า)',
+      'Once a fight: when it drops below 25% HP it swaps HP percentages with the enemy (if the enemy has more).',
+    ],
+    { hp: 70, radius: 9, mass: 1, speed: 48, contact: 3.5 },
+  ),
+  magician: B(
+    'magician',
+    '🎩',
+    '#312e81',
+    'magic',
+    ['ลูกนักมายากล', 'Magician Ball'],
+    [
+      'ทุก 5 วินาทีร่ายมนตร์สลับที่กับศัตรู ทั้งตำแหน่งและทิศที่วิ่ง ศัตรูงงไปครู่หนึ่งและเจ็บ 4',
+      'Every 5 s swaps places with the enemy, position and heading both. The enemy is dazed for a moment and takes 4.',
+    ],
+    { hp: 100, radius: 9, mass: 1, speed: 50, contact: 6 },
+  ),
+  shark: B(
+    'shark',
+    '🦈',
+    '#64748b',
+    'attack',
+    ['ลูกฉลาม', 'Shark Ball'],
+    [
+      'ว่ายวนไปดักด้านหลังศัตรู ศัตรูหนีอยู่จะเร่งไล่ ชนจากด้านหลังแรงสองเท่า',
+      'Circles round behind the enemy and speeds up while it flees. Hitting it from behind deals double.',
+    ],
+    { hp: 106, radius: 9, mass: 1, speed: 52, contact: 6 },
+  ),
+  raccoon: B(
+    'raccoon',
+    '🦝',
+    '#78716c',
+    'trick',
+    ['ลูกแรคคูน', 'Raccoon Ball'],
+    [
+      'ชนแต่ละครั้งขโมยแรงชนและความเร็วของศัตรูมาเป็นของตัวเอง (สูงสุด 5 ครั้ง) ศัตรูอ่อนลงจนจบไฟต์',
+      'Every hit steals some of the enemy power and speed for itself (up to 5 times). The enemy stays weaker all fight.',
+    ],
+    { hp: 105, radius: 9, mass: 1, speed: 50, contact: 5 },
+  ),
+  bell: B(
+    'bell',
+    '🔔',
+    '#eab308',
+    'attack',
+    ['ลูกระฆัง', 'Bell Ball'],
+    [
+      'ทุกครั้งที่ชนโดน เสียงก้องตีซ้ำอีกครั้ง 1 วินาทีต่อมา แรง 60% ของครั้งนั้น',
+      'Every hit rings again a second later for 60% of that hit.',
+    ],
+    { hp: 110, radius: 9, mass: 1.1, speed: 48, contact: 6 },
+  ),
+  drum: B(
+    'drum',
+    '🥁',
+    '#dc2626',
+    'trick',
+    ['ลูกกลอง', 'Drum Ball'],
+    [
+      'ตีกลองเองทุก 2.5 วินาที และทุกครั้งที่แตะดันลูกได้อีกจังหวะ (สูงสุด 4) ชนครั้งต่อไปปล่อยจังหวะละ +3 · แตะดันได้ถี่ขึ้นสองเท่า',
+      'Beats itself every 2.5 s, and every push tap adds a beat (up to 4). The next hit releases +3 per beat. Pushes recharge twice as fast.',
+    ],
+    { hp: 100, radius: 9, mass: 1, speed: 48, contact: 5 },
+  ),
+  sprout: B(
+    'sprout',
+    '🌱',
+    '#65a30d',
+    'tank',
+    ['ลูกต้นกล้า', 'Sprout Ball'],
+    [
+      'ทุก 4 วินาทีปลูกต้นไม้กลางสนาม อยู่ 7 วินาที ลูกไหนก็เด้งชนต้นไม้ได้ ศัตรูชนโดน 5 ตัวเองชนแล้วพุ่งเร็วขึ้น',
+      'Every 4 s grows a tree in the arena for 7 s. Balls bounce off trees: the enemy takes 5, the sprout gets a burst of speed.',
+    ],
+    { hp: 110, radius: 9, mass: 1.1, speed: 46, contact: 5 },
+  ),
+  balloon: B(
+    'balloon',
+    '🎈',
+    '#f43f5e',
+    'tank',
+    ['ลูกโป่ง', 'Balloon Ball'],
+    [
+      'เบาหวิว ยิ่งโดนชนแรงยิ่งกระเด็นไกลแต่เจ็บน้อยลง แต่ของแหลม (ใบมีด ลูกศร เบ็ด หนาม) โดนแรงสองเท่า',
+      'Feather light: the harder it is bumped, the further it flies and the less it hurts. Sharp things (blades, bolts, hooks, thorns) hurt double.',
+    ],
+    { hp: 125, radius: 10, mass: 0.6, speed: 46, contact: 6 },
   ),
 };
 
