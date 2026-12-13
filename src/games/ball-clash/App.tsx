@@ -39,7 +39,7 @@ const T = {
     confirm: (ball: string) => `เลือก ${ball}`,
     tapCard: 'แตะการ์ดก่อน',
     cpu: 'คอม',
-    stats: { hp: 'พลังชีวิต', speed: 'ความเร็ว', power: 'แรงชน' },
+    stats: { hp: 'พลังชีวิต', speed: 'ความเร็ว' },
     vs: 'VS',
     aimHint: 'ลากนิ้วในครึ่งสนามของคุณเพื่อเล็ง แล้วกดพร้อม',
     ready: 'พร้อม!',
@@ -72,6 +72,9 @@ const T = {
       steals: (n: number) => `🦝 ขโมย ${n}/5`,
       beats: (n: number) => `🥁 ${'♪'.repeat(n)}`,
       foresight: '👁️ พร้อมหลบ',
+      stance: '⚔️ ตั้งท่า',
+      charging: '🌊 ชาร์จพลัง',
+      shielded: '🛡️ บาเรีย',
     },
   },
   en: {
@@ -94,7 +97,7 @@ const T = {
     confirm: (ball: string) => `Pick ${ball}`,
     tapCard: 'Tap a card',
     cpu: 'CPU',
-    stats: { hp: 'HP', speed: 'Speed', power: 'Power' },
+    stats: { hp: 'HP', speed: 'Speed' },
     vs: 'VS',
     aimHint: 'Drag in your half to aim, then press Ready',
     ready: 'Ready!',
@@ -128,6 +131,9 @@ const T = {
       steals: (n: number) => `🦝 Stolen ${n}/5`,
       beats: (n: number) => `🥁 ${'♪'.repeat(n)}`,
       foresight: '👁️ Foresight',
+      stance: '⚔️ Stance',
+      charging: '🌊 Charging',
+      shielded: '🛡️ Barrier',
     },
   },
 } as const;
@@ -495,6 +501,30 @@ export function BallClash({ ctx, life }: GameAppProps) {
         case 'dodge':
           play('shunpo');
           ctx.haptics.vibrate('medium');
+          break;
+        case 'stance':
+          play('select');
+          break;
+        case 'iai':
+          play('shunpo');
+          ctx.haptics.vibrate('medium');
+          break;
+        case 'punch':
+          play('zip');
+          play('impact', 1);
+          break;
+        case 'charge':
+          play('charge');
+          break;
+        case 'wave':
+          play('blast');
+          ctx.haptics.vibrate('heavy');
+          break;
+        case 'barrier':
+          play('shield');
+          break;
+        case 'reflect':
+          play('twang');
           break;
         case 'sudden':
           play('alarm');
@@ -1006,8 +1036,7 @@ function StatBar({ label, value, color }: { label: string; value: number; color:
 
 const statOf = (id: BallId) => {
   const d = BALLS[id];
-  const power = id === 'math' ? 0.6 : Math.min(1, (d.contact + 3) / 11);
-  return { hp: Math.min(1, d.hp / 130), speed: Math.min(1, d.speed / 62), power };
+  return { hp: Math.min(1, d.hp / 15), speed: Math.min(1, d.speed / 62) };
 };
 
 function Draft({
@@ -1164,7 +1193,6 @@ function Draft({
                 </span>
                 <StatBar label={t.stats.hp} value={s.hp} color={THEME.hpHigh} />
                 <StatBar label={t.stats.speed} value={s.speed} color={SIDE_COLORS[1]} />
-                <StatBar label={t.stats.power} value={s.power} color={SIDE_COLORS[0]} />
               </span>
             </button>
           );
@@ -1317,7 +1345,6 @@ function FreeGrid({
           <span style={{ opacity: 0.85, lineHeight: 1.3 }}>{d.ability[locale]}</span>
           <StatBar label={t.stats.hp} value={s.hp} color={THEME.hpHigh} />
           <StatBar label={t.stats.speed} value={s.speed} color={SIDE_COLORS[1]} />
-          <StatBar label={t.stats.power} value={s.power} color={SIDE_COLORS[0]} />
         </div>
       )}
     </>
@@ -1373,6 +1400,9 @@ function statusOf(t: Text, f: Fighter, b: Battle): string[] {
   if (f.def.id === 'raccoon' && f.steals > 0) s.push(t.status.steals(f.steals));
   if (f.def.id === 'drum' && f.beats > 0) s.push(t.status.beats(f.beats));
   if (f.def.id === 'seer' && f.foresight) s.push(t.status.foresight);
+  if (f.def.id === 'samurai' && f.stance) s.push(t.status.stance);
+  if (now < f.chargeUntil) s.push(t.status.charging);
+  if (now < f.barrierUntil) s.push(t.status.shielded);
   return s;
 }
 
@@ -1442,7 +1472,7 @@ function FighterBar({
           </span>
           <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 12 }}>
             <b>{Math.max(0, Math.ceil(f.hp))}</b>
-            <span style={{ opacity: 0.6 }}>/{f.maxHp}</span>
+            <span style={{ opacity: 0.6 }}>/{Math.round(f.maxHp)}</span>
           </span>
         </div>
         <div

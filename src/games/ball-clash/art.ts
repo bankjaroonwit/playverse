@@ -44,6 +44,12 @@ export interface BallLook {
   steals: number;
   /** Seer can see the next attack coming. */
   foresight: boolean;
+  /** Samurai is in its draw-sword stance. */
+  stance: boolean;
+  /** Energy wave charge, 0 (idle) to 1 (about to fire). */
+  charging: number;
+  /** Barrier is up. */
+  shielded: boolean;
 }
 
 export const IDLE_LOOK: BallLook = {
@@ -68,6 +74,9 @@ export const IDLE_LOOK: BallLook = {
   beats: 0,
   steals: 0,
   foresight: false,
+  stance: true,
+  charging: 0,
+  shielded: false,
 };
 
 type G = CanvasRenderingContext2D;
@@ -1791,6 +1800,115 @@ const ART: Record<BallId, (g: G, r: number, s: BallLook) => void> = {
       g.ellipse(0, 0, r * 0.78, r * 0.52, 0, Math.PI * 1.08, Math.PI * 1.92);
       g.stroke();
     });
+    finish(g, r);
+  },
+  samurai(g, r, s) {
+    // Katana across the back: drawn at an angle, hilt up when in stance.
+    g.save();
+    g.rotate(s.stance ? -0.9 : -0.5);
+    icon(g, r, '#e2e8f0', () => g.rect(-r * 1.45, -r * 0.06, r * 1.5, r * 0.12), 0.04);
+    icon(g, r, '#1f2937', () => g.rect(r * 0.05, -r * 0.09, r * 0.55, r * 0.18), 0.04);
+    icon(g, r, '#fbbf24', () => g.ellipse(r * 0.03, 0, r * 0.06, r * 0.2, 0, 0, Math.PI * 2), 0.04);
+    g.restore();
+    body(g, r, '#fca5a5', '#dc2626', '#7f1d1d');
+    // White headband with the knot tails flying behind.
+    inside(g, r, () => {
+      g.fillStyle = '#f8fafc';
+      g.fillRect(-r, -r * 0.5, r * 2, r * 0.26);
+      dot(g, 0, -r * 0.37, r * 0.08, '#dc2626');
+    });
+    const back = s.facing + Math.PI;
+    g.strokeStyle = '#f8fafc';
+    g.lineWidth = r * 0.12;
+    g.lineCap = 'round';
+    for (const k of [-0.25, 0.25]) {
+      g.beginPath();
+      g.moveTo(Math.cos(back) * r * 0.85, Math.sin(back) * r * 0.85 - r * 0.35);
+      g.lineTo(
+        Math.cos(back + k) * r * 1.45,
+        Math.sin(back + k) * r * 1.45 - r * 0.3 + Math.sin(s.t * 9 + k * 9) * r * 0.08,
+      );
+      g.stroke();
+    }
+    g.lineCap = 'butt';
+    eyes(g, r, s.facing, true, 0.08);
+    finish(g, r);
+  },
+  rubber(g, r, s) {
+    body(g, r, '#fde68a', '#f59e0b', '#92400e');
+    // Stretchy rings around the middle.
+    inside(g, r, () => {
+      g.strokeStyle = 'rgba(146,64,14,0.45)';
+      g.lineWidth = r * 0.06;
+      for (const y of [0.35, 0.55]) {
+        g.beginPath();
+        g.ellipse(0, r * y, r * 0.95, r * 0.18, 0, 0, Math.PI * 2);
+        g.stroke();
+      }
+    });
+    eyes(g, r, s.facing, false, -0.12);
+    finish(g, r);
+    // A red boxing glove ready in front.
+    const fx = Math.cos(s.facing) * r * 0.95;
+    const fy = Math.sin(s.facing) * r * 0.95;
+    g.save();
+    g.translate(fx, fy);
+    g.rotate(s.facing);
+    icon(g, r, '#dc2626', () => g.ellipse(0, 0, r * 0.42, r * 0.36, 0, 0, Math.PI * 2));
+    icon(g, r, '#f8fafc', () => g.rect(-r * 0.55, -r * 0.22, r * 0.18, r * 0.44), 0.05);
+    g.fillStyle = 'rgba(255,255,255,0.5)';
+    g.beginPath();
+    g.ellipse(r * 0.05, -r * 0.15, r * 0.18, r * 0.08, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  },
+  wave(g, r, s) {
+    const c = s.charging;
+    glow(g, r, '#38bdf8', 0.4 + c * 1.4);
+    body(g, r, '#7dd3fc', '#0284c7', '#082f49');
+    // An energy orb at the core that swells while charging.
+    const orb = r * (0.32 + c * 0.3 + Math.sin(s.t * 10) * 0.03);
+    inside(g, r, () => {
+      const grad = g.createRadialGradient(0, 0, 0, 0, 0, orb * 1.6);
+      grad.addColorStop(0, '#ffffff');
+      grad.addColorStop(0.4, '#a5f3fc');
+      grad.addColorStop(1, 'rgba(34,211,238,0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(0, 0, orb * 1.6, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(224,242,254,0.8)';
+      g.lineWidth = r * 0.05;
+      for (let i = 0; i < 3; i++) {
+        const a = s.t * (4 + c * 8) + (i * Math.PI * 2) / 3;
+        g.beginPath();
+        g.arc(0, 0, orb * 1.25, a, a + 1.2);
+        g.stroke();
+      }
+    });
+    finish(g, r);
+  },
+  barrier(g, r, s) {
+    glow(g, r, '#22d3ee', s.shielded ? 1.2 : 0.35);
+    body(g, r, '#a5f3fc', '#0891b2', '#083344');
+    // Hexagon cells.
+    inside(g, r, () => {
+      g.strokeStyle = 'rgba(207,250,254,0.55)';
+      g.lineWidth = r * 0.05;
+      const h = r * 0.34;
+      for (let row = -3; row <= 3; row++)
+        for (let col = -3; col <= 3; col++) {
+          const cx = col * h * 1.5;
+          const cy = row * h * 1.73 + (col % 2 ? h * 0.86 : 0);
+          g.beginPath();
+          for (let i = 0; i <= 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            g.lineTo(cx + Math.cos(a) * h * 0.95, cy + Math.sin(a) * h * 0.95);
+          }
+          g.stroke();
+        }
+    });
+    eyes(g, r, s.facing, false, 0);
     finish(g, r);
   },
 };

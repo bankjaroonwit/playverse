@@ -1,6 +1,14 @@
 import { IDLE_LOOK, drawBallArt } from './art';
 import type { BallId } from './balls';
-import { ARENA, SUDDEN_S, type Battle, type BattleEvent, type Fighter } from './sim';
+import {
+  ARENA,
+  SUDDEN_S,
+  WAVE_CHARGE,
+  WAVE_HALF_WIDTH,
+  type Battle,
+  type BattleEvent,
+  type Fighter,
+} from './sim';
 import { SIDE_COLORS, THEME } from './theme';
 
 /**
@@ -136,6 +144,8 @@ export function aimPath(
 }
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+/** A damage or heal number: whole numbers as they are, anything else to one decimal. */
+const num = (n: number) => (Math.abs(n - Math.round(n)) < 0.05 ? `${Math.round(n)}` : n.toFixed(1));
 const pick = <T>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)]!;
 
 export class ArenaView {
@@ -160,6 +170,16 @@ export class ArenaView {
     /** Word: the sound written on the page, manga style. */
     text?: string;
     color?: string;
+  }[] = [];
+  /** Short-lived strokes: a sword cut, a stretched arm, an energy wave. */
+  private strokes: {
+    kind: 'iai' | 'arm' | 'wave';
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    life: number;
+    max: number;
   }[] = [];
   /** Fading copies of a ball left behind by a sidestep. */
   private afterimages: {
@@ -351,6 +371,10 @@ export class ArenaView {
       case 'echo':
         this.rings.push({ x, y, life: 0.5, max: 0.5, radius: r * 2.6, color: '#fde047', width: 2 });
         this.rings.push({ x, y, life: 0.7, max: 0.7, radius: r * 3.6, color: '#fef08a', width: 1 });
+        return;
+      case 'iai':
+      case 'punch':
+      case 'wave':
         return;
       case 'counter':
         this.marks.push({
@@ -598,16 +622,16 @@ export class ArenaView {
         case 'hit': {
           const f = b.f[e.side];
           this.signatureHit(e, b);
-          if (e.dmg < 0.5) break;
+          if (e.dmg < 0.05) break;
           this.float(
             f.x + rnd(-4, 4),
             f.y - f.r - 3,
-            `${Math.round(e.dmg)}`,
+            num(e.dmg),
             e.big ? THEME.gold : '#ff5e7e',
             e.big ? 9.5 : 7,
           );
           this.flashHit[e.side] = 0.12;
-          this.shake = Math.max(this.shake, e.big ? 2.8 : Math.min(1.6, e.dmg / 9));
+          this.shake = Math.max(this.shake, e.big ? 2.8 : Math.min(1.6, e.dmg));
           if (e.big) this.hitStop = Math.max(this.hitStop, 0.07);
           break;
         }
@@ -695,7 +719,7 @@ export class ArenaView {
               });
           }
           this.sparkles(e.x, e.y, 4, '#86efac', 30);
-          this.float(e.x, e.y - 15, `+${Math.round(e.amount)}`, '#4ade80', 6.5);
+          this.float(e.x, e.y - 15, `+${num(e.amount)}`, '#4ade80', 6.5);
           break;
         }
         case 'shell-break':
@@ -1016,7 +1040,7 @@ export class ArenaView {
               drag: 0.5,
             });
           }
-          this.float(e.x, e.y - 20, `⏪ +${Math.round(e.amount)}`, '#bfdbfe', 6.5);
+          this.float(e.x, e.y - 20, `⏪ +${num(e.amount)}`, '#bfdbfe', 6.5);
           this.screen = { color: '#bfdbfe', alpha: 0.15 };
           break;
         case 'meteor':
@@ -1159,6 +1183,113 @@ export class ArenaView {
           this.word(f.x, f.y - 22, 'กิ้ง!', '#c084fc');
           break;
         }
+        case 'stance': {
+          const f = b.f[e.side];
+          this.impactStar(f.x - f.r * 0.6, f.y - f.r * 0.6, 8, '#ffffff');
+          break;
+        }
+        case 'iai': {
+          // One cut: the line across the screen, a quick impact frame and the word.
+          const dx = e.x2 - e.x1;
+          const dy = e.y2 - e.y1;
+          const d = Math.hypot(dx, dy) || 1;
+          this.strokes.push({
+            kind: 'iai',
+            x1: e.x1 - (dx / d) * 30,
+            y1: e.y1 - (dy / d) * 30,
+            x2: e.x2 + (dx / d) * 30,
+            y2: e.y2 + (dy / d) * 30,
+            life: 0.35,
+            max: 0.35,
+          });
+          const mx = (e.x1 + e.x2) / 2;
+          const my = (e.y1 + e.y2) / 2;
+          this.anime.push({
+            kind: 'impact',
+            x: mx,
+            y: my,
+            life: 0.22,
+            max: 0.22,
+            seed: Math.random() * 1000,
+          });
+          this.word(mx, my - 20, 'ฉับ!!', '#f87171');
+          this.sparkles(mx, my, 6, '#ffffff', 70);
+          this.slowMo = Math.max(this.slowMo, 0.25);
+          this.shake = Math.max(this.shake, 3);
+          break;
+        }
+        case 'punch':
+          this.strokes.push({ kind: 'arm', x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, life: 0.28, max: 0.28 });
+          this.impactStar(e.x2, e.y2, 12, '#fde047');
+          this.word(e.x2, e.y2 - 18, 'ผัวะ!', '#fb923c');
+          this.shake = Math.max(this.shake, 2.5);
+          break;
+        case 'charge': {
+          const f = b.f[e.side];
+          for (let i = 0; i < 14; i++) {
+            const a = (i / 14) * Math.PI * 2;
+            this.p({
+              kind: 'home',
+              to: e.side,
+              x: f.x + Math.cos(a) * 30,
+              y: f.y + Math.sin(a) * 30,
+              vx: -Math.sin(a) * 30,
+              vy: Math.cos(a) * 30,
+              size: 1.2,
+              color: '#a5f3fc',
+              life: 1.2,
+              drag: 0.5,
+            });
+          }
+          this.anime.push({ kind: 'focus', x: f.x, y: f.y, life: 1.1, max: 1.1, seed: Math.random() * 1000 });
+          this.word(f.x, f.y - 20, 'ฮึ่บ...', '#67e8f9');
+          break;
+        }
+        case 'wave': {
+          this.strokes.push({
+            kind: 'wave',
+            x1: e.x,
+            y1: e.y,
+            x2: e.x + Math.cos(e.angle) * 220,
+            y2: e.y + Math.sin(e.angle) * 220,
+            life: 0.55,
+            max: 0.55,
+          });
+          this.screen = { color: '#e0f2fe', alpha: 0.45 };
+          this.shake = Math.max(this.shake, 5);
+          if (e.hit) {
+            const foe = b.f[e.side === 0 ? 1 : 0];
+            this.anime.push({
+              kind: 'impact',
+              x: foe.x,
+              y: foe.y,
+              life: 0.3,
+              max: 0.3,
+              seed: Math.random() * 1000,
+            });
+            this.word(foe.x, foe.y - 20, 'ตูม!!', '#38bdf8');
+          } else this.word(e.x, e.y - 20, 'ฟิ้ว—', '#7dd3fc');
+          break;
+        }
+        case 'barrier': {
+          const f = b.f[e.side];
+          this.rings.push({
+            x: f.x,
+            y: f.y,
+            life: 0.4,
+            max: 0.4,
+            radius: f.r + 10,
+            color: '#67e8f9',
+            width: 2,
+            hex: true,
+          });
+          break;
+        }
+        case 'reflect':
+          this.flash(e.x, e.y, 7, 'rgba(165,243,252,0.95)', 0.2);
+          this.burst(e.x, e.y, 6, 60, { kind: 'spark', color: '#a5f3fc', size: 0.9, life: 0.3 });
+          this.word(e.x, e.y - 14, 'กิ๊ง!', '#22d3ee');
+          break;
         case 'dodge': {
           // Impact frame, a trail of afterimages and a beat of slow motion, like a sidestep in anime.
           const f = b.f[e.side];
@@ -1254,7 +1385,7 @@ export class ArenaView {
       this.trail[i] =
         this.trail[i] === 0
           ? f.hp
-          : Math.max(f.hp, this.trail[i] - (this.trail[i] - f.hp) * Math.min(1, 2.5 * dt) - 4 * dt);
+          : Math.max(f.hp, this.trail[i] - (this.trail[i] - f.hp) * Math.min(1, 2.5 * dt) - 0.5 * dt);
       this.squash[i]!.amt *= Math.exp(-12 * dt);
       this.ambient(f, b, sim);
     }
@@ -1302,6 +1433,8 @@ export class ArenaView {
     this.shake *= Math.exp(-9 * dt);
     for (const a of this.anime) a.life -= dt;
     this.anime = this.anime.filter((a) => a.life > 0);
+    for (const st of this.strokes) st.life -= dt;
+    this.strokes = this.strokes.filter((st) => st.life > 0);
     for (const a of this.afterimages) a.life -= dt;
     this.afterimages = this.afterimages.filter((a) => a.life > 0);
   }
@@ -1623,6 +1756,8 @@ export class ArenaView {
     for (const f of b.f) if (f.hp > 0 || !b.over) this.drawGhosts(g, f, b);
     for (const f of b.f) if (f.hp > 0 || !b.over) this.drawFighter(g, f, b);
     this.drawBeams(g, b);
+    this.drawShields(g, b);
+    this.drawStrokes(g);
 
     for (const m of this.marks) if (m.kind !== 'crack') this.drawMark(g, m);
     this.drawParticles(g);
@@ -1846,6 +1981,110 @@ export class ArenaView {
     g.strokeText(text, 0, 0);
     g.fillStyle = '#ffffff';
     g.fillText(text, 0, 0);
+    g.restore();
+  }
+
+  /** Barrier hex shields, and the energy wave's aim line while it charges. */
+  private drawShields(g: CanvasRenderingContext2D, b: Battle) {
+    for (const f of b.f) {
+      if (b.t < f.chargeUntil) {
+        const k = 1 - (f.chargeUntil - b.t) / WAVE_CHARGE;
+        g.save();
+        g.beginPath();
+        g.rect(0, 0, ARENA.W, ARENA.H);
+        g.clip();
+        g.strokeStyle = `rgba(125,211,252,${0.25 + k * 0.5})`;
+        g.lineWidth = 0.6 + k * 1.2;
+        g.setLineDash([3, 3]);
+        g.lineDashOffset = -this.time * 30;
+        g.beginPath();
+        g.moveTo(f.x, f.y);
+        g.lineTo(f.x + Math.cos(f.waveAngle) * 200, f.y + Math.sin(f.waveAngle) * 200);
+        g.stroke();
+        g.restore();
+      }
+      if (b.t >= f.barrierUntil) continue;
+      const rad = f.r + 6 + Math.sin(this.time * 12) * 0.4;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.fillStyle = 'rgba(34,211,238,0.12)';
+      g.strokeStyle = 'rgba(165,243,252,0.9)';
+      g.lineWidth = 1;
+      g.beginPath();
+      for (let i = 0; i <= 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + this.time * 0.8;
+        g.lineTo(f.x + Math.cos(a) * rad, f.y + Math.sin(a) * rad);
+      }
+      g.fill();
+      g.stroke();
+      g.restore();
+    }
+  }
+
+  /** Sword cuts, stretched arms and energy waves. */
+  private drawStrokes(g: CanvasRenderingContext2D) {
+    if (!this.strokes.length) return;
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, ARENA.W, ARENA.H);
+    g.clip();
+    for (const st of this.strokes) {
+      const k = 1 - st.life / st.max;
+      const fade = 1 - k;
+      g.save();
+      g.lineCap = 'round';
+      if (st.kind === 'iai') {
+        // A razor-thin white cut that flashes and thins away.
+        g.globalCompositeOperation = 'lighter';
+        g.strokeStyle = `rgba(254,202,202,${fade * 0.6})`;
+        g.lineWidth = 4 * fade;
+        g.beginPath();
+        g.moveTo(st.x1, st.y1);
+        g.lineTo(st.x2, st.y2);
+        g.stroke();
+        g.strokeStyle = `rgba(255,255,255,${fade})`;
+        g.lineWidth = 1.2 * fade + 0.2;
+        g.stroke();
+      } else if (st.kind === 'arm') {
+        // The rubber arm shoots out and snaps back.
+        const reach = k < 0.4 ? k / 0.4 : 1 - (k - 0.4) / 0.6;
+        const x = st.x1 + (st.x2 - st.x1) * reach;
+        const y = st.y1 + (st.y2 - st.y1) * reach;
+        g.strokeStyle = '#1d1537';
+        g.lineWidth = 4.2;
+        g.beginPath();
+        g.moveTo(st.x1, st.y1);
+        g.lineTo(x, y);
+        g.stroke();
+        g.strokeStyle = '#fbbf24';
+        g.lineWidth = 2.6;
+        g.stroke();
+        g.fillStyle = '#dc2626';
+        g.strokeStyle = '#1d1537';
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.arc(x, y, 3.6, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      } else {
+        // The energy wave: a wide glowing beam with a white-hot core.
+        const w = WAVE_HALF_WIDTH * 2 * (k < 0.15 ? k / 0.15 : 1) * (0.6 + 0.4 * fade);
+        g.globalCompositeOperation = 'lighter';
+        for (const [width, color] of [
+          [w * 1.8, `rgba(14,165,233,${0.35 * fade})`],
+          [w, `rgba(56,189,248,${0.8 * fade})`],
+          [w * 0.45, `rgba(255,255,255,${fade})`],
+        ] as const) {
+          g.strokeStyle = color;
+          g.lineWidth = width;
+          g.beginPath();
+          g.moveTo(st.x1, st.y1);
+          g.lineTo(st.x2, st.y2);
+          g.stroke();
+        }
+      }
+      g.restore();
+    }
     g.restore();
   }
 
@@ -2314,6 +2553,9 @@ export class ArenaView {
       beats: f.beats,
       steals: f.steals,
       foresight: f.foresight,
+      stance: f.stance,
+      charging: f.chargeUntil > b.t ? 1 - (f.chargeUntil - b.t) / WAVE_CHARGE : 0,
+      shielded: b.t < f.barrierUntil,
     };
   }
 

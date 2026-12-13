@@ -40,7 +40,10 @@ export type Sfx =
   | 'bite'
   | 'coin'
   | 'eye'
-  | 'shunpo';
+  | 'shunpo'
+  | 'charge'
+  | 'blast'
+  | 'shield';
 
 let master: { c: AudioContext; out: AudioNode } | null = null;
 let noise: AudioBuffer | null = null;
@@ -346,6 +349,22 @@ const KIT: Record<Sfx, (c: AudioContext, out: AudioNode, power: number) => void>
     tone(c, out, { from: 3600, to: 3900, dur: 0.45, gain: 0.04, at: 0.02 });
     tone(c, out, { type: 'triangle', from: 600, to: 1800, dur: 0.18, gain: 0.08 });
     hiss(c, out, { type: 'highpass', freq: 6000, dur: 0.25, gain: 0.07 });
+  },
+  charge(c, out) {
+    // Power gathering: a rising hum with a shimmer on top.
+    tone(c, out, { type: 'sawtooth', from: 110, to: 440, dur: 1.2, gain: 0.06, lp: 1600 });
+    tone(c, out, { from: 880, to: 1760, dur: 1.2, gain: 0.04 });
+    hiss(c, out, { type: 'bandpass', freq: 800, to: 5000, dur: 1.2, gain: 0.08, q: 3 });
+  },
+  blast(c, out) {
+    // The wave lets go: a deep boom under a roaring sweep.
+    tone(c, out, { from: 120, to: 40, dur: 0.7, gain: 0.35 });
+    tone(c, out, { type: 'sawtooth', from: 900, to: 200, dur: 0.6, gain: 0.07, lp: 2500 });
+    hiss(c, out, { type: 'lowpass', freq: 3000, to: 400, dur: 0.8, gain: 0.35 });
+  },
+  shield(c, out) {
+    tone(c, out, { type: 'triangle', from: 500, to: 1000, dur: 0.25, gain: 0.1 });
+    tone(c, out, { from: 1500, dur: 0.5, gain: 0.05, at: 0.05 });
   },
   shunpo(c, out) {
     // A sidestep "fwip": a fast noise zip and a dropping tone, then a sharp blade ring.
