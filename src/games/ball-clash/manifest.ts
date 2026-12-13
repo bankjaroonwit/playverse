@@ -5,14 +5,14 @@ export const ballClash: GameManifest = {
   emoji: '⚔️',
   name: { th: 'ศึกลูกบอลเด้ง', en: 'Ball Clash' },
   description: {
-    th: 'เลือกลูกบอลพลังพิเศษ แล้วปล่อยให้มันเด้งชนกันในสนาม ใครเลือดหมดก่อนแพ้! แตะฝั่งตัวเองเพื่อดันลูกช่วย เล่นกับคอมหรือแข่งแพ้คัดออกกับเพื่อน',
-    en: 'Pick a ball with a special power and let it bounce and bash in the arena: first to zero HP loses! Tap your half to push your ball. Play the computer or a knockout with friends.',
+    th: 'เลือกลูกบอลพลังพิเศษ แล้วปล่อยให้มันเด้งชนกันในสนาม ใครเลือดหมดก่อนแพ้! ตาละ 3 รอบ แพ้รอบเสียหัวใจ คนสุดท้ายที่ยังมีหัวใจชนะ',
+    en: 'Pick a ball with a special power and let it bounce and bash in the arena: first to zero HP loses! Three rounds a turn, every lost round costs a heart: the last one with hearts wins.',
   },
   category: 'party',
   modes: {
     solo: { minPlayers: 1, maxPlayers: 1 },
     sameScreen: { minPlayers: 2, maxPlayers: 2 },
-    // 3+ players: a knockout where two at a time share the screen and the rest watch.
+    // 3+ players: new pairs every turn, two at a time share the screen and the rest watch.
     hybrid: { minPlayers: 3, maxPlayers: 8 },
   },
   orientations: ['portrait'],

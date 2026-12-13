@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/core/services';
 import { BALL_IDS } from './balls';
-import { CPU, bracketResult, draftOptions, newBracket, nextMatch, recordWin } from './bracket';
+import {
+  CPU,
+  HEARTS,
+  ROUNDS_PER_TURN,
+  bracketResult,
+  draftOptions,
+  newBracket,
+  nextMatch,
+  recordWin,
+} from './bracket';
 import { Battle, SUDDEN_S } from './sim';
 
 const fight = (a: (typeof BALL_IDS)[number], b: (typeof BALL_IDS)[number], seed: number) => {
@@ -151,13 +160,22 @@ describe('battle sim', () => {
 });
 
 describe('bracket', () => {
-  it('plays a best of 3 against the computer when alone', () => {
+  it('plays turns of 3 rounds against the computer until someone runs out of hearts', () => {
     const rng = createRng(2);
     let b = newBracket(rng, ['me']);
     expect(b.kind).toBe('series');
-    expect(nextMatch(b)!.slice().sort()).toEqual([CPU, 'me'].sort());
+    expect(b.hearts).toEqual({ me: HEARTS, [CPU]: HEARTS });
+    const pair = nextMatch(b)!;
+    expect(pair.slice().sort()).toEqual([CPU, 'me'].sort());
+    // Turn 1: the computer takes one round, I take two. All three rounds are played.
+    b = recordWin(rng, b, CPU, 'me');
+    expect([b.turn, b.round]).toEqual([1, 2]);
     b = recordWin(rng, b, 'me', CPU);
-    expect(nextMatch(b)).not.toBeNull();
+    b = recordWin(rng, b, 'me', CPU);
+    expect([b.turn, b.round]).toEqual([2, 1]);
+    expect(b.hearts).toEqual({ me: 2, [CPU]: 1 });
+    expect(nextMatch(b)).toEqual(pair);
+    // Turn 2: the computer's last heart goes in the first round, which ends the game.
     b = recordWin(rng, b, 'me', CPU);
     expect(nextMatch(b)).toBeNull();
     expect(b.champion).toBe('me');
@@ -165,22 +183,45 @@ describe('bracket', () => {
     expect(r.rankings.map((x) => x.playerId)).toEqual(['me']);
   });
 
-  it('runs a knockout with byes and ranks by how far you got', () => {
-    for (const n of [3, 4, 5, 6, 7, 8]) {
+  it('pairs everyone with hearts each turn and ranks by who ran out last', () => {
+    for (const n of [2, 3, 4, 5, 6, 7, 8]) {
       const rng = createRng(n);
       const ids = Array.from({ length: n }, (_, i) => `p${i}`);
       let b = newBracket(rng, ids);
-      let fights = 0;
+      let rounds = 0;
+      const outOrder: string[] = [];
       for (let m = nextMatch(b); m; m = nextMatch(b)) {
         expect(m[0]).not.toBe(m[1]);
-        b = recordWin(rng, b, m[0], m[1]);
-        fights++;
+        expect(b.hearts[m[0]]).toBeGreaterThan(0);
+        expect(b.hearts[m[1]]).toBeGreaterThan(0);
+        expect(b.round).toBeLessThanOrEqual(ROUNDS_PER_TURN);
+        const [w, l] = rng.chance(0.5) ? m : [m[1], m[0]];
+        b = recordWin(rng, b, w, l);
+        if (b.hearts[l] === 0) outOrder.push(l);
+        rounds++;
       }
-      expect(fights).toBe(n - 1);
+      // Every heart but the champion's remaining ones was lost, one per round.
+      const left = b.hearts[b.champion!]!;
+      expect(rounds).toBe(n * HEARTS - left);
+      expect(outOrder).toHaveLength(n - 1);
       const r = bracketResult(b, {});
       expect(r.rankings).toHaveLength(n);
-      expect(r.rankings.filter((x) => x.placement === 1).map((x) => x.playerId)).toEqual([b.champion]);
+      expect(r.rankings[0]!.playerId).toBe(b.champion);
+      // The first one out is last.
+      expect(r.rankings.find((x) => x.playerId === outOrder[0])!.placement).toBe(n);
     }
+  });
+
+  it('gives an odd player out a bye, not the same one twice in a row', () => {
+    const rng = createRng(9);
+    let b = newBracket(rng, ['a', 'b', 'c']);
+    const byes: string[] = [];
+    while (b.champion === null && b.alive.length === 3) {
+      if (b.round === 1 && byes.length < b.turn) byes.push(b.bye!);
+      const m = nextMatch(b)!;
+      b = recordWin(rng, b, m[0], m[1]);
+    }
+    for (let i = 1; i < byes.length; i++) expect(byes[i]).not.toBe(byes[i - 1]);
   });
 
   it('offers three different balls', () => {

@@ -5,7 +5,8 @@ import { IDLE_LOOK, drawBallArt } from './art';
 import { BALLS, ROLES, type BallId } from './balls';
 import {
   CPU,
-  SERIES_TO,
+  HEARTS,
+  ROUNDS_PER_TURN,
   bracketResult,
   draftOptions,
   newBracket,
@@ -20,12 +21,18 @@ import { ARENA, Battle, CHEER_COOLDOWN, HATCH_S, SUDDEN_S, type BattleEvent, typ
 
 const T = {
   th: {
-    round: (n: number) => `รอบที่ ${n}`,
-    firstTo: `ชนะก่อน ${SERIES_TO} ไฟต์`,
+    turn: (n: number) => `ตาที่ ${n}`,
+    turnRound: (turn: number, round: number) => `ตา ${turn} · รอบ ${round}/${ROUNDS_PER_TURN}`,
+    reroll: '🎲 สุ่มใหม่',
+    rerollHint: 'สุ่มใหม่ได้ตาละ 1 ครั้ง',
+    heartLost: (name: string, left: number) => (left > 0 ? `${name} เสีย 1 หัวใจ` : `${name} หัวใจหมด ตกรอบ!`),
+    nextRound: 'รอบต่อไป',
+    nextTurn: 'ตาต่อไป',
     steps: ['เลือกลูก', 'เล็ง', 'สู้!'],
     pick: (name: string) => `${name} เลือกลูกบอล`,
     pickHint: 'แตะการ์ดเพื่อดู แล้วกดยืนยัน',
     confirm: (ball: string) => `เลือก ${ball}`,
+    tapCard: 'แตะการ์ดก่อน',
     cpu: 'คอม',
     stats: { hp: 'พลังชีวิต', speed: 'ความเร็ว', power: 'แรงชน' },
     vs: 'VS',
@@ -40,9 +47,10 @@ const T = {
     time: 'เวลา',
     damage: 'ดาเมจที่ทำ',
     next: 'ไฟต์ต่อไป',
+    finalResult: 'ดูผล',
     champion: (name: string) => `${name} แชมป์!`,
     results: 'ดูอันดับ',
-    bye: (name: string) => `${name} ได้บาย ผ่านรอบนี้ไปเลย`,
+    bye: (name: string) => `${name} ได้บาย พักตานี้`,
     upNext: (a: string, b: string) => `${a} ปะทะ ${b}`,
     callUp: (foe: string, bottom: boolean) => `ไฟต์ต่อไปเจอ ${foe} · คุณอยู่ฝั่ง${bottom ? 'ล่าง' : 'บน'}ของจอ`,
     status: {
@@ -58,12 +66,19 @@ const T = {
     },
   },
   en: {
-    round: (n: number) => `Round ${n}`,
-    firstTo: `First to ${SERIES_TO} wins`,
+    turn: (n: number) => `Turn ${n}`,
+    turnRound: (turn: number, round: number) => `Turn ${turn} · Round ${round}/${ROUNDS_PER_TURN}`,
+    reroll: '🎲 Reroll',
+    rerollHint: 'One reroll per turn',
+    heartLost: (name: string, left: number) =>
+      left > 0 ? `${name} loses a heart` : `${name} is out of hearts!`,
+    nextRound: 'Next round',
+    nextTurn: 'Next turn',
     steps: ['Pick', 'Aim', 'Fight!'],
     pick: (name: string) => `${name}, pick a ball`,
     pickHint: 'Tap a card to look, then confirm',
     confirm: (ball: string) => `Pick ${ball}`,
+    tapCard: 'Tap a card',
     cpu: 'CPU',
     stats: { hp: 'HP', speed: 'Speed', power: 'Power' },
     vs: 'VS',
@@ -78,9 +93,10 @@ const T = {
     time: 'Time',
     damage: 'Damage dealt',
     next: 'Next fight',
+    finalResult: 'See result',
     champion: (name: string) => `${name} is the champion!`,
     results: 'See rankings',
-    bye: (name: string) => `${name} gets a bye this round`,
+    bye: (name: string) => `${name} sits this turn out`,
     upNext: (a: string, b: string) => `${a} vs ${b}`,
     callUp: (foe: string, bottom: boolean) =>
       `Next fight: against ${foe} · you take the ${bottom ? 'bottom' : 'top'} half`,
@@ -126,6 +142,8 @@ type Stage =
       match: [string, string];
       options: [BallId[], BallId[]];
       picks: [BallId | null, BallId | null];
+      /** Each side may reroll its three options once per turn. */
+      rerolled: [boolean, boolean];
     }
   | { kind: 'vs'; match: [string, string]; picks: [BallId, BallId] }
   | { kind: 'aim'; match: [string, string]; picks: [BallId, BallId] }
@@ -170,7 +188,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
     const options: [BallId[], BallId[]] = [draftOptions(ctx.rng), draftOptions(ctx.rng)];
     // The computer picks in secret up front: the player only sees its ball at the VS intro.
     const cpuPick = (side: 0 | 1) => (match[side] === CPU ? ctx.rng.pick(options[side]) : null);
-    return { kind: 'draft', match, options, picks: [cpuPick(0), cpuPick(1)] };
+    return { kind: 'draft', match, options, picks: [cpuPick(0), cpuPick(1)], rerolled: [false, false] };
   }
 
   const nameOf = (id: string) => (id === CPU ? t.cpu : (ctx.players.find((p) => p.id === id)?.name ?? '?'));
@@ -211,6 +229,18 @@ export function BallClash({ ctx, life }: GameAppProps) {
     ctx.haptics.vibrate('light');
     if (picks[0] && picks[1]) setStage({ kind: 'vs', match: stage.match, picks: [picks[0], picks[1]] });
     else setStage({ ...stage, picks });
+  };
+
+  const reroll = (side: 0 | 1) => {
+    if (stage.kind !== 'draft' || stage.picks[side] || stage.rerolled[side] || !running) return;
+    const options: [BallId[], BallId[]] = [...stage.options];
+    options[side] = draftOptions(ctx.rng, stage.options[side]);
+    const rerolled: [boolean, boolean] = [...stage.rerolled];
+    rerolled[side] = true;
+    setFocus(null);
+    play('gacha');
+    ctx.haptics.vibrate('light');
+    setStage({ ...stage, options, rerolled });
   };
 
   // --- vs intro → aim ---
@@ -490,18 +520,29 @@ export function BallClash({ ctx, life }: GameAppProps) {
     setFights(fights + 1);
     const m = nextMatch(next);
     play('select');
-    setStage(m ? openMatch(m, next, stage.match) : { kind: 'done', champion: next.champion! });
+    if (!m) setStage({ kind: 'done', champion: next.champion! });
+    // The same pair plays on with the same balls: straight back to the VS intro.
+    else if (next.round > 1) setStage({ kind: 'vs', match: stage.match, picks: stage.picks });
+    else setStage(openMatch(m, next, stage.match));
   };
+
+  const heartsOf = (id: string) => bracket.hearts[id] ?? 0;
+
+  // What the KO card's button leads to (the bracket still holds the round just played).
+  const koNext = (() => {
+    if (stage.kind !== 'ko') return t.next;
+    const loser = stage.match[stage.winner === 0 ? 1 : 0];
+    const out = heartsOf(loser) <= 1;
+    if (out && bracket.alive.length <= 2 && bracket.queue.length <= 1) return t.finalResult;
+    if (!out && bracket.round < ROUNDS_PER_TURN) return t.nextRound;
+    return bracket.kind === 'series' || bracket.queue.length <= 1 ? t.nextTurn : t.next;
+  })();
 
   const finish = () => ctx.finish(bracketResult(bracket, { fights }));
 
   // ---------- rendering ----------
   const b = battle.current;
   const step = STEP_OF[stage.kind];
-  const seriesScore =
-    bracket.kind === 'series'
-      ? ([bracket.wins[bracket.alive[0]!] ?? 0, bracket.wins[bracket.alive[1]!] ?? 0] as const)
-      : null;
 
   return (
     <div
@@ -523,54 +564,84 @@ export function BallClash({ ctx, life }: GameAppProps) {
 
       {/* Header: where we are in the bracket, and the step of this fight. */}
       {step !== undefined && 'match' in stage && (
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <div style={{ display: 'grid', gap: 4 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <div
+              style={{
+                fontSize: 12,
+                opacity: 0.85,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                minWidth: 0,
+              }}
+            >
+              {t.turnRound(bracket.turn, bracket.round)}
+            </div>
+            <div style={{ display: 'flex', gap: 4 }}>
+              {t.steps.map((label, i) => (
+                <span
+                  key={label}
+                  style={{
+                    fontSize: 11,
+                    padding: '2px 8px',
+                    borderRadius: 999,
+                    whiteSpace: 'nowrap',
+                    background: 'transparent',
+                    color: i === step ? THEME.gold : THEME.muted,
+                    boxShadow: i === step ? `inset 0 -2px 0 ${THEME.gold}` : 'none',
+                    fontWeight: i === step ? 700 : 400,
+                  }}
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+          </div>
+          {/* Hearts of the pair playing now. */}
           <div
             style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr auto 1fr',
+              alignItems: 'center',
+              gap: 8,
               fontSize: 12,
-              opacity: 0.85,
-              whiteSpace: 'nowrap',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              minWidth: 0,
             }}
           >
-            {bracket.kind === 'series' && seriesScore ? (
-              <span>
-                {t.firstTo} · {nameOf(bracket.alive[0]!)}{' '}
-                <b>
-                  {seriesScore[0]} – {seriesScore[1]}
-                </b>{' '}
-                {nameOf(bracket.alive[1]!)}
-              </span>
-            ) : (
-              t.round(bracket.round)
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: 4 }}>
-            {t.steps.map((label, i) => (
+            {([0, 1] as const).map((side) => (
               <span
-                key={label}
+                key={side}
                 style={{
-                  fontSize: 11,
-                  padding: '2px 8px',
-                  borderRadius: 999,
-                  whiteSpace: 'nowrap',
-                  background: 'transparent',
-                  color: i === step ? THEME.gold : THEME.muted,
-                  boxShadow: i === step ? `inset 0 -2px 0 ${THEME.gold}` : 'none',
-                  fontWeight: i === step ? 700 : 400,
+                  gridColumn: side === 0 ? 1 : 3,
+                  display: 'flex',
+                  gap: 6,
+                  alignItems: 'center',
+                  justifyContent: side === 0 ? 'flex-end' : 'flex-start',
+                  flexDirection: side === 0 ? 'row' : 'row-reverse',
+                  minWidth: 0,
                 }}
               >
-                {label}
+                <span
+                  style={{
+                    color: SIDE_COLORS[side],
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {nameOf(stage.match[side])}
+                </span>
+                <Hearts n={heartsOf(stage.match[side])} />
               </span>
             ))}
+            <span style={{ gridColumn: 2, gridRow: 1, color: THEME.muted, fontSize: 11 }}>{t.vs}</span>
           </div>
         </div>
       )}
 
       {stage.kind === 'callup' && (
         <Center>
-          <div style={{ fontSize: 14, opacity: 0.7 }}>{t.round(bracket.round)}</div>
+          <div style={{ fontSize: 14, opacity: 0.7 }}>{t.turn(bracket.turn)}</div>
           <div style={{ fontFamily: THEME.font, fontSize: 26 }}>
             {t.upNext(nameOf(stage.match[0]), nameOf(stage.match[1]))}
           </div>
@@ -588,6 +659,8 @@ export function BallClash({ ctx, life }: GameAppProps) {
           focus={focus && stage.options[draftSide].includes(focus) ? focus : null}
           onFocus={setFocus}
           onPick={(id) => pick(draftSide, id)}
+          canReroll={!stage.rerolled[draftSide]}
+          onReroll={() => reroll(draftSide)}
           note={
             <>
               {stage.picks[0] && !isCpu(stage, 0) && (
@@ -697,7 +770,8 @@ export function BallClash({ ctx, life }: GameAppProps) {
                 b={b}
                 winner={stage.winner}
                 names={[nameOf(stage.match[0]), nameOf(stage.match[1])]}
-                series={seriesScore}
+                hearts={[heartsOf(stage.match[0]), heartsOf(stage.match[1])]}
+                next={koNext}
                 onNext={advance}
               />
             )}
@@ -769,6 +843,27 @@ const primaryBtn: CSSProperties = {
   fontWeight: 600,
   cursor: 'pointer',
 };
+
+/** Hearts left out of {@link HEARTS}; `lost` makes the heart just lost pop. */
+function Hearts({ n, lost = false }: { n: number; lost?: boolean }) {
+  return (
+    <span style={{ letterSpacing: 1, whiteSpace: 'nowrap' }}>
+      {Array.from({ length: HEARTS }, (_, i) => (
+        <span
+          key={i}
+          style={{
+            opacity: i < n ? 1 : 0.28,
+            filter: i < n ? 'none' : 'grayscale(1)',
+            display: 'inline-block',
+            animation: lost && i === n ? 'bc-pop .5s ease-out both' : undefined,
+          }}
+        >
+          ❤️
+        </span>
+      ))}
+    </span>
+  );
+}
 
 function Center({ children }: { children: ReactNode }) {
   return (
@@ -855,6 +950,8 @@ function Draft({
   focus,
   onFocus,
   onPick,
+  canReroll,
+  onReroll,
   note,
 }: {
   t: Text;
@@ -866,6 +963,8 @@ function Draft({
   focus: BallId | null;
   onFocus(id: BallId): void;
   onPick(id: BallId): void;
+  canReroll: boolean;
+  onReroll(): void;
   note: ReactNode;
 }) {
   const chosen = focus ?? null;
@@ -984,14 +1083,33 @@ function Draft({
         })}
       </div>
       {!cpu && (
-        <button
-          className="bc-press"
-          disabled={!chosen}
-          onClick={() => chosen && onPick(chosen)}
-          style={{ ...primaryBtn, opacity: chosen ? 1 : 0.45, width: '100%' }}
-        >
-          {chosen ? t.confirm(BALLS[chosen].name[locale]) : t.pickHint}
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            className="bc-press"
+            disabled={!canReroll}
+            onClick={onReroll}
+            title={t.rerollHint}
+            style={{
+              ...primaryBtn,
+              padding: '12px 14px',
+              background: 'transparent',
+              color: canReroll ? THEME.text : THEME.muted,
+              border: `1px solid ${THEME.line}`,
+              opacity: canReroll ? 1 : 0.45,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            {t.reroll} {canReroll ? '×1' : '×0'}
+          </button>
+          <button
+            className="bc-press"
+            disabled={!chosen}
+            onClick={() => chosen && onPick(chosen)}
+            style={{ ...primaryBtn, opacity: chosen ? 1 : 0.45, flex: 1, minWidth: 0 }}
+          >
+            {chosen ? t.confirm(BALLS[chosen].name[locale]) : t.tapCard}
+          </button>
+        </div>
       )}
     </div>
   );
@@ -1208,7 +1326,8 @@ function KoCard({
   b,
   winner,
   names,
-  series,
+  hearts,
+  next,
   onNext,
 }: {
   t: Text;
@@ -1216,10 +1335,15 @@ function KoCard({
   b: Battle;
   winner: 0 | 1;
   names: [string, string];
-  series: readonly [number, number] | null;
+  /** Hearts before this round's loss is taken off. */
+  hearts: [number, number];
+  next: string;
   onNext(): void;
 }) {
   const w = b.f[winner];
+  const loser = winner === 0 ? 1 : 0;
+  const after: [number, number] = [...hearts];
+  after[loser] = Math.max(0, after[loser] - 1);
   return (
     <div
       style={{
@@ -1273,11 +1397,21 @@ function KoCard({
             </div>
           ))}
         </div>
-        <div style={{ fontSize: 12, opacity: 0.6 }}>
-          {t.time} {Math.round(b.t)} s{series ? ` · ${series[0]} – ${series[1]}` : ''}
+        <div style={{ fontSize: 14, color: THEME.hpLow, marginBottom: 4 }}>
+          {t.heartLost(names[loser], after[loser])}
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 10, fontSize: 13 }}>
+          {([0, 1] as const).map((side) => (
+            <span key={side} style={{ color: SIDE_COLORS[side] }}>
+              <Hearts n={after[side]} lost={side === loser} />
+            </span>
+          ))}
+        </div>
+        <div style={{ fontSize: 12, opacity: 0.6, marginTop: 4 }}>
+          {t.time} {Math.round(b.t)} s
         </div>
         <button className="bc-press" onClick={onNext} style={{ ...primaryBtn, marginTop: 12 }}>
-          {t.next} ›
+          {next} ›
         </button>
       </div>
     </div>
