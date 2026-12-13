@@ -244,7 +244,7 @@ export const BALLS: Record<BallId, BallDef> = {
     '#4a4e69',
     'trick',
     ['ลูกยุงลาย', 'Mosquito Ball'],
-    ['ตัวเล็ก เร็ว ดูดเลือด ตีได้เท่าไรได้เลือดคืน 40%', 'Small and fast. Drinks back 40% of the damage it deals.'],
+    ['ตัวเล็ก เร็ว ดูดเลือด ตีได้เท่าไรได้เลือดคืน 35%', 'Small and fast. Drinks back 35% of the damage it deals.'],
     { hp: 100, radius: 8, mass: 0.7, speed: 62, contact: 7.5 },
   ),
   mushroom: B(
@@ -278,8 +278,8 @@ export const BALLS: Record<BallId, BallDef> = {
     'luck',
     ['ลูกตู้กาชา', 'Gacha Ball'],
     [
-      'ทุก 4 วินาทีหมุนกาชาได้ท่าสุ่ม: พุ่งชน ฟื้นเลือด แช่แข็ง ยิงศร หรือระเบิด',
-      'Every 4 s spins for a random move: dash, heal, freeze, bolt or blast.',
+      'ทุก 3.6 วินาทีหมุนกาชาได้ท่าสุ่ม: พุ่งชน ฟื้นเลือด แช่แข็ง ยิงศร หรือระเบิด',
+      'Every 3.6 s spins for a random move: dash, heal, freeze, bolt or blast.',
     ],
     { hp: 100, radius: 9, mass: 1, speed: 48, contact: 5 },
   ),
@@ -326,8 +326,8 @@ export const BALLS: Record<BallId, BallDef> = {
     'ranged',
     ['ลูกสายฟ้า', 'Thunder Ball'],
     [
-      'ทุก 3.5 วินาทีฟาดสายฟ้าใส่ศัตรูที่อยู่ใกล้ แรง 5 และช็อตชะงักไปครู่หนึ่ง',
-      'Every 3.5 s strikes a nearby enemy with lightning for 5 and stuns it briefly.',
+      'ทุก 3.5 วินาทีฟาดสายฟ้าใส่ศัตรูที่อยู่ใกล้ แรง 5.5 และช็อตชะงักไปครู่หนึ่ง',
+      'Every 3.5 s strikes a nearby enemy with lightning for 5.5 and stuns it briefly.',
     ],
     { hp: 95, radius: 9, mass: 1, speed: 50, contact: 4 },
   ),
@@ -338,10 +338,10 @@ export const BALLS: Record<BallId, BallDef> = {
     'tank',
     ['ลูกสไลม์', 'Slime Ball'],
     [
-      'ตัวหนึบ ดาเมจที่โดนลดลง 20% และเลือดค่อย ๆ ฟื้นเองตลอดเวลา',
-      'Squishy: takes 20% less damage and slowly regrows HP the whole time.',
+      'ตัวหนึบ ดาเมจที่โดนลดลง 30% และเลือดค่อย ๆ ฟื้นเองตลอดเวลา',
+      'Squishy: takes 30% less damage and slowly regrows HP the whole time.',
     ],
-    { hp: 100, radius: 9.5, mass: 1.1, speed: 42, contact: 5 },
+    { hp: 105, radius: 9.5, mass: 1.1, speed: 42, contact: 5 },
   ),
   bomb: B(
     'bomb',
@@ -374,8 +374,8 @@ export const BALLS: Record<BallId, BallDef> = {
     'ranged',
     ['ลูกบูมเมอแรง', 'Boomerang Ball'],
     [
-      'ทุก 3 วินาทีขว้างบูมเมอแรง โดนได้ทั้งขาไปและขากลับ ครั้งละ 4.5',
-      'Every 3 s throws a boomerang that can hit on the way out and on the way back, 4.5 each.',
+      'ทุก 3 วินาทีขว้างบูมเมอแรง โดนได้ทั้งขาไปและขากลับ ครั้งละ 5',
+      'Every 3 s throws a boomerang that can hit on the way out and on the way back, 5 each.',
     ],
     { hp: 95, radius: 9, mass: 1, speed: 48, contact: 4 },
   ),
@@ -437,7 +437,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'หนักมาก ชนแรงตามความเร็วตอนชน ยิ่งวิ่งเร็วยิ่งแรง แตะดันลูกช่วยเร่งได้',
       'Very heavy, and hits as hard as it is rolling. Push it with cheers to make it hit harder.',
     ],
-    { hp: 120, radius: 10, mass: 2.1, speed: 42, contact: 10 },
+    { hp: 120, radius: 10, mass: 2.1, speed: 42, contact: 9.5 },
   ),
   yinyang: B(
     'yinyang',
@@ -446,8 +446,8 @@ export const BALLS: Record<BallId, BallDef> = {
     'magic',
     ['ลูกหยินหยาง', 'Yin-Yang Ball'],
     [
-      'สมดุล: เลือดเกินครึ่งโดนเบาลง 20% พอเลือดต่ำกว่าครึ่งตีแรงขึ้น 50%',
-      'Balance: above half HP it takes 20% less, below half it hits 50% harder.',
+      'สมดุล: เลือดเกินครึ่งโดนเบาลง 20% พอเลือดต่ำกว่าครึ่งตีแรงขึ้น 40%',
+      'Balance: above half HP it takes 20% less, below half it hits 40% harder.',
     ],
     { hp: 110, radius: 9, mass: 1, speed: 48, contact: 7 },
   ),
@@ -458,8 +458,8 @@ export const BALLS: Record<BallId, BallDef> = {
     'magic',
     ['ลูกนาฬิกา', 'Clock Ball'],
     [
-      'ทุก 6 วินาทีย้อนเวลา เลือดกลับไปเท่ากับเมื่อ 3 วินาทีก่อน (ได้คืนสูงสุด 20)',
-      'Every 6 s rewinds time: HP goes back to what it was 3 s ago (up to 20 back).',
+      'ทุก 6 วินาทีย้อนเวลา เลือดกลับไปเท่ากับเมื่อ 3 วินาทีก่อน (ได้คืนสูงสุด 23)',
+      'Every 6 s rewinds time: HP goes back to what it was 3 s ago (up to 23 back).',
     ],
     { hp: 95, radius: 9, mass: 1, speed: 48, contact: 5 },
   ),
@@ -482,8 +482,8 @@ export const BALLS: Record<BallId, BallDef> = {
     'attack',
     ['ลูกบาส', 'Basketball'],
     [
-      'ทุกครั้งที่เด้งกำแพงเร็วขึ้นและสะสมแรง (สูงสุด 5 ชั้น) ชนศัตรูแล้วปล่อยแรงทั้งหมด ชั้นละ +2.5',
-      'Every wall bounce makes it faster and stores power (up to 5). Its next hit releases it, +2.5 per bounce.',
+      'ทุกครั้งที่เด้งกำแพงเร็วขึ้นและสะสมแรง (สูงสุด 5 ชั้น) ชนศัตรูแล้วปล่อยแรงทั้งหมด ชั้นละ +2.6',
+      'Every wall bounce makes it faster and stores power (up to 5). Its next hit releases it, +2.6 per bounce.',
     ],
     { hp: 95, radius: 9, mass: 1, speed: 50, contact: 4 },
   ),
@@ -509,7 +509,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'ครั้งเดียวต่อไฟต์: พอเลือดต่ำกว่า 25% สลับเปอร์เซ็นต์เลือดกับศัตรูทันที (ถ้าศัตรูเหลือมากกว่า)',
       'Once a fight: when it drops below 25% HP it swaps HP percentages with the enemy (if the enemy has more).',
     ],
-    { hp: 70, radius: 9, mass: 1, speed: 48, contact: 3.5 },
+    { hp: 64, radius: 9, mass: 1, speed: 48, contact: 3.5 },
   ),
   magician: B(
     'magician',
@@ -518,8 +518,8 @@ export const BALLS: Record<BallId, BallDef> = {
     'magic',
     ['ลูกนักมายากล', 'Magician Ball'],
     [
-      'ทุก 5 วินาทีร่ายมนตร์สลับที่กับศัตรู ทั้งตำแหน่งและทิศที่วิ่ง ศัตรูงงไปครู่หนึ่งและเจ็บ 4',
-      'Every 5 s swaps places with the enemy, position and heading both. The enemy is dazed for a moment and takes 4.',
+      'ทุก 5 วินาทีร่ายมนตร์สลับที่กับศัตรู ทั้งตำแหน่งและทิศที่วิ่ง ศัตรูงงไปครู่หนึ่งและเจ็บ 4.3',
+      'Every 5 s swaps places with the enemy, position and heading both. The enemy is dazed for a moment and takes 4.3.',
     ],
     { hp: 100, radius: 9, mass: 1, speed: 50, contact: 6 },
   ),
@@ -566,8 +566,8 @@ export const BALLS: Record<BallId, BallDef> = {
     'trick',
     ['ลูกกลอง', 'Drum Ball'],
     [
-      'ตีกลองเองทุก 2.5 วินาที และทุกครั้งที่แตะดันลูกได้อีกจังหวะ (สูงสุด 4) ชนครั้งต่อไปปล่อยจังหวะละ +3 · แตะดันได้ถี่ขึ้นสองเท่า',
-      'Beats itself every 2.5 s, and every push tap adds a beat (up to 4). The next hit releases +3 per beat. Pushes recharge twice as fast.',
+      'ตีกลองเองทุก 2.2 วินาที และทุกครั้งที่แตะดันลูกได้อีกครึ่งจังหวะ (สูงสุด 4) ชนครั้งต่อไปปล่อยจังหวะละ +2.6',
+      'Beats itself every 2.2 s, and every push tap adds half a beat (up to 4). The next hit releases +2.6 per beat.',
     ],
     { hp: 100, radius: 9, mass: 1, speed: 48, contact: 5 },
   ),

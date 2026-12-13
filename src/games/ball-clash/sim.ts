@@ -22,7 +22,7 @@ const BUMP_COOLDOWN = 0.3;
 /** Every hit is scaled by this, which sets how long a fight lasts. */
 const DMG_SCALE = 1.7;
 export const CHEER_COOLDOWN = 1.4;
-const CHEER_PUSH = 60;
+const CHEER_PUSH = 25;
 export const HATCH_S = 8;
 
 /** What landed a hit, so the screen can show each ball's own hit effect. */
@@ -218,7 +218,7 @@ const ABILITY_CD: Partial<Record<BallId, number>> = {
   crossbow: 2.4,
   bubble: 4,
   mushroom: 1,
-  gacha: 4,
+  gacha: 3.6,
   magnet: 4,
   lightning: 3.5,
   bomb: 5,
@@ -230,18 +230,26 @@ const ABILITY_CD: Partial<Record<BallId, number>> = {
   meteor: 4,
   puffer: 4,
   magician: 5,
-  drum: 2.5,
+  drum: 2.2,
   sprout: 4,
 };
+
+/** Balls that would rather keep their distance: a sensible push moves them away. */
+const KEEP_AWAY: ReadonlySet<BallId> = new Set([
+  'crossbow',
+  'laser',
+  'mirror',
+  'meteor',
+  'boomerang',
+  'bubble',
+  'hook',
+  'mushroom',
+  'sprout',
+]);
 
 const MAX_BEATS = 4;
 const MAX_STEALS = 5;
 const SHARP: readonly HitSrc[] = ['blade', 'bolt', 'hook', 'thorns'];
-
-/** Seconds between cheer pushes (the drum recharges twice as fast). */
-export function cheerCooldown(f: Fighter): number {
-  return f.def.id === 'drum' ? CHEER_COOLDOWN / 2 : CHEER_COOLDOWN;
-}
 
 function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
   const def = BALLS[id];
@@ -367,6 +375,19 @@ export class Battle {
     return e;
   }
 
+  /** Where a sensible push goes for this side: at the enemy, or away from it for keep-away balls. */
+  cheerPoint(side: 0 | 1): { x: number; y: number } {
+    const me = this.f[side];
+    const foe = this.foeOf(me);
+    const jitter = () => this.rng.range(-12, 12);
+    if (!KEEP_AWAY.has(me.def.id)) return { x: foe.x + jitter(), y: foe.y + jitter() };
+    const { nx, ny } = this.dirTo(foe, me);
+    return {
+      x: Math.max(4, Math.min(ARENA.W - 4, me.x + nx * 30 + jitter())),
+      y: Math.max(4, Math.min(ARENA.H - 4, me.y + ny * 30 + jitter())),
+    };
+  }
+
   /** Push your own ball towards an arena point (a cheer tap). Returns false while on cooldown. */
   cheer(side: 0 | 1, x: number, y: number): boolean {
     const me = this.f[side];
@@ -376,9 +397,9 @@ export class Battle {
     const d = Math.hypot(dx, dy) || 1;
     me.vx += (dx / d) * CHEER_PUSH;
     me.vy += (dy / d) * CHEER_PUSH;
-    me.cheerReadyAt = this.t + cheerCooldown(me);
+    me.cheerReadyAt = this.t + CHEER_COOLDOWN;
     this.events.push({ kind: 'cheer', x, y, side });
-    if (me.def.id === 'drum') this.addBeat(me);
+    if (me.def.id === 'drum') this.addBeat(me, 0.5);
     return true;
   }
 
@@ -472,7 +493,7 @@ export class Battle {
     if (id === 'turtle' && me.hideUntil > 0 && this.t >= me.hideUntil) {
       me.hideUntil = 0;
       const { nx, ny, d } = this.dirTo(me, foe);
-      const dmg = Math.min(30, Math.max(8, me.stored));
+      const dmg = Math.min(34, Math.max(10, me.stored));
       if (d < 50) {
         this.damage(foe, dmg, me, { big: true, src: 'shock' });
         foe.vx += nx * 90;
@@ -505,7 +526,7 @@ export class Battle {
         foe.vy += ny * k * dt;
       }
       if (d < me.r + foe.r + 22 && this.t >= foe.invulnUntil && this.t >= foe.hideUntil) {
-        const dmg = 4.8 * dt * DMG_SCALE;
+        const dmg = 5.2 * dt * DMG_SCALE;
         foe.hp -= dmg;
         me.dealt += dmg;
       }
@@ -582,7 +603,7 @@ export class Battle {
       me.vy = Math.sin(a) * sp;
     }
     // Slime: slowly grows back.
-    if (id === 'slime' && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + 1.1 * dt);
+    if (id === 'slime' && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + 0.8 * dt);
     if (!(id in ABILITY_CD)) return;
     if (this.held(me) || me.hideUntil > 0) return;
     me.cd -= dt;
@@ -619,9 +640,9 @@ export class Battle {
         this.events.push({ kind: 'polarity', side: me.side, polarity: me.polarity });
         break;
       case 'lightning':
-        if (d < 60 && this.t >= foe.hideUntil) {
+        if (d < 65 && this.t >= foe.hideUntil) {
           this.events.push({ kind: 'zap', x1: me.x, y1: me.y, x2: foe.x, y2: foe.y });
-          this.damage(foe, 5, me, { src: 'zap' });
+          this.damage(foe, 5.5, me, { src: 'zap' });
           foe.stunUntil = Math.max(foe.stunUntil, this.t + 0.25);
           foe.dashUntil = 0;
         } else me.cd = 0.4; // nothing in range yet: try again soon
@@ -657,7 +678,7 @@ export class Battle {
         break;
       case 'clock': {
         const past = me.hpLog[0] ?? me.hp;
-        const back = Math.min(20, past - me.hp);
+        const back = Math.min(23, past - me.hp);
         if (back > 1) {
           me.hp += back;
           me.hpLog = [];
@@ -694,7 +715,7 @@ export class Battle {
         this.events.push({ kind: 'swap', x1, y1, x2: me.x, y2: me.y, side: me.side });
         if (this.t >= foe.hideUntil) {
           foe.stunUntil = Math.max(foe.stunUntil, this.t + 0.5);
-          this.damage(foe, 4, me, { src: 'magic' });
+          this.damage(foe, 4.3, me, { src: 'magic' });
         }
         break;
       }
@@ -729,9 +750,9 @@ export class Battle {
     }
   }
 
-  private addBeat(me: Fighter) {
+  private addBeat(me: Fighter, amount = 1) {
     if (me.beats >= MAX_BEATS) return;
-    me.beats++;
+    me.beats = Math.min(MAX_BEATS, me.beats + amount);
     this.events.push({ kind: 'beat', x: me.x, y: me.y, side: me.side, beats: me.beats });
   }
 
@@ -924,7 +945,7 @@ export class Battle {
         const pass = s.back ? 2 : 1;
         if ((s.hits ?? 0) & pass) continue;
         s.hits = (s.hits ?? 0) | pass;
-        if (this.t >= foe.hideUntil) this.damage(foe, 4.5, owner, { src: 'boomerang' });
+        if (this.t >= foe.hideUntil) this.damage(foe, 5, owner, { src: 'boomerang' });
         else foe.stored += 3;
         this.events.push({ kind: 'pop', x: s.x, y: s.y, what: s.kind });
         continue;
@@ -1118,10 +1139,10 @@ export class Battle {
     if (me.def.id === 'bowling') {
       // Hits as hard as it is rolling.
       const sp = Math.hypot(me.vx, me.vy) / me.def.speed;
-      dmg *= Math.max(0.6, Math.min(2.2, sp));
+      dmg *= Math.max(0.6, Math.min(1.35, sp));
     }
     if (me.def.id === 'basketball' && me.bounces > 0) {
-      dmg += me.bounces * 2.5;
+      dmg += me.bounces * 2.6;
       me.bounces = 0;
     }
     if (me.def.id === 'tornado' && this.t < me.spinUntil) {
@@ -1130,9 +1151,9 @@ export class Battle {
       foe.vx = Math.cos(a) * foe.speed * 2;
       foe.vy = Math.sin(a) * foe.speed * 2;
     }
-    if (me.def.id === 'yinyang' && me.hp < me.maxHp / 2) dmg *= 1.5;
+    if (me.def.id === 'yinyang' && me.hp < me.maxHp / 2) dmg *= 1.4;
     if (me.def.id === 'drum' && me.beats > 0) {
-      dmg += me.beats * 3;
+      dmg += me.beats * 2.6;
       me.beats = 0;
     }
     if (me.def.id === 'shark') {
@@ -1156,21 +1177,21 @@ export class Battle {
     dmg *= this.rng.range(0.8, 1.2) * (crit ? 1.5 : 1);
     if (crit) this.events.push({ kind: 'crit', x: foe.x, y: foe.y });
     const dealt = this.damage(foe, dmg, me, { big: dmg >= 12 || crit, pierce, src: 'bump' });
-    if (me.def.id === 'mosquito' && dealt > 0) this.heal(me, dealt * 0.4);
+    if (me.def.id === 'mosquito' && dealt > 0) this.heal(me, dealt * 0.35);
     if (me.def.id === 'bell' && dealt > 0)
       this.echoes.push({ at: this.t + 1, target: foe.side, raw: dmg * 0.6 });
     if (me.def.id === 'raccoon' && dealt > 0 && me.steals < MAX_STEALS) {
       me.steals++;
       const power = Math.min(0.7, Math.max(0, foe.contact - 1.5));
-      const pace = Math.min(2.5, Math.max(0, foe.speed - 30));
+      const pace = Math.min(1.5, Math.max(0, foe.speed - 30));
       foe.contact -= power;
       foe.speed -= pace;
       me.contact += 0.7;
-      me.speed += 2.5;
+      me.speed += 1.5;
       this.events.push({ kind: 'steal', x: foe.x, y: foe.y, side: me.side, stacks: me.steals });
     }
     // Durian thorns: bumping into it hurts the bumper.
-    if (foe.def.id === 'durian' && dmg > 0) this.damage(me, me.contact * 0.55 + 1.8, foe, { src: 'thorns' });
+    if (foe.def.id === 'durian' && dmg > 0) this.damage(me, me.contact * 0.5 + 1.5, foe, { src: 'thorns' });
   }
 
   /** Apply damage through invulnerability, hiding and shells. Returns what came off the HP. */
@@ -1188,7 +1209,7 @@ export class Battle {
     let taken =
       raw *
       DMG_SCALE *
-      (foe.def.id === 'slime' ? 0.8 : 1) *
+      (foe.def.id === 'slime' ? 0.7 : 1) *
       (foe.def.id === 'yinyang' && foe.hp >= foe.maxHp / 2 ? 0.8 : 1) *
       (foe.def.id === 'balloon' && opts.src && SHARP.includes(opts.src) ? 2 : 1);
     let breakShell = false;

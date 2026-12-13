@@ -17,7 +17,7 @@ import {
 import { ArenaView, toArena, type AimState } from './render';
 import { sfx, type Sfx } from './sfx';
 import { SIDE_COLORS, THEME } from './theme';
-import { ARENA, Battle, HATCH_S, SUDDEN_S, cheerCooldown, type BattleEvent, type Fighter } from './sim';
+import { ARENA, Battle, CHEER_COOLDOWN, HATCH_S, SUDDEN_S, type BattleEvent, type Fighter } from './sim';
 
 const T = {
   th: {
@@ -275,7 +275,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
     setStage({ ...stage, options });
   };
 
-  // --- vs intro → aim ---
+  // --- vs intro → aim (solo), or straight into the fight in random directions (2+ players) ---
   useEffect(() => {
     if (!running || stage.kind !== 'vs') return;
     sfx(ctx.audio, 'whoosh-in');
@@ -285,6 +285,14 @@ export function BallClash({ ctx, life }: GameAppProps) {
       battle.current = b;
       view.current = new ArenaView();
       koScheduled.current = false;
+      if (!stage.match.includes(CPU)) {
+        const spin = () => ctx.rng.range(0, Math.PI * 2);
+        b.launch(spin(), spin());
+        sfx(ctx.audio, 'go');
+        ctx.haptics.vibrate('medium');
+        setStage({ kind: 'fight', match: stage.match, picks: stage.picks });
+        return;
+      }
       const toward = (side: 0 | 1) => {
         const me = b.f[side];
         const foe = b.f[side === 0 ? 1 : 0];
@@ -506,8 +514,8 @@ export function BallClash({ ctx, life }: GameAppProps) {
         cpuCheerIn -= dt / 1000;
         if (cpuCheerIn <= 0) {
           const cpuSide = stage.match[0] === CPU ? 0 : 1;
-          const foe = b.f[cpuSide === 0 ? 1 : 0];
-          b.cheer(cpuSide, foe.x + ctx.rng.range(-15, 15), foe.y + ctx.rng.range(-15, 15));
+          const at = b.cheerPoint(cpuSide);
+          b.cheer(cpuSide, at.x, at.y);
           cpuCheerIn = ctx.rng.range(1.6, 3.2);
         }
       }
@@ -630,23 +638,26 @@ export function BallClash({ ctx, life }: GameAppProps) {
               {t.turnRound(bracket.turn, bracket.round)}
             </div>
             <div style={{ display: 'flex', gap: 4 }}>
-              {t.steps.map((label, i) => (
-                <span
-                  key={label}
-                  style={{
-                    fontSize: 11,
-                    padding: '2px 8px',
-                    borderRadius: 999,
-                    whiteSpace: 'nowrap',
-                    background: 'transparent',
-                    color: i === step ? THEME.gold : THEME.muted,
-                    boxShadow: i === step ? `inset 0 -2px 0 ${THEME.gold}` : 'none',
-                    fontWeight: i === step ? 700 : 400,
-                  }}
-                >
-                  {label}
-                </span>
-              ))}
+              {t.steps.map((label, i) =>
+                // Only solo play has an aiming step.
+                i === 1 && !stage.match.includes(CPU) ? null : (
+                  <span
+                    key={label}
+                    style={{
+                      fontSize: 11,
+                      padding: '2px 8px',
+                      borderRadius: 999,
+                      whiteSpace: 'nowrap',
+                      background: 'transparent',
+                      color: i === step ? THEME.gold : THEME.muted,
+                      boxShadow: i === step ? `inset 0 -2px 0 ${THEME.gold}` : 'none',
+                      fontWeight: i === step ? 700 : 400,
+                    }}
+                  >
+                    {label}
+                  </span>
+                ),
+              )}
             </div>
           </div>
           {/* Hearts of the pair playing now. */}
@@ -717,11 +728,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
           freeTitle={t.freeTitle(nameOf(stage.match[draftSide]))}
           note={
             <>
-              {stage.picks[0] && !isCpu(stage, 0) && (
-                <span>
-                  {nameOf(stage.match[0])}: <b>{BALLS[stage.picks[0]].name[ctx.locale]}</b>
-                </span>
-              )}
+              {/* Picks stay hidden until the VS screen, so nobody can counter-pick. */}
               {bracket.kind === 'knockout' && bracket.bye && <span> · {t.bye(nameOf(bracket.bye))}</span>}
             </>
           }
@@ -1384,7 +1391,7 @@ function FighterBar({
   const pct = Math.max(0, Math.min(1, f.hp / f.maxHp));
   const trailPct = Math.max(pct, Math.min(1, trail / f.maxHp));
   const cheerReady = b.launched && b.t >= f.cheerReadyAt;
-  const cheerPct = b.launched ? Math.min(1, 1 - (f.cheerReadyAt - b.t) / cheerCooldown(f)) : 0;
+  const cheerPct = b.launched ? Math.min(1, 1 - (f.cheerReadyAt - b.t) / CHEER_COOLDOWN) : 0;
   const status = statusOf(t, f, b);
   return (
     <div
