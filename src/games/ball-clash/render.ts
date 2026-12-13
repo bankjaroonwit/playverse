@@ -61,7 +61,10 @@ interface Floater {
 }
 
 interface Mark {
-  kind: 'slash' | 'claw' | 'star' | 'crack' | 'arrow';
+  kind: 'slash' | 'claw' | 'star' | 'crack' | 'arrow' | 'zap';
+  /** Zap: where the bolt ends. */
+  x2?: number;
+  y2?: number;
   x: number;
   y: number;
   angle: number;
@@ -240,6 +243,39 @@ export class ArenaView {
         return;
       case 'hook':
         this.burst(x, y, 8, 70, { kind: 'spark', color: '#ffd2a8', size: 1, life: 0.3 });
+        return;
+      case 'boomerang':
+        this.burst(x, y, 7, 60, {
+          kind: 'chip',
+          color: pick(['#f59e0b', '#14b8a6']),
+          size: 1.2,
+          gravity: 90,
+          life: 0.5,
+        });
+        return;
+      case 'zap':
+        this.burst(x, y, 10, 70, {
+          kind: 'spark',
+          color: pick(['#fde047', '#bfdbfe']),
+          size: 0.9,
+          life: 0.35,
+        });
+        return;
+      case 'thorns':
+        for (let i = 0; i < 6; i++) {
+          const a = rnd(0, Math.PI * 2);
+          this.p({
+            kind: 'shard',
+            x,
+            y,
+            vx: Math.cos(a) * 60,
+            vy: Math.sin(a) * 60,
+            size: 1.4,
+            color: '#a3b13a',
+            life: 0.4,
+            rot: a,
+          });
+        }
         return;
       case 'shock':
         this.rings.push({
@@ -764,6 +800,64 @@ export class ArenaView {
             width: 2,
           });
           break;
+        case 'zap':
+          this.marks.push({
+            kind: 'zap',
+            x: e.x1,
+            y: e.y1,
+            x2: e.x2,
+            y2: e.y2,
+            angle: 0,
+            size: 1,
+            color: '#fde047',
+            life: 0.25,
+            max: 0.25,
+          });
+          this.screen = { color: '#bfdbfe', alpha: 0.22 };
+          this.hitStop = Math.max(this.hitStop, 0.06);
+          break;
+        case 'polarity': {
+          const f = b.f[e.side];
+          this.rings.push({
+            x: f.x,
+            y: f.y,
+            life: 0.5,
+            max: 0.5,
+            radius: 30,
+            color: e.polarity === 'pull' ? '#60a5fa' : '#f87171',
+            width: 2,
+          });
+          this.float(
+            f.x,
+            f.y - 18,
+            e.polarity === 'pull' ? 'ดูด!' : 'ผลัก!',
+            e.polarity === 'pull' ? '#93c5fd' : '#fca5a5',
+            6,
+          );
+          break;
+        }
+        case 'phase': {
+          const f = b.f[e.side];
+          this.burst(f.x, f.y, 10, 30, {
+            kind: 'smoke',
+            color: 'rgba(221,214,254,0.45)',
+            size: 2,
+            grow: 7,
+            life: 0.7,
+            gravity: -20,
+          });
+          this.float(f.x, f.y - 18, 'ทะลุ!', '#ddd6fe', 6);
+          break;
+        }
+        case 'poison':
+          this.burst(e.x, e.y, 5, 30, {
+            kind: 'bubble',
+            color: '#c084fc',
+            size: 1.3,
+            life: 0.6,
+            gravity: -25,
+          });
+          break;
         case 'sudden':
           this.screen = { color: '#ff4d2a', alpha: 0.3 };
           break;
@@ -1026,6 +1120,41 @@ export class ArenaView {
           });
         break;
     }
+    if (b.t < f.poisonUntil && chance(10))
+      this.p({
+        kind: 'bubble',
+        x: f.x + rnd(-f.r, f.r),
+        y: f.y,
+        vy: -20,
+        size: rnd(0.8, 1.4),
+        color: '#c084fc',
+        life: 0.7,
+        drag: 0.5,
+      });
+    if (f.def.id === 'slime' && chance(3))
+      this.p({
+        kind: 'drop',
+        x: f.x + rnd(-f.r, f.r) * 0.8,
+        y: f.y + f.r * 0.6,
+        vy: 10,
+        gravity: 60,
+        size: 1,
+        color: '#4ade80',
+        life: 0.6,
+      });
+    if (f.def.id === 'bomb' && chance(18)) {
+      const fuse = Math.max(0, f.cd) / 5;
+      this.p({
+        kind: 'spark',
+        x: f.x + f.r * (0.55 + fuse * 0.4),
+        y: f.y - f.r * (1.05 + fuse * 0.35),
+        vx: rnd(-40, 40),
+        vy: rnd(-50, 10),
+        size: 0.6,
+        color: '#fde047',
+        life: 0.25,
+      });
+    }
     // Poisoned by spores: little green bubbles rise off the victim.
     if (f.def.id === 'mushroom') {
       const inSpores = b.spores.some(
@@ -1068,6 +1197,24 @@ export class ArenaView {
       g.beginPath();
       g.arc(f.x, f.y, f.r + 24, 0, Math.PI * 2);
       g.fill();
+    }
+
+    // Magnet field: dashed rings flowing in (pull) or out (push).
+    for (const f of b.f) {
+      if (f.def.id !== 'magnet' || !b.launched) continue;
+      const pull = f.polarity === 'pull';
+      g.strokeStyle = pull ? 'rgba(96,165,250,0.35)' : 'rgba(248,113,113,0.35)';
+      g.lineWidth = 0.7;
+      g.setLineDash([1.5, 3]);
+      for (let i = 0; i < 3; i++) {
+        const k = (((this.time * (pull ? -0.6 : 0.6) + i / 3) % 1) + 1) % 1;
+        g.globalAlpha = 1 - k;
+        g.beginPath();
+        g.arc(f.x, f.y, f.r + 4 + k * 40, 0, Math.PI * 2);
+        g.stroke();
+      }
+      g.globalAlpha = 1;
+      g.setLineDash([]);
     }
 
     this.drawShots(g, b);
@@ -1126,13 +1273,13 @@ export class ArenaView {
     // Team halves.
     for (const side of [0, 1] as const) {
       const grad = g.createLinearGradient(0, side === 0 ? ARENA.H : 0, 0, ARENA.H / 2);
-      grad.addColorStop(0, `${SIDE_COLORS[side]}30`);
+      grad.addColorStop(0, `${SIDE_COLORS[side]}1a`);
       grad.addColorStop(1, `${SIDE_COLORS[side]}00`);
       g.fillStyle = grad;
       g.fillRect(0, side === 0 ? ARENA.H / 2 : 0, ARENA.W, ARENA.H / 2);
     }
     // Hex floor pattern.
-    g.strokeStyle = 'rgba(255,255,255,0.045)';
+    g.strokeStyle = 'rgba(255,255,255,0.025)';
     g.lineWidth = 0.4;
     const s = 6;
     for (let row = 0; row * s * 1.5 < ARENA.H + s; row++)
@@ -1176,13 +1323,15 @@ export class ArenaView {
     const rim = g.createLinearGradient(0, 0, ARENA.W, ARENA.H);
     rim.addColorStop(0, hot > 0 ? '#ff7a59' : THEME.gold);
     rim.addColorStop(1, hot > 0 ? '#ef4444' : THEME.goldDeep);
-    g.shadowColor = hot > 0 ? '#ff4d2a' : '#f4a52a';
-    g.shadowBlur = 5;
+    g.shadowColor = hot > 0 ? '#ff4d2a' : 'rgba(244,165,42,0.5)';
+    g.shadowBlur = hot > 0 ? 5 : 2;
     g.strokeStyle = rim;
-    g.lineWidth = 1.8;
+    g.globalAlpha = hot > 0 ? 1 : 0.55;
+    g.lineWidth = 1.1;
     g.beginPath();
     g.roundRect(0.9, 0.9, ARENA.W - 1.8, ARENA.H - 1.8, 7);
     g.stroke();
+    g.globalAlpha = 1;
     g.shadowBlur = 0;
   }
 
@@ -1255,6 +1404,22 @@ export class ArenaView {
         g.fill();
         g.fillStyle = '#ef4444';
         g.fillRect(-7, -1.3, 2, 2.6);
+        g.restore();
+      } else if (s.kind === 'boomerang') {
+        g.save();
+        g.translate(s.x, s.y);
+        g.rotate(this.time * 18);
+        g.fillStyle = '#f59e0b';
+        g.strokeStyle = THEME.ink;
+        g.lineWidth = 0.6;
+        g.beginPath();
+        g.moveTo(-4, -1);
+        g.quadraticCurveTo(0, -4, 4, -1);
+        g.quadraticCurveTo(4.3, 0.4, 3, 0.6);
+        g.quadraticCurveTo(0, -1.2, -3, 0.6);
+        g.quadraticCurveTo(-4.3, 0.4, -4, -1);
+        g.fill();
+        g.stroke();
         g.restore();
       } else if (s.kind === 'bubble') {
         const wob = Math.sin(this.time * 6 + s.x) * 0.5;
@@ -1330,6 +1495,35 @@ export class ArenaView {
         g.moveTo(0, 0);
         g.lineTo(Math.cos(a) * m.size * 0.5, Math.sin(a) * m.size * 0.5);
         g.lineTo(Math.cos(a + 0.3) * m.size, Math.sin(a + 0.3) * m.size);
+        g.stroke();
+      }
+    } else if (m.kind === 'zap') {
+      g.restore();
+      g.save();
+      g.globalAlpha = Math.min(1, (m.life / m.max) * 1.6);
+      const x2 = m.x2 ?? m.x;
+      const y2 = m.y2 ?? m.y;
+      const pts: [number, number][] = [[m.x, m.y]];
+      const n = 7;
+      for (let i = 1; i < n; i++) {
+        const t = i / n;
+        const nx = -(y2 - m.y);
+        const ny = x2 - m.x;
+        const len = Math.hypot(nx, ny) || 1;
+        const off = rnd(-6, 6);
+        pts.push([m.x + (x2 - m.x) * t + (nx / len) * off, m.y + (y2 - m.y) * t + (ny / len) * off]);
+      }
+      pts.push([x2, y2]);
+      for (const [w, c] of [
+        [3, 'rgba(147,197,253,0.6)'],
+        [1.2, '#fde047'],
+        [0.5, '#ffffff'],
+      ] as const) {
+        g.strokeStyle = c;
+        g.lineWidth = w;
+        g.lineJoin = 'round';
+        g.beginPath();
+        pts.forEach(([px, py]) => g.lineTo(px, py));
         g.stroke();
       }
     } else if (m.kind === 'arrow') {
@@ -1517,6 +1711,10 @@ export class ArenaView {
       bladeAngle: f.bladeAngle,
       gacha: f.gacha,
       dashing: b.t < f.dashUntil,
+      polarity: f.polarity,
+      phasing: b.t < f.phaseUntil,
+      // Bomb fuse: how much is left before it goes off.
+      fuse: f.def.id === 'bomb' ? Math.max(0, f.cd) / 5 : 1,
     };
   }
 

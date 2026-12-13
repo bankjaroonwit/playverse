@@ -27,7 +27,19 @@ export const HATCH_S = 8;
 
 /** What landed a hit, so the screen can show each ball's own hit effect. */
 export type HitSrc =
-  'bump' | 'blade' | 'hook' | 'bolt' | 'bubble' | 'clone' | 'shock' | 'slam' | 'blast' | 'self';
+  | 'bump'
+  | 'blade'
+  | 'hook'
+  | 'bolt'
+  | 'bubble'
+  | 'clone'
+  | 'boomerang'
+  | 'zap'
+  | 'thorns'
+  | 'shock'
+  | 'slam'
+  | 'blast'
+  | 'self';
 
 export type GachaRoll = 'dash' | 'heal' | 'freeze' | 'bolt' | 'blast';
 
@@ -68,10 +80,18 @@ export interface Fighter {
   gacha: GachaRoll | null;
   cheerReadyAt: number;
   dealt: number;
+  /** Magnet: pulling or pushing the enemy. */
+  polarity: 'pull' | 'push';
+  /** Ghost: passes through everything until then. */
+  phaseUntil: number;
+  /** Ghost: the next bump after phasing hits double. */
+  nextDouble: boolean;
+  /** Bee venom: loses HP until then. */
+  poisonUntil: number;
 }
 
 export interface Projectile {
-  kind: 'hook' | 'bolt' | 'bubble' | 'clone';
+  kind: 'hook' | 'bolt' | 'bubble' | 'clone' | 'boomerang';
   owner: 0 | 1;
   x: number;
   y: number;
@@ -80,6 +100,9 @@ export interface Projectile {
   r: number;
   until: number;
   bounces: number;
+  /** Boomerang: on its way back; which passes have already hit. */
+  back?: boolean;
+  hits?: number;
 }
 
 export interface Spore {
@@ -114,6 +137,11 @@ export type BattleEvent =
   | { kind: 'hatch'; x: number; y: number; side: 0 | 1 }
   | { kind: 'revive'; x: number; y: number; side: 0 | 1; lives: number }
   | { kind: 'cheer'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'zap'; x1: number; y1: number; x2: number; y2: number }
+  | { kind: 'polarity'; side: 0 | 1; polarity: 'pull' | 'push' }
+  | { kind: 'phase'; side: 0 | 1 }
+  | { kind: 'fuse'; side: 0 | 1 }
+  | { kind: 'poison'; x: number; y: number; side: 0 | 1 }
   | { kind: 'sudden' }
   | { kind: 'ko'; side: 0 | 1; x: number; y: number };
 
@@ -126,6 +154,11 @@ const ABILITY_CD: Partial<Record<BallId, number>> = {
   bubble: 4,
   mushroom: 1,
   gacha: 4,
+  magnet: 4,
+  lightning: 3.5,
+  bomb: 5,
+  ghost: 4,
+  boomerang: 3,
 };
 
 function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
@@ -166,6 +199,10 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
     gacha: null,
     cheerReadyAt: 0,
     dealt: 0,
+    polarity: 'pull',
+    phaseUntil: 0,
+    nextDouble: false,
+    poisonUntil: 0,
   };
 }
 
@@ -289,7 +326,8 @@ export class Battle {
 
   private shoot(me: Fighter, foe: Fighter, kind: Projectile['kind']) {
     const { nx, ny } = this.dirTo(me, foe);
-    const speed = kind === 'bolt' ? 140 : kind === 'hook' ? 130 : kind === 'clone' ? 75 : 30;
+    const speed =
+      kind === 'bolt' ? 140 : kind === 'hook' ? 130 : kind === 'clone' ? 75 : kind === 'boomerang' ? 95 : 30;
     this.shots.push({
       kind,
       owner: me.side,
@@ -297,9 +335,10 @@ export class Battle {
       y: me.y + ny * me.r,
       vx: nx * speed,
       vy: ny * speed,
-      r: kind === 'clone' ? me.r * 0.85 : kind === 'bubble' ? 5 : 1.5,
-      until: this.t + (kind === 'bubble' ? 6 : kind === 'clone' ? 4 : 1.4),
-      bounces: kind === 'bolt' ? 1 : kind === 'clone' || kind === 'bubble' ? 99 : 0,
+      r: kind === 'clone' ? me.r * 0.85 : kind === 'bubble' ? 5 : kind === 'boomerang' ? 3.5 : 1.5,
+      until: this.t + (kind === 'bubble' ? 6 : kind === 'clone' ? 4 : kind === 'boomerang' ? 3 : 1.4),
+      bounces: kind === 'bolt' ? 1 : kind === 'clone' || kind === 'bubble' || kind === 'boomerang' ? 99 : 0,
+      hits: 0,
     });
     this.events.push({ kind: 'cast', side: me.side, what: kind });
   }
@@ -348,6 +387,21 @@ export class Battle {
         me.dealt += dmg;
       }
     }
+    // Magnet: a field that pulls, or pushes the enemy into the walls.
+    if (id === 'magnet' && !this.held(me)) {
+      const { nx, ny, d } = this.dirTo(foe, me);
+      if (d < 85) {
+        const k = 95 * (1 - d / 85) * (me.polarity === 'pull' ? 1 : -1);
+        foe.vx += nx * k * dt;
+        foe.vy += ny * k * dt;
+        if (me.polarity === 'push' && d < 45) {
+          foe.slamUntil = this.t + 0.4;
+          foe.slamDmg = 8;
+        }
+      }
+    }
+    // Slime: slowly grows back.
+    if (id === 'slime' && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + 1.1 * dt);
     if (!(id in ABILITY_CD)) return;
     if (this.held(me) || me.hideUntil > 0) return;
     me.cd -= dt;
@@ -378,6 +432,36 @@ export class Battle {
       case 'mushroom':
         this.spores.push({ x: me.x, y: me.y, r: 11, born: this.t, until: this.t + 7 });
         if (this.spores.length > 10) this.spores.shift();
+        break;
+      case 'magnet':
+        me.polarity = me.polarity === 'pull' ? 'push' : 'pull';
+        this.events.push({ kind: 'polarity', side: me.side, polarity: me.polarity });
+        break;
+      case 'lightning':
+        if (d < 60 && this.t >= foe.hideUntil) {
+          this.events.push({ kind: 'zap', x1: me.x, y1: me.y, x2: foe.x, y2: foe.y });
+          this.damage(foe, 5, me, { src: 'zap' });
+          foe.stunUntil = Math.max(foe.stunUntil, this.t + 0.25);
+          foe.dashUntil = 0;
+        } else me.cd = 0.4; // nothing in range yet: try again soon
+        break;
+      case 'bomb': {
+        this.events.push({ kind: 'explode', x: me.x, y: me.y, side: me.side });
+        if (d < 50) {
+          this.damage(foe, 18, me, { big: true, src: 'blast' });
+          foe.vx += nx * 110;
+          foe.vy += ny * 110;
+        }
+        this.damage(me, 1, null);
+        break;
+      }
+      case 'ghost':
+        me.phaseUntil = this.t + 1.5;
+        me.nextDouble = true;
+        this.events.push({ kind: 'phase', side: me.side });
+        break;
+      case 'boomerang':
+        this.shoot(me, foe, 'boomerang');
         break;
       case 'gacha': {
         const roll = this.rng.pick(['dash', 'heal', 'freeze', 'bolt', 'blast'] as const);
@@ -474,6 +558,23 @@ export class Battle {
     for (const s of this.shots) {
       const foe = this.f[s.owner === 0 ? 1 : 0];
       const owner = this.f[s.owner];
+      if (s.kind === 'boomerang') {
+        // Out for 0.9 s, then it curves back to its thrower; it can hit once each way.
+        if (!s.back && this.t > s.until - 2.1) {
+          s.back = true;
+        }
+        if (s.back) {
+          const { nx, ny, d } = this.dirTo(s, owner);
+          s.vx += nx * 260 * dt;
+          s.vy += ny * 260 * dt;
+          const sp = Math.hypot(s.vx, s.vy);
+          if (sp > 110) {
+            s.vx *= 110 / sp;
+            s.vy *= 110 / sp;
+          }
+          if (d < owner.r) s.until = 0;
+        }
+      }
       if (s.kind === 'bubble') {
         // Bubbles drift and slowly home in.
         const { nx, ny } = this.dirTo(s, foe);
@@ -497,6 +598,16 @@ export class Battle {
         } else s.until = 0;
       }
       if (s.until === 0 || Math.hypot(foe.x - s.x, foe.y - s.y) >= foe.r + s.r) continue;
+      if (this.t < foe.phaseUntil) continue; // passes straight through a phasing ghost
+      if (s.kind === 'boomerang') {
+        const pass = s.back ? 2 : 1;
+        if ((s.hits ?? 0) & pass) continue;
+        s.hits = (s.hits ?? 0) | pass;
+        if (this.t >= foe.hideUntil) this.damage(foe, 4.5, owner, { src: 'boomerang' });
+        else foe.stored += 3;
+        this.events.push({ kind: 'pop', x: s.x, y: s.y, what: s.kind });
+        continue;
+      }
       s.until = 0;
       this.events.push({ kind: 'pop', x: s.x, y: s.y, what: s.kind });
       if (this.t < foe.hideUntil) {
@@ -520,7 +631,7 @@ export class Battle {
         this.damage(foe, 7, owner, { src: 'clone' });
       } else {
         this.damage(foe, 3, owner, { src: 'bubble' });
-        foe.trappedUntil = this.t + 0.8;
+        foe.trappedUntil = this.t + 1;
         foe.dashUntil = 0;
         this.events.push({ kind: 'trap', x: foe.x, y: foe.y, side: foe.side });
       }
@@ -545,6 +656,13 @@ export class Battle {
 
   private zones(dt: number) {
     this.spores = this.spores.filter((z) => this.t < z.until);
+    // Bee venom.
+    for (const f of this.f) {
+      if (this.t >= f.poisonUntil || this.t < f.invulnUntil || this.t < f.hideUntil) continue;
+      const dmg = 2.4 * dt * DMG_SCALE;
+      f.hp -= dmg;
+      this.foeOf(f).dealt += dmg;
+    }
     for (const me of this.f) {
       if (me.def.id !== 'mushroom') continue;
       const foe = this.foeOf(me);
@@ -566,6 +684,7 @@ export class Battle {
     const d = Math.hypot(dx, dy) || 0.001;
     const minD = a.r + b.r;
     if (d >= minD) return;
+    if (this.t < a.phaseUntil || this.t < b.phaseUntil) return; // a ghost passes through
     const nx = dx / d;
     const ny = dy / d;
     const ma = a.mass * (this.t < a.hideUntil ? 3 : 1);
@@ -617,6 +736,12 @@ export class Battle {
           this.events.push({ kind: 'explode', x: cx, y: cy, side: me.side });
         }
         break;
+      case 'bee':
+        if (this.t >= foe.hideUntil) {
+          foe.poisonUntil = this.t + 3;
+          this.events.push({ kind: 'poison', x: foe.x, y: foe.y, side: foe.side });
+        }
+        break;
       case 'brick':
         foe.vx += nx * 70;
         foe.vy += ny * 70;
@@ -649,6 +774,10 @@ export class Battle {
       me.dashUntil = 0;
       dmg = Math.max(dmg, 15);
     }
+    if (me.nextDouble) {
+      me.nextDouble = false;
+      dmg *= 2;
+    }
     if (dmg <= 0) return;
     // Every bump lands a little differently, and one in eight is a critical hit (×1.5).
     const crit = this.rng.chance(0.125);
@@ -656,6 +785,8 @@ export class Battle {
     if (crit) this.events.push({ kind: 'crit', x: foe.x, y: foe.y });
     const dealt = this.damage(foe, dmg, me, { big: dmg >= 12 || crit, pierce, src: 'bump' });
     if (me.def.id === 'mosquito' && dealt > 0) this.heal(me, dealt * 0.4);
+    // Durian thorns: bumping into it hurts the bumper.
+    if (foe.def.id === 'durian' && dmg > 0) this.damage(me, me.contact * 0.6 + 2, foe, { src: 'thorns' });
   }
 
   /** Apply damage through invulnerability, hiding and shells. Returns what came off the HP. */
@@ -665,12 +796,12 @@ export class Battle {
     from: Fighter | null,
     opts: { big?: boolean; pierce?: boolean; src?: HitSrc } = {},
   ): number {
-    if (this.t < foe.invulnUntil) return 0;
+    if (this.t < foe.invulnUntil || this.t < foe.phaseUntil) return 0;
     if (this.t < foe.hideUntil) {
       foe.stored += raw;
       return 0;
     }
-    let taken = raw * DMG_SCALE;
+    let taken = raw * DMG_SCALE * (foe.def.id === 'slime' ? 0.8 : 1);
     let breakShell = false;
     if (foe.shell > 0 && !opts.pierce) {
       foe.shell -= taken / 2;

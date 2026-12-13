@@ -1,10 +1,14 @@
-import '@fontsource/chakra-petch/500.css';
-import '@fontsource/chakra-petch/700.css';
+// Chakra Petch only for Latin letters and digits: its Thai has looped heads, and the
+// game reads better with loopless Thai, which comes from Kanit (next in the stack).
+import '@fontsource/chakra-petch/latin-500.css';
+import '@fontsource/chakra-petch/latin-700.css';
+import '@fontsource/kanit/600.css';
+import '@fontsource/kanit/700.css';
 
 /**
  * Ball Clash look: a night arena in deep indigo, warm gold highlights, and two
- * clearly different team colours (sunset orange vs. aqua). Chakra Petch (Thai +
- * Latin, SIL OFL) gives the sporty, techy lettering; Kanit is the fallback.
+ * clearly different team colours (sunset orange vs. aqua). Chakra Petch (SIL OFL)
+ * gives sporty, techy Latin letters and numbers; Thai is set in loopless Kanit.
  */
 export const THEME = {
   ink: '#1d1537',
@@ -19,6 +23,12 @@ export const THEME = {
   hpMid: '#facc15',
   hpLow: '#f43f5e',
   font: "'Chakra Petch', Kanit, sans-serif",
+  // Minimal surfaces: soft glass panels and hairlines instead of heavy outlines.
+  panel: 'rgba(255,255,255,0.05)',
+  panelStrong: '#1c1840',
+  line: 'rgba(255,255,255,0.09)',
+  text: 'rgba(255,255,255,0.94)',
+  muted: 'rgba(255,255,255,0.56)',
 } as const;
 
 /** Side 0 (bottom) and side 1 (top). */

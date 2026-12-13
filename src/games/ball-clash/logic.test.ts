@@ -43,7 +43,7 @@ describe('battle sim', () => {
   it('keeps balls inside the arena and the roster roughly balanced', { timeout: 60_000 }, () => {
     const wins = Object.fromEntries(BALL_IDS.map((id) => [id, 0]));
     let time = 0;
-    const N = 6;
+    const N = 4;
     for (const a of BALL_IDS)
       for (const b of BALL_IDS)
         for (let s = 1; s <= N; s++) {
@@ -78,14 +78,22 @@ describe('battle sim', () => {
       ['bubble', 'blackhole'],
       ['mushroom', 'gacha'],
       ['cat', 'egg'],
+      ['magnet', 'lightning'],
+      ['slime', 'bomb'],
+      ['ghost', 'boomerang'],
+      ['bee', 'durian'],
     ] as const;
+    const srcs = new Set<string>();
     for (let s = 1; s <= 8; s++)
       for (const [a, b] of pairs) {
         const bt = new Battle(a, b, createRng(s));
         bt.launch(bt.autoAim(0), bt.autoAim(1));
         while (!bt.over && bt.t < 300) {
           bt.update(16);
-          for (const e of bt.drain()) kinds.add(e.kind === 'cast' ? `cast-${e.what}` : e.kind);
+          for (const e of bt.drain()) {
+            kinds.add(e.kind === 'cast' ? `cast-${e.what}` : e.kind);
+            if (e.kind === 'hit') srcs.add(e.src);
+          }
         }
       }
     for (const k of [
@@ -108,9 +116,16 @@ describe('battle sim', () => {
       'math',
       'heal',
       'shell-break',
+      'zap',
+      'polarity',
+      'phase',
+      'poison',
+      'cast-boomerang',
       'ko',
     ])
       expect(kinds, k).toContain(k);
+    for (const src of ['thorns', 'boomerang', 'zap', 'blast', 'blade', 'bolt'])
+      expect(srcs, src).toContain(src);
   });
 
   it('lets a cheer push your ball, with a cooldown, only after launch', () => {

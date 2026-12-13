@@ -21,7 +21,15 @@ export type BallId =
   | 'ice'
   | 'gacha'
   | 'cat'
-  | 'egg';
+  | 'egg'
+  | 'magnet'
+  | 'lightning'
+  | 'slime'
+  | 'bomb'
+  | 'ghost'
+  | 'boomerang'
+  | 'bee'
+  | 'durian';
 
 export type Role = 'attack' | 'tank' | 'magic' | 'ranged' | 'trick' | 'luck';
 
@@ -209,8 +217,8 @@ export const BALLS: Record<BallId, BallDef> = {
     'ranged',
     ['ลูกฟองสบู่', 'Bubble Ball'],
     [
-      'ปล่อยฟองลอยไล่ศัตรู ใครโดนติดอยู่ในฟอง 0.8 วินาที ขยับไม่ได้และตีไม่ได้',
-      'Blows bubbles that drift after the enemy. A popped bubble traps it for 0.8 s.',
+      'ปล่อยฟองลอยไล่ศัตรู ใครโดนติดอยู่ในฟอง 1 วินาที ขยับไม่ได้และตีไม่ได้',
+      'Blows bubbles that drift after the enemy. A popped bubble traps it for 1 s.',
     ],
     { hp: 100, radius: 9, mass: 0.9, speed: 46, contact: 5 },
   ),
@@ -221,7 +229,7 @@ export const BALLS: Record<BallId, BallDef> = {
     'trick',
     ['ลูกยุงลาย', 'Mosquito Ball'],
     ['ตัวเล็ก เร็ว ดูดเลือด ตีได้เท่าไรได้เลือดคืน 40%', 'Small and fast. Drinks back 40% of the damage it deals.'],
-    { hp: 100, radius: 8, mass: 0.7, speed: 62, contact: 7 },
+    { hp: 100, radius: 8, mass: 0.7, speed: 62, contact: 7.5 },
   ),
   mushroom: B(
     'mushroom',
@@ -282,6 +290,102 @@ export const BALLS: Record<BallId, BallDef> = {
       'Starts fragile. Survive 8 s and it hatches into a dinosaur: bigger, +40 HP, hits hard.',
     ],
     { hp: 85, radius: 8.5, mass: 0.9, speed: 44, contact: 3 },
+  ),
+  magnet: B(
+    'magnet',
+    '🧲',
+    '#e63946',
+    'magic',
+    ['ลูกแม่เหล็ก', 'Magnet Ball'],
+    [
+      'สลับขั้วทุก 4 วินาที ขั้วดูดลากศัตรูเข้าหา ขั้วผลักดันศัตรูไปชนกำแพงโดนเพิ่ม 8',
+      'Flips poles every 4 s: pull drags the enemy in, push shoves it into the walls for 8 more.',
+    ],
+    { hp: 105, radius: 9, mass: 1.2, speed: 46, contact: 8 },
+  ),
+  lightning: B(
+    'lightning',
+    '⚡',
+    '#1e40af',
+    'ranged',
+    ['ลูกสายฟ้า', 'Thunder Ball'],
+    [
+      'ทุก 3.5 วินาทีฟาดสายฟ้าใส่ศัตรูที่อยู่ใกล้ แรง 5 และช็อตชะงักไปครู่หนึ่ง',
+      'Every 3.5 s strikes a nearby enemy with lightning for 5 and stuns it briefly.',
+    ],
+    { hp: 95, radius: 9, mass: 1, speed: 50, contact: 4 },
+  ),
+  slime: B(
+    'slime',
+    '🟢',
+    '#4ade80',
+    'tank',
+    ['ลูกสไลม์', 'Slime Ball'],
+    [
+      'ตัวหนึบ ดาเมจที่โดนลดลง 20% และเลือดค่อย ๆ ฟื้นเองตลอดเวลา',
+      'Squishy: takes 20% less damage and slowly regrows HP the whole time.',
+    ],
+    { hp: 100, radius: 9.5, mass: 1.1, speed: 42, contact: 5 },
+  ),
+  bomb: B(
+    'bomb',
+    '💣',
+    '#2b2d42',
+    'attack',
+    ['ลูกระเบิด', 'Bomb Ball'],
+    [
+      'ชนวนไหม้ครบทุก 5 วินาทีระเบิดตูม ศัตรูที่อยู่ใกล้โดน 18 ตัวเองเจ็บนิดหน่อย',
+      'Every 5 s the fuse burns down and it blows up: 18 to a nearby enemy, a little to itself.',
+    ],
+    { hp: 100, radius: 9, mass: 1.1, speed: 48, contact: 5 },
+  ),
+  ghost: B(
+    'ghost',
+    '👻',
+    '#e9e7ff',
+    'trick',
+    ['ลูกผี', 'Ghost Ball'],
+    [
+      'ทุก 4 วินาทีกลายเป็นวิญญาณ 1.5 วินาที ทะลุทุกอย่างและไม่เจ็บ แล้วชนครั้งต่อไปแรงสองเท่า',
+      'Every 4 s turns into a spirit for 1.5 s: passes through everything, then its next hit is doubled.',
+    ],
+    { hp: 100, radius: 9, mass: 0.9, speed: 52, contact: 6 },
+  ),
+  boomerang: B(
+    'boomerang',
+    '🪃',
+    '#f59e0b',
+    'ranged',
+    ['ลูกบูมเมอแรง', 'Boomerang Ball'],
+    [
+      'ทุก 3 วินาทีขว้างบูมเมอแรง โดนได้ทั้งขาไปและขากลับ ครั้งละ 4.5',
+      'Every 3 s throws a boomerang that can hit on the way out and on the way back, 4.5 each.',
+    ],
+    { hp: 95, radius: 9, mass: 1, speed: 48, contact: 4 },
+  ),
+  bee: B(
+    'bee',
+    '🐝',
+    '#facc15',
+    'trick',
+    ['ลูกผึ้ง', 'Bee Ball'],
+    [
+      'ตัวเล็ก เร็ว ต่อยแล้วศัตรูติดพิษเสียเลือดต่อเนื่อง 3 วินาที',
+      'Small and quick. Its sting poisons the enemy for 3 s of steady damage.',
+    ],
+    { hp: 95, radius: 8, mass: 0.8, speed: 58, contact: 5 },
+  ),
+  durian: B(
+    'durian',
+    '🌵',
+    '#a3b13a',
+    'tank',
+    ['ลูกทุเรียน', 'Durian Ball'],
+    [
+      'หนามแหลมรอบตัว ใครชนทุเรียนโดนหนามทิ่มกลับทุกครั้ง',
+      'Covered in spikes: anyone who bumps into it gets pricked back every time.',
+    ],
+    { hp: 110, radius: 9.5, mass: 1.3, speed: 40, contact: 5 },
   ),
 };
 

@@ -15,7 +15,7 @@ import {
 } from './bracket';
 import { ArenaView, toArena, type AimState } from './render';
 import { sfx, type Sfx } from './sfx';
-import { SIDE_COLORS, SIDE_DARK, THEME } from './theme';
+import { SIDE_COLORS, THEME } from './theme';
 import { ARENA, Battle, CHEER_COOLDOWN, HATCH_S, SUDDEN_S, type BattleEvent, type Fighter } from './sim';
 
 const T = {
@@ -302,7 +302,8 @@ export function BallClash({ ctx, life }: GameAppProps) {
           play('impact', Math.min(1, e.power / 110));
           break;
         case 'hit':
-          if (e.src === 'blade' || (e.src === 'bump' && e.by === 'cat')) play('shing');
+          if (e.src === 'blade' || e.src === 'thorns' || (e.src === 'bump' && e.by === 'cat')) play('shing');
+          else if (e.src === 'boomerang') play('pop');
           else if (e.src === 'hook') play('zip');
           else if (e.src === 'bubble' || e.src === 'clone') play('pop');
           else if (e.src === 'slam') {
@@ -355,7 +356,9 @@ export function BallClash({ ctx, life }: GameAppProps) {
                 ? 'twang'
                 : e.what === 'bubble'
                   ? 'pop'
-                  : 'whoosh-in',
+                  : e.what === 'boomerang'
+                    ? 'whoosh'
+                    : 'whoosh-in',
           );
           break;
         case 'gacha':
@@ -370,6 +373,18 @@ export function BallClash({ ctx, life }: GameAppProps) {
           break;
         case 'cheer':
           play('cheer');
+          break;
+        case 'zap':
+          play('zap');
+          break;
+        case 'polarity':
+          play('whoosh-in');
+          break;
+        case 'phase':
+          play('boo');
+          break;
+        case 'poison':
+          play('pop');
           break;
         case 'sudden':
           play('alarm');
@@ -486,7 +501,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
         gap: 8,
         padding: '46px 10px 10px',
         boxSizing: 'border-box',
-        background: `radial-gradient(120% 60% at 50% 0%, ${THEME.bgTop} 0%, ${THEME.bgBottom} 75%)`,
+        background: `linear-gradient(180deg, ${THEME.bgTop} 0%, ${THEME.bgBottom} 100%)`,
         color: '#fff',
         fontFamily: THEME.font,
         overflow: 'hidden',
@@ -528,8 +543,9 @@ export function BallClash({ ctx, life }: GameAppProps) {
                   padding: '2px 8px',
                   borderRadius: 999,
                   whiteSpace: 'nowrap',
-                  background: i === step ? THEME.gold : i < step ? '#ffffff33' : '#ffffff14',
-                  color: i === step ? INK : '#fff',
+                  background: 'transparent',
+                  color: i === step ? THEME.gold : THEME.muted,
+                  boxShadow: i === step ? `inset 0 -2px 0 ${THEME.gold}` : 'none',
                   fontWeight: i === step ? 700 : 400,
                 }}
               >
@@ -588,7 +604,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
               fontSize: 58,
               lineHeight: 1,
               color: THEME.gold,
-              textShadow: `0 4px 0 ${INK}, 0 0 26px #ffd23f99`,
+              textShadow: '0 0 24px rgba(255,209,102,0.35)',
               animation: 'bc-vs .9s ease-out both',
               margin: '10px 0',
             }}
@@ -617,7 +633,6 @@ export function BallClash({ ctx, life }: GameAppProps) {
             aiming={stage.kind === 'aim'}
             ready={aim.ready[1]}
             onReady={() => setReady(1)}
-            flip
           />
           <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
             <canvas
@@ -655,7 +670,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
                     fontFamily: THEME.font,
                     fontSize: 84,
                     color: THEME.gold,
-                    textShadow: `0 5px 0 ${INK}`,
+                    textShadow: '0 0 24px rgba(255,209,102,0.35)',
                     animation: 'bc-count .8s ease-out both',
                   }}
                 >
@@ -723,23 +738,23 @@ export function BallClash({ ctx, life }: GameAppProps) {
 // ---------- pieces ----------
 
 const card: CSSProperties = {
-  background: THEME.cream,
-  color: INK,
-  borderRadius: 24,
-  border: `3px solid ${INK}`,
-  boxShadow: `0 6px 0 ${INK}`,
+  background: THEME.panelStrong,
+  color: THEME.text,
+  borderRadius: 22,
+  border: `1px solid ${THEME.line}`,
+  boxShadow: '0 24px 60px rgba(0,0,0,0.45)',
   textAlign: 'center',
 };
 
 const primaryBtn: CSSProperties = {
   padding: '12px 26px',
-  borderRadius: 16,
-  border: `2.5px solid ${INK}`,
-  background: `linear-gradient(180deg, ${THEME.gold}, ${THEME.goldDeep})`,
+  borderRadius: 14,
+  border: 'none',
+  background: THEME.gold,
   color: THEME.ink,
   fontFamily: THEME.font,
-  fontSize: 18,
-  boxShadow: `0 4px 0 ${INK}`,
+  fontSize: 17,
+  fontWeight: 600,
   cursor: 'pointer',
 };
 
@@ -766,8 +781,8 @@ function Banner({ children }: { children: ReactNode }) {
         fontSize: 12,
         padding: '4px 10px',
         borderRadius: 999,
-        background: 'rgba(10,8,30,0.6)',
-        border: '1px solid #ffffff22',
+        background: 'rgba(0,0,0,0.3)',
+        color: THEME.muted,
       }}
     >
       {children}
@@ -797,7 +812,7 @@ function StatBar({ label, value, color }: { label: string; value: number; color:
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
       <span style={{ width: 52, opacity: 0.7 }}>{label}</span>
-      <span style={{ flex: 1, height: 6, borderRadius: 3, background: '#e9e4f5', overflow: 'hidden' }}>
+      <span style={{ flex: 1, height: 4, borderRadius: 2, background: '#ffffff14', overflow: 'hidden' }}>
         <span
           style={{
             display: 'block',
@@ -895,12 +910,10 @@ function Draft({
                 alignItems: 'center',
                 gap: 10,
                 padding: '8px 12px',
-                borderRadius: 20,
-                border: `3px solid ${on ? THEME.gold : INK}`,
-                outline: on ? '3px solid #ffd23f66' : 'none',
-                background: on ? '#fffbea' : '#fff',
-                boxShadow: on ? `0 0 0 0 transparent` : `0 4px 0 ${INK}`,
-                color: INK,
+                borderRadius: 18,
+                border: `1px solid ${on ? THEME.gold : THEME.line}`,
+                background: on ? 'rgba(255,209,102,0.09)' : THEME.panel,
+                color: THEME.text,
                 textAlign: 'left',
                 fontFamily: THEME.font,
                 cursor: cpu ? 'default' : 'pointer',
@@ -991,7 +1004,7 @@ function VsBall({
       <span
         style={{
           borderRadius: '50%',
-          boxShadow: `0 0 30px ${color}88`,
+          boxShadow: `0 0 22px ${color}44`,
           animation: 'bc-float 1.4s ease-in-out infinite .7s',
         }}
       >
@@ -1030,7 +1043,6 @@ function FighterBar({
   aiming,
   ready,
   onReady,
-  flip = false,
 }: {
   t: Text;
   f: Fighter;
@@ -1041,7 +1053,6 @@ function FighterBar({
   aiming: boolean;
   ready: boolean;
   onReady(): void;
-  flip?: boolean;
 }) {
   const color = SIDE_COLORS[f.side];
   const pct = Math.max(0, Math.min(1, f.hp / f.maxHp));
@@ -1056,9 +1067,9 @@ function FighterBar({
         alignItems: 'center',
         gap: 8,
         padding: '6px 8px',
-        borderRadius: 18,
-        background: `linear-gradient(${flip ? '180deg' : '0deg'}, ${color}33, #ffffff0d)`,
-        border: `2px solid ${color}`,
+        borderRadius: 14,
+        background: THEME.panel,
+        borderLeft: `3px solid ${color}`,
       }}
     >
       <BallIcon id={f.def.id} size={40} hatched={f.hatched} />
@@ -1096,7 +1107,7 @@ function FighterBar({
             position: 'relative',
             height: 10,
             borderRadius: 5,
-            background: '#ffffff1f',
+            background: '#ffffff14',
             overflow: 'hidden',
           }}
         >
@@ -1127,7 +1138,8 @@ function FighterBar({
                 fontSize: 10,
                 padding: '1px 6px',
                 borderRadius: 999,
-                background: '#ffffff1c',
+                background: '#ffffff10',
+                color: THEME.muted,
                 whiteSpace: 'nowrap',
               }}
             >
@@ -1143,14 +1155,13 @@ function FighterBar({
           disabled={ready}
           style={{
             padding: '8px 12px',
-            borderRadius: 14,
-            border: `2px solid ${INK}`,
+            borderRadius: 12,
+            border: 'none',
             background: ready ? THEME.hpHigh : THEME.gold,
             color: INK,
             fontFamily: THEME.font,
             fontSize: 15,
-            boxShadow: ready ? 'none' : `0 3px 0 ${INK}`,
-            animation: ready ? undefined : 'bc-pulse 1s ease-in-out infinite',
+            boxShadow: 'none',
             cursor: 'pointer',
             whiteSpace: 'nowrap',
           }}
@@ -1168,7 +1179,8 @@ function FighterBar({
             placeItems: 'center',
             fontSize: 14,
             background: cheerReady ? color : `conic-gradient(${color} ${cheerPct * 360}deg, #ffffff22 0)`,
-            boxShadow: cheerReady ? `0 0 12px ${color}` : 'none',
+            boxShadow: 'none',
+            opacity: cheerReady ? 1 : 0.7,
           }}
         >
           👆
@@ -1203,7 +1215,8 @@ function KoCard({
         inset: 0,
         display: 'grid',
         placeItems: 'center',
-        background: 'rgba(10,8,30,0.6)',
+        background: 'rgba(8,6,24,0.55)',
+        backdropFilter: 'blur(3px)',
       }}
     >
       <div
@@ -1224,7 +1237,6 @@ function KoCard({
             fontFamily: THEME.font,
             fontSize: 26,
             color: SIDE_COLORS[winner],
-            textShadow: `0 2px 0 ${INK}`,
           }}
         >
           {t.wins(names[winner])}
@@ -1234,14 +1246,11 @@ function KoCard({
           style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, margin: '10px 0', fontSize: 12 }}
         >
           {([0, 1] as const).map((side) => (
-            <div
-              key={side}
-              style={{ borderRadius: 12, padding: '6px 8px', background: `${SIDE_COLORS[side]}22` }}
-            >
+            <div key={side} style={{ borderRadius: 12, padding: '6px 8px', background: '#ffffff0a' }}>
               <div
                 style={{
                   fontFamily: THEME.font,
-                  color: SIDE_DARK[side],
+                  color: SIDE_COLORS[side],
                 }}
               >
                 {names[side]}

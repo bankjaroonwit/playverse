@@ -29,7 +29,9 @@ export type Sfx =
   | 'cheer'
   | 'alarm'
   | 'select'
-  | 'whoosh-in';
+  | 'whoosh-in'
+  | 'zap'
+  | 'boo';
 
 let master: { c: AudioContext; out: AudioNode } | null = null;
 let noise: AudioBuffer | null = null;
@@ -264,6 +266,33 @@ const KIT: Record<Sfx, (c: AudioContext, out: AudioNode, power: number) => void>
   alarm(c, out) {
     for (let i = 0; i < 3; i++)
       tone(c, out, { type: 'sawtooth', from: 440, to: 330, dur: 0.2, gain: 0.08, lp: 1400, at: i * 0.26 });
+  },
+  zap(c, out) {
+    tone(c, out, { type: 'sawtooth', from: 1800, to: 120, dur: 0.22, gain: 0.18, lp: 5000 });
+    for (let i = 0; i < 6; i++)
+      hiss(c, out, { type: 'highpass', freq: rnd(3000, 7000), at: i * 0.025, dur: 0.03, gain: 0.3 });
+    tone(c, out, { from: 90, to: 50, dur: 0.2, gain: 0.4, at: 0.02 });
+  },
+  boo(c, out) {
+    const t0 = c.currentTime;
+    const osc = c.createOscillator();
+    const lfo = c.createOscillator();
+    const depth = c.createGain();
+    const g = c.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(420, t0);
+    osc.frequency.exponentialRampToValueAtTime(260, t0 + 0.6);
+    lfo.frequency.value = 7;
+    depth.gain.value = 25;
+    lfo.connect(depth).connect(osc.frequency);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.16, t0 + 0.1);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.65);
+    osc.connect(g).connect(out);
+    osc.start(t0);
+    lfo.start(t0);
+    osc.stop(t0 + 0.7);
+    lfo.stop(t0 + 0.7);
   },
   select(c, out) {
     tone(c, out, { type: 'triangle', from: 520, to: 780, dur: 0.09, gain: 0.18 });
