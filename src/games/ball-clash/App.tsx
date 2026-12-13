@@ -26,7 +26,6 @@ const T = {
     pick: (name: string) => `${name} เลือกลูกบอล`,
     pickHint: 'แตะการ์ดเพื่อดู แล้วกดยืนยัน',
     confirm: (ball: string) => `เลือก ${ball}`,
-    cpuPicking: 'คอมกำลังเลือก…',
     cpu: 'คอม',
     stats: { hp: 'พลังชีวิต', speed: 'ความเร็ว', power: 'แรงชน' },
     vs: 'VS',
@@ -65,7 +64,6 @@ const T = {
     pick: (name: string) => `${name}, pick a ball`,
     pickHint: 'Tap a card to look, then confirm',
     confirm: (ball: string) => `Pick ${ball}`,
-    cpuPicking: 'Computer is picking…',
     cpu: 'CPU',
     stats: { hp: 'HP', speed: 'Speed', power: 'Power' },
     vs: 'VS',
@@ -104,7 +102,6 @@ type Text = (typeof T)[keyof typeof T];
 const INK = THEME.ink;
 const VS_MS = 1800;
 const KO_DELAY_MS = 1400;
-const CPU_PICK_MS = 900;
 const AIM_LIMIT_MS = 15000;
 const COUNTDOWN_MS = 2400;
 
@@ -170,8 +167,10 @@ export function BallClash({ ctx, life }: GameAppProps) {
   }
 
   function draftFor(match: [string, string]): Stage {
-    const a = draftOptions(ctx.rng);
-    return { kind: 'draft', match, options: [a, draftOptions(ctx.rng)], picks: [null, null] };
+    const options: [BallId[], BallId[]] = [draftOptions(ctx.rng), draftOptions(ctx.rng)];
+    // The computer picks in secret up front: the player only sees its ball at the VS intro.
+    const cpuPick = (side: 0 | 1) => (match[side] === CPU ? ctx.rng.pick(options[side]) : null);
+    return { kind: 'draft', match, options, picks: [cpuPick(0), cpuPick(1)] };
   }
 
   const nameOf = (id: string) => (id === CPU ? t.cpu : (ctx.players.find((p) => p.id === id)?.name ?? '?'));
@@ -213,15 +212,6 @@ export function BallClash({ ctx, life }: GameAppProps) {
     if (picks[0] && picks[1]) setStage({ kind: 'vs', match: stage.match, picks: [picks[0], picks[1]] });
     else setStage({ ...stage, picks });
   };
-  const pickRef = useLatest(pick);
-
-  // The computer picks on its own after a short "thinking" pause.
-  useEffect(() => {
-    if (!running || stage.kind !== 'draft' || draftSide === null || !isCpu(stage, draftSide)) return;
-    return ctx.timer.after(CPU_PICK_MS, () =>
-      pickRef.current(draftSide, ctx.rng.pick(stage.options[draftSide])),
-    );
-  }, [running, stage, draftSide, ctx, pickRef]);
 
   // --- vs intro → aim ---
   useEffect(() => {
@@ -591,7 +581,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
         <Draft
           t={t}
           locale={ctx.locale}
-          title={isCpu(stage, draftSide) ? t.cpuPicking : t.pick(nameOf(stage.match[draftSide]))}
+          title={t.pick(nameOf(stage.match[draftSide]))}
           color={colorOf(stage.match[draftSide], draftSide)}
           options={stage.options[draftSide]}
           cpu={isCpu(stage, draftSide)}
@@ -600,7 +590,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
           onPick={(id) => pick(draftSide, id)}
           note={
             <>
-              {stage.picks[0] && (
+              {stage.picks[0] && !isCpu(stage, 0) && (
                 <span>
                   {nameOf(stage.match[0])}: <b>{BALLS[stage.picks[0]].name[ctx.locale]}</b>
                 </span>
