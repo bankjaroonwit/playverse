@@ -117,8 +117,8 @@ export const BALLS: Record<BallId, BallDef> = {
     'attack',
     ['ลูกมีดพก', 'Dagger Ball'],
     [
-      'ใบมีด 3 เล่มหมุนรอบตัว เฉี่ยวโดนก็บาด ชนกำแพงแล้วใบมีดหมุนเร็วขึ้น',
-      'Three blades spin around it and cut on contact. Hitting walls spins them faster.',
+      'ใบมีดยาว 3 เล่มหมุนรอบตัว ยื่นไกลเกือบ 3 เท่าของตัว โดนตรงไหนของใบก็บาด ชนกำแพงแล้วหมุนเร็วขึ้น',
+      'Three long blades spin around it, reaching nearly three times its size, and cut wherever they touch. Hitting walls spins them faster.',
     ],
     { hp: 9.5, radius: 8.5, mass: 0.9, speed: 52 },
   ),
@@ -402,10 +402,10 @@ export const BALLS: Record<BallId, BallDef> = {
     'tank',
     ['ลูกทุเรียน', 'Durian Ball'],
     [
-      'หนามแหลมรอบตัว ใครชนทุเรียนโดนหนามทิ่มกลับทุกครั้ง',
-      'Covered in spikes: anyone who bumps into it gets pricked back every time.',
+      'หนามยาวรอบตัว ศัตรูแค่เฉียดเข้ามาในระยะหนามก็โดนทิ่ม 0.7 ไม่ต้องชนตรง ๆ',
+      'Covered in long spikes: an enemy that merely comes within their reach gets pricked for 0.7, no bump needed.',
     ],
-    { hp: 12, radius: 9.5, mass: 1.3, speed: 40 },
+    { hp: 11.5, radius: 9.5, mass: 1.3, speed: 40 },
   ),
   laser: B(
     'laser',
@@ -498,10 +498,10 @@ export const BALLS: Record<BallId, BallDef> = {
     'tank',
     ['ลูกปักเป้า', 'Pufferfish Ball'],
     [
-      'ทุก 4 วินาทีพองตัว 2 วินาที ตัวใหญ่ขึ้นครึ่งหนึ่ง หนักขึ้น และชนแรงสองเท่า แต่ช้าลง',
-      'Every 4 s puffs up for 2 s: half again as big, heavier and hits twice as hard, but slower.',
+      'ทุก 4 วินาทีพองตัว 2 วินาที ตัวใหญ่ขึ้นครึ่งหนึ่ง หนักขึ้น ชนแรงสองเท่า และหนามตั้งทิ่มคนที่เข้าใกล้ แต่ช้าลง',
+      'Every 4 s puffs up for 2 s: half again as big, heavier, hits twice as hard and its spikes prick anyone close, but slower.',
     ],
-    { hp: 14, radius: 9, mass: 1.1, speed: 46 },
+    { hp: 12.5, radius: 9, mass: 1.1, speed: 46 },
   ),
   mask: B(
     'mask',

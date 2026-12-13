@@ -346,11 +346,29 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
   };
 }
 
-/** Where a dagger ball's three blade tips are. */
-export function bladePoints(f: Fighter): { x: number; y: number }[] {
+/** How far things reach out from a ball, in multiples of its radius (the art draws them this long). */
+export const REACH = { blade: 2.7, thorn: 1.7, puffSpike: 1.35 } as const;
+
+/** Distance from a point to the segment a–b. */
+function segDist(px: number, py: number, ax: number, ay: number, bx: number, by: number) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const k = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(px - ax - dx * k, py - ay - dy * k);
+}
+
+/** A dagger ball's three blades, each from its base by the ball to its tip. */
+export function bladeSegments(f: Fighter): { x1: number; y1: number; x2: number; y2: number }[] {
   return [0, 1, 2].map((i) => {
     const a = f.bladeAngle + (i * Math.PI * 2) / 3;
-    return { x: f.x + Math.cos(a) * (f.r + 5), y: f.y + Math.sin(a) * (f.r + 5) };
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    return {
+      x1: f.x + c * f.r * 0.9,
+      y1: f.y + s * f.r * 0.9,
+      x2: f.x + c * f.r * REACH.blade,
+      y2: f.y + s * f.r * REACH.blade,
+    };
   });
 }
 
@@ -1113,18 +1131,35 @@ export class Battle {
   }
 
   private blades(me: Fighter, foe: Fighter, dt: number) {
+    this.spikes(me, foe);
     if (me.def.id !== 'dagger') return;
     me.bladeSpin += (4 - me.bladeSpin) * Math.min(1, 0.5 * dt);
     if (!this.held(me)) me.bladeAngle += me.bladeSpin * dt;
     if (this.t < me.bladeReadyAt || this.t < me.frozenUntil || this.t < me.trappedUntil) return;
-    for (const p of bladePoints(me)) {
-      if (Math.hypot(foe.x - p.x, foe.y - p.y) < foe.r + 1.5) {
-        me.bladeReadyAt = this.t + 0.35;
-        this.events.push({ kind: 'blade', x: p.x, y: p.y });
-        this.damage(foe, 3.5 + me.bladeSpin * 0.3, me, { src: 'blade' });
+    for (const sg of bladeSegments(me)) {
+      if (segDist(foe.x, foe.y, sg.x1, sg.y1, sg.x2, sg.y2) < foe.r + 0.5) {
+        me.bladeReadyAt = this.t + 0.45;
+        // Where the blade crosses the enemy's edge.
+        const { nx, ny } = this.dirTo(foe, me);
+        this.events.push({ kind: 'blade', x: foe.x + nx * foe.r, y: foe.y + ny * foe.r });
+        this.damage(foe, 2 + me.bladeSpin * 0.2, me, { src: 'blade' });
         return;
       }
     }
+  }
+
+  /** Durian thorns, and a puffed pufferfish's spikes: they prick anything that comes within reach. */
+  private spikes(me: Fighter, foe: Fighter) {
+    const puffed = me.def.id === 'puffer' && this.t < me.puffUntil;
+    if (me.def.id !== 'durian' && !puffed) return;
+    if (this.t < me.bladeReadyAt || this.t < foe.phaseUntil) return;
+    const reach = me.r * (puffed ? REACH.puffSpike : REACH.thorn);
+    const d = Math.hypot(foe.x - me.x, foe.y - me.y);
+    if (d > reach + foe.r) return;
+    me.bladeReadyAt = this.t + 0.6;
+    const { nx, ny } = this.dirTo(foe, me);
+    this.events.push({ kind: 'blade', x: foe.x + nx * foe.r, y: foe.y + ny * foe.r });
+    this.damage(foe, puffed ? 1 : 3.5, me, { src: 'thorns' });
   }
 
   private landMeteors() {
@@ -1332,8 +1367,6 @@ export class Battle {
       me.speed += 1.5;
       this.events.push({ kind: 'steal', x: foe.x, y: foe.y, side: me.side, stacks: me.steals });
     }
-    // Durian thorns: bumping into it hurts the bumper.
-    if (foe.def.id === 'durian' && dmg > 0) this.damage(me, 4.5, foe, { src: 'thorns' });
   }
 
   /** Apply damage through invulnerability, hiding and shells. Returns what came off the HP. */

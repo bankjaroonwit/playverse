@@ -1,4 +1,5 @@
 import type { BallId } from './balls';
+import { REACH } from './sim';
 
 /**
  * Hand-drawn (canvas) look of every ball, drawn at the origin with radius `r`.
@@ -250,17 +251,27 @@ const ART: Record<BallId, (g: G, r: number, s: BallLook) => void> = {
     finish(g, r);
   },
   dagger(g, r, s) {
-    // Orbiting blades (outside the ball).
+    // Long orbiting blades, reaching well beyond the ball (as far as they cut).
+    const tip = r * REACH.blade;
     for (let i = 0; i < 3; i++) {
       g.save();
       g.rotate(s.bladeAngle + (i * Math.PI * 2) / 3);
       icon(g, r, '#eef4fb', () => {
-        g.moveTo(r * 0.92, -r * 0.18);
-        g.lineTo(r * 1.72, 0);
-        g.lineTo(r * 0.92, r * 0.18);
+        g.moveTo(r * 0.95, -r * 0.16);
+        g.lineTo(tip - r * 0.45, -r * 0.2);
+        g.lineTo(tip, 0);
+        g.lineTo(tip - r * 0.45, r * 0.08);
+        g.lineTo(r * 0.95, r * 0.12);
         g.closePath();
       });
-      icon(g, r, '#f4a52a', () => g.rect(r * 0.78, -r * 0.2, r * 0.16, r * 0.4));
+      // A bright edge down the blade.
+      g.strokeStyle = 'rgba(255,255,255,0.9)';
+      g.lineWidth = r * 0.05;
+      g.beginPath();
+      g.moveTo(r * 1.1, -r * 0.1);
+      g.lineTo(tip - r * 0.35, -r * 0.13);
+      g.stroke();
+      icon(g, r, '#f4a52a', () => g.rect(r * 0.78, -r * 0.24, r * 0.18, r * 0.48));
       g.restore();
     }
     body(g, r, '#f1f5fb', '#9aa6ba', '#3b4457');
@@ -1216,7 +1227,7 @@ const ART: Record<BallId, (g: G, r: number, s: BallLook) => void> = {
         '#8a9a2a',
         () => {
           g.moveTo(Math.cos(a - 0.2) * r * 0.9, Math.sin(a - 0.2) * r * 0.9);
-          g.lineTo(Math.cos(a) * r * 1.3, Math.sin(a) * r * 1.3);
+          g.lineTo(Math.cos(a) * r * REACH.thorn, Math.sin(a) * r * REACH.thorn);
           g.lineTo(Math.cos(a + 0.2) * r * 0.9, Math.sin(a + 0.2) * r * 0.9);
           g.closePath();
         },
@@ -1441,7 +1452,7 @@ const ART: Record<BallId, (g: G, r: number, s: BallLook) => void> = {
           '#fde68a',
           () => {
             g.moveTo(Math.cos(a - 0.12) * r * 0.92, Math.sin(a - 0.12) * r * 0.92);
-            g.lineTo(Math.cos(a) * r * 1.3, Math.sin(a) * r * 1.3);
+            g.lineTo(Math.cos(a) * r * REACH.puffSpike, Math.sin(a) * r * REACH.puffSpike);
             g.lineTo(Math.cos(a + 0.12) * r * 0.92, Math.sin(a + 0.12) * r * 0.92);
             g.closePath();
           },

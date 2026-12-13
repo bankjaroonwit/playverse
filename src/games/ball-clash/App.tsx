@@ -1010,7 +1010,9 @@ function BallIcon({ id, size, hatched = false }: { id: BallId; size: number; hat
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, size, size);
     g.translate(size / 2, size / 2);
-    drawBallArt(g, id, size * 0.3, { ...IDLE_LOOK, hatched });
+    // Balls with long reach (blades, thorns) are drawn smaller so they fit.
+    const scale = id === 'dagger' ? 0.18 : id === 'durian' ? 0.28 : 0.3;
+    drawBallArt(g, id, size * scale, { ...IDLE_LOOK, hatched });
   }, [id, size, hatched]);
   return <canvas ref={ref} style={{ width: size, height: size, flexShrink: 0 }} />;
 }
