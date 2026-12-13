@@ -75,6 +75,9 @@ const T = {
       stance: '⚔️ ตั้งท่า',
       charging: '🌊 ชาร์จพลัง',
       shielded: '🛡️ บาเรีย',
+      webbed: '🕸️ ติดใย',
+      silenced: '🤐 ใบ้',
+      airborne: '🦘 ลอยอยู่',
     },
   },
   en: {
@@ -134,6 +137,9 @@ const T = {
       stance: '⚔️ Stance',
       charging: '🌊 Charging',
       shielded: '🛡️ Barrier',
+      webbed: '🕸️ Webbed',
+      silenced: '🤐 Silenced',
+      airborne: '🦘 Airborne',
     },
   },
 } as const;
@@ -522,6 +528,23 @@ export function BallClash({ ctx, life }: GameAppProps) {
           break;
         case 'barrier':
           play('shield');
+          break;
+        case 'web':
+          play('zip');
+          break;
+        case 'web-snap':
+          play('twang');
+          break;
+        case 'ink':
+          play('splat');
+          break;
+        case 'jump':
+          play('boing');
+          break;
+        case 'stomp':
+          play('impact', 1);
+          if (e.hit) play('crack');
+          ctx.haptics.vibrate('medium');
           break;
         case 'reflect':
           play('twang');
@@ -1403,6 +1426,9 @@ function statusOf(t: Text, f: Fighter, b: Battle): string[] {
   if (f.def.id === 'samurai' && f.stance) s.push(t.status.stance);
   if (now < f.chargeUntil) s.push(t.status.charging);
   if (now < f.barrierUntil) s.push(t.status.shielded);
+  if (now < f.webUntil) s.push(t.status.webbed);
+  if (now < f.silenceUntil) s.push(t.status.silenced);
+  if (now < f.jumpUntil) s.push(t.status.airborne);
   return s;
 }
 

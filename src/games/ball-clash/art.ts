@@ -51,6 +51,8 @@ export interface BallLook {
   charging: number;
   /** Barrier is up. */
   shielded: boolean;
+  /** Kangaroo leap, 0 (on the ground) to 1 (landing). */
+  jump: number;
 }
 
 export const IDLE_LOOK: BallLook = {
@@ -78,6 +80,7 @@ export const IDLE_LOOK: BallLook = {
   stance: true,
   charging: 0,
   shielded: false,
+  jump: 0,
 };
 
 type G = CanvasRenderingContext2D;
@@ -1920,6 +1923,123 @@ const ART: Record<BallId, (g: G, r: number, s: BallLook) => void> = {
         }
     });
     eyes(g, r, s.facing, false, 0);
+    finish(g, r);
+  },
+  spider(g, r, s) {
+    // Eight bent legs, four a side, twitching as it scuttles.
+    g.strokeStyle = INK;
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    for (const sx of [-1, 1])
+      for (let i = 0; i < 4; i++) {
+        const a = -0.9 + i * 0.6 + Math.sin(s.t * 14 + i * 1.7 + sx) * 0.08;
+        const kx = sx * Math.cos(a) * r * 1.35;
+        const ky = Math.sin(a) * r * 1.1 - r * 0.35;
+        g.lineWidth = r * 0.14;
+        g.beginPath();
+        g.moveTo(sx * r * 0.6, Math.sin(a) * r * 0.4);
+        g.lineTo(kx, ky);
+        g.lineTo(sx * Math.cos(a) * r * 1.6, Math.sin(a) * r * 1.3 + r * 0.35);
+        g.stroke();
+      }
+    g.lineCap = 'butt';
+    body(g, r, '#6b7280', '#1f2937', '#030712');
+    // Red hourglass on the back.
+    icon(
+      g,
+      r,
+      '#dc2626',
+      () => {
+        g.moveTo(-r * 0.22, r * 0.05);
+        g.lineTo(r * 0.22, r * 0.05);
+        g.lineTo(0, r * 0.32);
+        g.lineTo(r * 0.22, r * 0.6);
+        g.lineTo(-r * 0.22, r * 0.6);
+        g.lineTo(0, r * 0.32);
+        g.closePath();
+      },
+      0.04,
+    );
+    // A cluster of shiny eyes.
+    for (const [x, y, k] of [
+      [-0.2, -0.38, 0.11],
+      [0.2, -0.38, 0.11],
+      [-0.42, -0.25, 0.07],
+      [0.42, -0.25, 0.07],
+    ]) {
+      dot(g, r * x!, r * y!, r * k!, '#ef4444');
+      dot(g, r * x! - r * 0.03, r * y! - r * 0.03, r * k! * 0.35, '#fff');
+    }
+    finish(g, r, { shine: 0.7 });
+  },
+  octopus(g, r, s) {
+    // Wavy tentacles trailing behind.
+    const back = s.facing + Math.PI;
+    g.lineCap = 'round';
+    for (let i = 0; i < 6; i++) {
+      const a = back + (i - 2.5) * 0.32;
+      g.strokeStyle = INK;
+      g.lineWidth = r * 0.26;
+      g.beginPath();
+      for (let k = 0; k <= 6; k++) {
+        const d = r * (0.6 + k * 0.17);
+        const wob = Math.sin(s.t * 8 + i + k * 0.9) * r * 0.12 * (k / 6);
+        const x = Math.cos(a) * d - Math.sin(a) * wob;
+        const y = Math.sin(a) * d + Math.cos(a) * wob;
+        if (k === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.stroke();
+      g.strokeStyle = '#c084fc';
+      g.lineWidth = r * 0.16;
+      g.stroke();
+    }
+    g.lineCap = 'butt';
+    body(g, r, '#e9d5ff', '#a855f7', '#581c87');
+    inside(g, r, () => {
+      for (const [x, y] of [
+        [-0.5, -0.45],
+        [0.45, -0.5],
+        [0.1, -0.7],
+      ])
+        dot(g, r * x!, r * y!, r * 0.08, 'rgba(88,28,135,0.45)');
+    });
+    eyes(g, r, s.facing, false, 0.05);
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.06;
+    g.beginPath();
+    g.ellipse(0, r * 0.42, r * 0.08, r * 0.06, 0, 0, Math.PI * 2);
+    g.stroke();
+    finish(g, r);
+  },
+  kangaroo(g, r, s) {
+    // Tall ears, swept back a little mid-leap.
+    const sweep = s.jump > 0 ? Math.sin(s.jump * Math.PI) * 0.35 : 0;
+    for (const sx of [-1, 1]) {
+      g.save();
+      g.translate(sx * r * 0.4, -r * 0.75);
+      g.rotate(sx * (0.25 + sweep));
+      icon(g, r, '#c2410c', () => g.ellipse(0, -r * 0.35, r * 0.17, r * 0.45, 0, 0, Math.PI * 2));
+      icon(g, r, '#fdba74', () => g.ellipse(0, -r * 0.32, r * 0.08, r * 0.3, 0, 0, Math.PI * 2), 0.03);
+      g.restore();
+    }
+    body(g, r, '#fed7aa', '#ea580c', '#7c2d12');
+    // The pouch, with a joey peeking out.
+    inside(g, r, () => {
+      g.fillStyle = '#fdba74';
+      g.beginPath();
+      g.ellipse(0, r * 0.62, r * 0.55, r * 0.42, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = 'rgba(124,45,18,0.6)';
+      g.lineWidth = r * 0.05;
+      g.beginPath();
+      g.ellipse(0, r * 0.42, r * 0.4, r * 0.1, 0, 0, Math.PI);
+      g.stroke();
+      dot(g, 0, r * 0.36, r * 0.13, '#ea580c');
+      dot(g, -r * 0.05, r * 0.33, r * 0.03, INK);
+      dot(g, r * 0.05, r * 0.33, r * 0.03, INK);
+    });
+    eyes(g, r, s.facing, false, -0.15);
     finish(g, r);
   },
 };

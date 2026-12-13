@@ -49,6 +49,9 @@ export type HitSrc =
   | 'iai'
   | 'punch'
   | 'wave'
+  | 'web'
+  | 'ink'
+  | 'stomp'
   | 'zap'
   | 'thorns'
   | 'shock'
@@ -130,6 +133,16 @@ export interface Fighter {
   waveAngle: number;
   /** Barrier: up until then. */
   barrierUntil: number;
+  /** Spider web: pinned to (webX, webY) until then. */
+  webUntil: number;
+  webX: number;
+  webY: number;
+  /** Octopus ink: cannot use its skill until then. */
+  silenceUntil: number;
+  /** Kangaroo: in the air until then, landing at (jumpX, jumpY). */
+  jumpUntil: number;
+  jumpX: number;
+  jumpY: number;
 }
 
 /** Sprout's trees: round obstacles every ball bounces off. */
@@ -161,7 +174,7 @@ export interface Meteor {
 }
 
 export interface Projectile {
-  kind: 'hook' | 'bolt' | 'bubble' | 'clone' | 'boomerang';
+  kind: 'hook' | 'bolt' | 'bubble' | 'clone' | 'boomerang' | 'web';
   owner: 0 | 1;
   x: number;
   y: number;
@@ -235,6 +248,11 @@ export type BattleEvent =
   | { kind: 'wave'; x: number; y: number; angle: number; side: 0 | 1; hit: boolean }
   | { kind: 'barrier'; side: 0 | 1 }
   | { kind: 'reflect'; x: number; y: number }
+  | { kind: 'web'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'web-snap'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'ink'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'jump'; side: 0 | 1 }
+  | { kind: 'stomp'; x: number; y: number; side: 0 | 1; hit: boolean }
   | { kind: 'dodge'; x: number; y: number; side: 0 | 1 }
   | { kind: 'sudden' }
   | { kind: 'ko'; side: 0 | 1; x: number; y: number };
@@ -266,7 +284,16 @@ const ABILITY_CD: Partial<Record<BallId, number>> = {
   rubber: 3.5,
   wave: 5.5,
   barrier: 4.5,
+  spider: 5,
+  octopus: 5,
+  kangaroo: 4.5,
 };
+
+/** Kangaroo: how long a leap takes, and how wide the stomp is. */
+export const JUMP_S = 0.8;
+const STOMP_R = 20;
+/** Spider: how far a pinned ball can stray from the web. */
+export const WEB_LEASH = 14;
 
 /** Energy wave: how long it charges, and how wide the wave is. */
 export const WAVE_CHARGE = 1;
@@ -345,6 +372,13 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
     chargeUntil: 0,
     waveAngle: 0,
     barrierUntil: 0,
+    webUntil: 0,
+    webX: 0,
+    webY: 0,
+    silenceUntil: 0,
+    jumpUntil: 0,
+    jumpX: 0,
+    jumpY: 0,
   };
 }
 
@@ -498,6 +532,12 @@ export class Battle {
     for (const me of this.f) this.ability(me, this.foeOf(me), dt);
     for (const me of this.f) this.move(me, dt);
     this.bounceTrees();
+    for (const me of this.f) this.leash(me);
+    // Growing (hatching, puffing) or being pulled by a web never pushes a ball out of the arena.
+    for (const me of this.f) {
+      me.x = Math.max(me.r, Math.min(ARENA.W - me.r, me.x));
+      me.y = Math.max(me.r, Math.min(ARENA.H - me.r, me.y));
+    }
     this.moveShots(dt);
     this.collide(a, b);
     for (const me of this.f) this.blades(me, this.foeOf(me), dt);
@@ -534,7 +574,15 @@ export class Battle {
   private shoot(me: Fighter, foe: Fighter, kind: Projectile['kind']) {
     const { nx, ny } = this.dirTo(me, foe);
     const speed =
-      kind === 'bolt' ? 140 : kind === 'hook' ? 130 : kind === 'clone' ? 75 : kind === 'boomerang' ? 95 : 30;
+      kind === 'bolt'
+        ? 140
+        : kind === 'hook' || kind === 'web'
+          ? 125
+          : kind === 'clone'
+            ? 75
+            : kind === 'boomerang'
+              ? 95
+              : 30;
     this.shots.push({
       kind,
       owner: me.side,
@@ -542,7 +590,16 @@ export class Battle {
       y: me.y + ny * me.r,
       vx: nx * speed,
       vy: ny * speed,
-      r: kind === 'clone' ? me.r * 0.85 : kind === 'bubble' ? 5 : kind === 'boomerang' ? 3.5 : 1.5,
+      r:
+        kind === 'clone'
+          ? me.r * 0.85
+          : kind === 'bubble'
+            ? 5
+            : kind === 'boomerang'
+              ? 3.5
+              : kind === 'web'
+                ? 2.5
+                : 1.5,
       until: this.t + (kind === 'bubble' ? 6 : kind === 'clone' ? 4 : kind === 'boomerang' ? 3 : 1.4),
       bounces: kind === 'bolt' ? 1 : kind === 'clone' || kind === 'bubble' || kind === 'boomerang' ? 99 : 0,
       hits: 0,
@@ -703,10 +760,34 @@ export class Battle {
       me.vx = -ex * me.speed;
       me.vy = -ey * me.speed;
     }
+    // Kangaroo lands: a stomp around the landing spot.
+    if (id === 'kangaroo' && me.jumpUntil > 0 && this.t >= me.jumpUntil) {
+      me.jumpUntil = 0;
+      me.x = me.jumpX;
+      me.y = me.jumpY;
+      const { nx, ny, d } = this.dirTo(me, foe);
+      const hit = d < STOMP_R + foe.r && this.t >= foe.barrierUntil;
+      this.events.push({ kind: 'stomp', x: me.x, y: me.y, side: me.side, hit });
+      if (hit) {
+        this.damage(foe, 12, me, { big: true, src: 'stomp' });
+        foe.vx += nx * 110;
+        foe.vy += ny * 110;
+        foe.dashUntil = 0;
+      }
+      const a = this.rng.range(0, Math.PI * 2);
+      me.vx = Math.cos(a) * me.speed;
+      me.vy = Math.sin(a) * me.speed;
+    }
+    // Spider web snaps when its time is up.
+    if (id === 'spider' && foe.webUntil > 0 && this.t >= foe.webUntil) {
+      foe.webUntil = 0;
+      this.events.push({ kind: 'web-snap', x: foe.x, y: foe.y, side: foe.side });
+      this.damage(foe, 8, me, { src: 'web' });
+    }
     // Slime: slowly grows back.
     if (id === 'slime' && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + 0.4 * dt);
     if (!(id in ABILITY_CD)) return;
-    if (this.held(me) || me.hideUntil > 0) return;
+    if (this.held(me) || me.hideUntil > 0 || this.t < me.silenceUntil) return;
     me.cd -= dt;
     if (me.cd > 0) return;
     me.cd = ABILITY_CD[id]!;
@@ -858,6 +939,30 @@ export class Battle {
         me.barrierUntil = this.t + 2.5;
         this.events.push({ kind: 'barrier', side: me.side });
         break;
+      case 'spider':
+        this.shoot(me, foe, 'web');
+        break;
+      case 'octopus':
+        if (d > 60 || this.t < foe.hideUntil || this.t < foe.phaseUntil) {
+          me.cd = 0.4; // too far: try again soon
+          break;
+        }
+        this.events.push({ kind: 'ink', x: foe.x, y: foe.y, side: foe.side });
+        foe.silenceUntil = this.t + 2.5;
+        this.damage(foe, 6, me, { src: 'ink' });
+        break;
+      case 'kangaroo': {
+        // Aim the landing where the enemy will be when it comes down.
+        me.jumpX = Math.max(me.r, Math.min(ARENA.W - me.r, foe.x + foe.vx * JUMP_S * 0.7));
+        me.jumpY = Math.max(me.r, Math.min(ARENA.H - me.r, foe.y + foe.vy * JUMP_S * 0.7));
+        me.jumpUntil = this.t + JUMP_S;
+        me.phaseUntil = me.jumpUntil;
+        me.vx = (me.jumpX - me.x) / JUMP_S;
+        me.vy = (me.jumpY - me.y) / JUMP_S;
+        me.dashUntil = me.jumpUntil; // keep the flight speed, no easing
+        this.events.push({ kind: 'jump', side: me.side });
+        break;
+      }
       case 'seer':
         if (me.foresight) break;
         me.foresight = true;
@@ -971,6 +1076,24 @@ export class Battle {
     if (h <= 0) return;
     me.hp += h;
     this.events.push({ kind: 'heal', x: me.x, y: me.y, amount: h, side: me.side });
+  }
+
+  /** A webbed ball cannot stray far from where the web caught it. */
+  private leash(me: Fighter) {
+    if (this.t >= me.webUntil) return;
+    const dx = me.x - me.webX;
+    const dy = me.y - me.webY;
+    const d = Math.hypot(dx, dy);
+    if (d <= WEB_LEASH) return;
+    const nx = dx / d;
+    const ny = dy / d;
+    me.x = me.webX + nx * WEB_LEASH;
+    me.y = me.webY + ny * WEB_LEASH;
+    const vn = me.vx * nx + me.vy * ny;
+    if (vn > 0) {
+      me.vx -= 2 * vn * nx;
+      me.vy -= 2 * vn * ny;
+    }
   }
 
   private move(me: Fighter, dt: number) {
@@ -1108,6 +1231,14 @@ export class Battle {
       if (this.t < foe.hideUntil) {
         foe.stored += 3;
         continue; // bounced off the turtle's shell
+      }
+      if (s.kind === 'web') {
+        foe.webUntil = this.t + 3;
+        foe.webX = foe.x;
+        foe.webY = foe.y;
+        foe.dashUntil = 0;
+        this.events.push({ kind: 'web', x: foe.x, y: foe.y, side: foe.side });
+        continue;
       }
       if (s.kind === 'hook') {
         this.damage(foe, 7.5, owner, { src: 'hook' });

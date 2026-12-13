@@ -3,8 +3,10 @@ import type { BallId } from './balls';
 import {
   ARENA,
   SUDDEN_S,
+  JUMP_S,
   WAVE_CHARGE,
   WAVE_HALF_WIDTH,
+  WEB_LEASH,
   type Battle,
   type BattleEvent,
   type Fighter,
@@ -1285,6 +1287,76 @@ export class ArenaView {
           });
           break;
         }
+        case 'web':
+          this.rings.push({ x: e.x, y: e.y, life: 0.4, max: 0.4, radius: 16, color: '#e5e7eb', width: 1.5 });
+          this.word(e.x, e.y - 18, 'ติดใย!', '#e5e7eb');
+          break;
+        case 'web-snap':
+          this.burst(e.x, e.y, 10, 60, { kind: 'spark', color: '#f3f4f6', size: 0.8, life: 0.35 });
+          this.word(e.x, e.y - 18, 'ผึง!', '#d1d5db');
+          break;
+        case 'ink': {
+          // A big inky splash that clings to the victim.
+          for (let i = 0; i < 14; i++) {
+            const a = rnd(0, Math.PI * 2);
+            this.p({
+              kind: 'smoke',
+              x: e.x,
+              y: e.y,
+              vx: Math.cos(a) * rnd(10, 45),
+              vy: Math.sin(a) * rnd(10, 45),
+              size: rnd(2.5, 4.5),
+              grow: 5,
+              color: 'rgba(30,10,50,0.75)',
+              life: rnd(0.6, 1.1),
+              drag: 3,
+            });
+          }
+          this.anime.push({
+            kind: 'impact',
+            x: e.x,
+            y: e.y,
+            life: 0.2,
+            max: 0.2,
+            seed: Math.random() * 1000,
+          });
+          this.word(e.x, e.y - 20, 'ปึ้ก! ใบ้!', '#c084fc');
+          break;
+        }
+        case 'jump': {
+          const f = b.f[e.side];
+          this.burst(f.x, f.y + f.r * 0.8, 8, 45, {
+            kind: 'smoke',
+            color: 'rgba(253,186,116,0.5)',
+            size: 2.4,
+            grow: 6,
+            life: 0.5,
+          });
+          this.word(f.x, f.y - 20, 'ฮึบ!', '#fdba74');
+          break;
+        }
+        case 'stomp':
+          this.rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, radius: 22, color: '#fdba74', width: 3 });
+          this.burst(e.x, e.y, 12, 70, {
+            kind: 'chip',
+            color: pick(['#a16207', '#78350f', '#fdba74']),
+            size: 1.5,
+            gravity: 140,
+            life: 0.6,
+          });
+          this.shake = Math.max(this.shake, 5);
+          if (e.hit) {
+            this.anime.push({
+              kind: 'impact',
+              x: e.x,
+              y: e.y,
+              life: 0.28,
+              max: 0.28,
+              seed: Math.random() * 1000,
+            });
+            this.word(e.x, e.y - 22, 'ตึ้ง!!', '#fb923c');
+          } else this.word(e.x, e.y - 22, 'ตุบ', '#fdba74');
+          break;
         case 'reflect':
           this.flash(e.x, e.y, 7, 'rgba(165,243,252,0.95)', 0.2);
           this.burst(e.x, e.y, 6, 60, { kind: 'spark', color: '#a5f3fc', size: 0.9, life: 0.3 });
@@ -1984,9 +2056,47 @@ export class ArenaView {
     g.restore();
   }
 
-  /** Barrier hex shields, and the energy wave's aim line while it charges. */
+  /** Barrier hex shields, the energy wave's aim line while it charges, webs and ink. */
   private drawShields(g: CanvasRenderingContext2D, b: Battle) {
     for (const f of b.f) {
+      if (b.t < f.webUntil) {
+        // Strands from the anchor to the pinned ball, and a little web at the anchor.
+        g.save();
+        g.strokeStyle = 'rgba(243,244,246,0.85)';
+        g.lineWidth = 0.5;
+        for (let i = -1; i <= 1; i++) {
+          g.beginPath();
+          g.moveTo(f.webX + i * 1.5, f.webY);
+          g.quadraticCurveTo((f.webX + f.x) / 2 + i * 2, (f.webY + f.y) / 2 + 3, f.x, f.y);
+          g.stroke();
+        }
+        g.strokeStyle = 'rgba(229,231,235,0.5)';
+        for (let k = 1; k <= 2; k++) {
+          g.beginPath();
+          g.arc(f.webX, f.webY, (WEB_LEASH * k) / 2.5, 0, Math.PI * 2);
+          g.stroke();
+        }
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          g.beginPath();
+          g.moveTo(f.webX, f.webY);
+          g.lineTo(f.webX + Math.cos(a) * WEB_LEASH * 0.85, f.webY + Math.sin(a) * WEB_LEASH * 0.85);
+          g.stroke();
+        }
+        g.restore();
+      }
+      if (b.t < f.silenceUntil) {
+        // Ink drips around a silenced ball.
+        g.save();
+        g.fillStyle = 'rgba(30,10,50,0.55)';
+        for (let i = 0; i < 5; i++) {
+          const a = this.time * 1.5 + i * 1.26;
+          g.beginPath();
+          g.arc(f.x + Math.cos(a) * f.r * 0.9, f.y + Math.sin(a) * f.r * 0.9, f.r * 0.35, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
       if (b.t < f.chargeUntil) {
         const k = 1 - (f.chargeUntil - b.t) / WAVE_CHARGE;
         g.save();
@@ -2556,6 +2666,7 @@ export class ArenaView {
       stance: f.stance,
       charging: f.chargeUntil > b.t ? 1 - (f.chargeUntil - b.t) / WAVE_CHARGE : 0,
       shielded: b.t < f.barrierUntil,
+      jump: f.jumpUntil > b.t ? 1 - (f.jumpUntil - b.t) / JUMP_S : 0,
     };
   }
 
@@ -2744,6 +2855,12 @@ export class ArenaView {
     g.beginPath();
     g.ellipse(1.2, r * 0.95, r * 0.85, r * 0.3, 0, 0, Math.PI * 2);
     g.fill();
+    // A kangaroo in mid-leap rises off its shadow and looms larger.
+    if (f.jumpUntil > t) {
+      const lift = Math.sin((1 - (f.jumpUntil - t) / JUMP_S) * Math.PI);
+      g.translate(0, -lift * 16);
+      g.scale(1 + lift * 0.45, 1 + lift * 0.45);
+    }
     // Team ring with HP.
     const pct = Math.max(0, f.hp / f.maxHp);
     g.strokeStyle = 'rgba(0,0,0,0.5)';

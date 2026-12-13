@@ -43,7 +43,9 @@ export type Sfx =
   | 'shunpo'
   | 'charge'
   | 'blast'
-  | 'shield';
+  | 'shield'
+  | 'splat'
+  | 'boing';
 
 let master: { c: AudioContext; out: AudioNode } | null = null;
 let noise: AudioBuffer | null = null;
@@ -361,6 +363,14 @@ const KIT: Record<Sfx, (c: AudioContext, out: AudioNode, power: number) => void>
     tone(c, out, { from: 120, to: 40, dur: 0.7, gain: 0.35 });
     tone(c, out, { type: 'sawtooth', from: 900, to: 200, dur: 0.6, gain: 0.07, lp: 2500 });
     hiss(c, out, { type: 'lowpass', freq: 3000, to: 400, dur: 0.8, gain: 0.35 });
+  },
+  splat(c, out) {
+    hiss(c, out, { type: 'lowpass', freq: 900, to: 300, dur: 0.25, gain: 0.35 });
+    tone(c, out, { from: 220, to: 90, dur: 0.18, gain: 0.15 });
+  },
+  boing(c, out) {
+    tone(c, out, { type: 'triangle', from: 180, to: 620, dur: 0.25, gain: 0.15 });
+    tone(c, out, { from: 360, to: 900, dur: 0.2, gain: 0.05, at: 0.03 });
   },
   shield(c, out) {
     tone(c, out, { type: 'triangle', from: 500, to: 1000, dur: 0.25, gain: 0.1 });

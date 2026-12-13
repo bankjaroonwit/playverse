@@ -55,7 +55,10 @@ export type BallId =
   | 'samurai'
   | 'rubber'
   | 'wave'
-  | 'barrier';
+  | 'barrier'
+  | 'spider'
+  | 'octopus'
+  | 'kangaroo';
 
 export type Role = 'attack' | 'tank' | 'magic' | 'ranged' | 'trick' | 'luck';
 
@@ -133,7 +136,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'ยิ่งชนยิ่งร้อน ชนครั้งต่อไปแรงขึ้น ครบ 5 ครั้งระเบิดเผ็ด ทะลุเปลือกได้',
       'Every hit heats it up and hits harder. The 5th hit explodes, straight through shells.',
     ],
-    { radius: 10.3, mass: 1, speed: 52, skill: 1 },
+    { radius: 10.3, mass: 1, speed: 52, skill: 0.93 },
   ),
   dagger: B(
     'dagger',
@@ -301,7 +304,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'ชนแล้วศัตรูช้าลง โดนครบ 2 ครั้งแข็งทั้งลูก 1.8 วินาที ชนตอนแข็งแรง {20}',
       'Hits slow the enemy. Two hits freeze it solid for 1.8 s, and hitting a frozen enemy deals {20}.',
     ],
-    { radius: 10.3, mass: 1, speed: 48, skill: 3.7 },
+    { radius: 10.3, mass: 1, speed: 48, skill: 4.2 },
   ),
   gacha: B(
     'gacha',
@@ -382,7 +385,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'ชนวนไหม้ครบทุก 5 วินาทีระเบิดตูม ศัตรูที่อยู่ใกล้โดน {17.5} ตัวเองเจ็บนิดหน่อย',
       'Every 5 s the fuse burns down and it blows up: {17.5} to a nearby enemy, a little to itself.',
     ],
-    { radius: 10.3, mass: 1.1, speed: 48, skill: 1 },
+    { radius: 10.3, mass: 1.1, speed: 48, skill: 1.08 },
   ),
   ghost: B(
     'ghost',
@@ -418,7 +421,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'ตัวเล็ก เร็ว ต่อยแล้วศัตรูติดพิษเสียเลือดต่อเนื่อง 3 วินาที',
       'Small and quick. Its sting poisons the enemy for 3 s of steady damage.',
     ],
-    { radius: 9.2, mass: 0.8, speed: 58, skill: 1 },
+    { radius: 9.2, mass: 0.8, speed: 58, skill: 0.95 },
   ),
   durian: B(
     'durian',
@@ -680,6 +683,42 @@ export const BALLS: Record<BallId, BallDef> = {
       'Every 4.5 s raises a hex barrier for 2.5 s: shots bounce back at their shooter, beams and meteors are blocked, and bumpers get flung away for {5}.',
     ],
     { radius: 10.3, mass: 1.1, speed: 46, skill: 1.9 },
+  ),
+  spider: B(
+    'spider',
+    '🕷️',
+    '#1f2937',
+    'trick',
+    ['ลูกแมงมุม', 'Spider Ball'],
+    [
+      'ทุก 5 วินาทียิงใยไปติดศัตรู ใยรั้งไว้กับจุดที่โดน หนีไปไหนไม่ได้ 3 วินาที พอใยขาดเจ็บ {8}',
+      'Every 5 s shoots a web that pins the enemy to the spot it hit for 3 s. When the web snaps it takes {8}.',
+    ],
+    { radius: 10.3, mass: 1, speed: 50, skill: 1.32 },
+  ),
+  octopus: B(
+    'octopus',
+    '🐙',
+    '#a855f7',
+    'trick',
+    ['ลูกปลาหมึก', 'Octopus Ball'],
+    [
+      'ทุก 5 วินาทีพ่นหมึกใส่ศัตรูที่อยู่ใกล้ เจ็บ {6} และใช้สกิลไม่ได้ 2.5 วินาที',
+      'Every 5 s sprays ink at a nearby enemy: {6} damage, and it cannot use its skill for 2.5 s.',
+    ],
+    { radius: 10.3, mass: 1, speed: 48, skill: 0.96 },
+  ),
+  kangaroo: B(
+    'kangaroo',
+    '🦘',
+    '#c2410c',
+    'attack',
+    ['ลูกจิงโจ้', 'Kangaroo Ball'],
+    [
+      'ทุก 4.5 วินาทีกระโดดลอยข้ามสนาม (ระหว่างลอยไม่มีอะไรโดน) แล้วกระทืบลงตรงที่ศัตรูอยู่ แรง {12}',
+      'Every 4.5 s leaps across the arena (nothing can touch it in the air) and stomps down where the enemy is, for {12}.',
+    ],
+    { radius: 10.3, mass: 1.1, speed: 48, skill: 0.64 },
   ),
 };
 
