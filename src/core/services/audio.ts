@@ -19,6 +19,11 @@ export type SoundName =
 
 export interface AudioService {
   play(name: SoundName): void;
+  /**
+   * Whether sound is switched on right now. Games that synthesize their own effects
+   * (on audioContext()) must check this so they respect the player's sound setting.
+   */
+  enabled?(): boolean;
 }
 
 interface Note {
@@ -147,5 +152,5 @@ export function playSound(name: SoundName): void {
 }
 
 export function createAudioService(isEnabled: () => boolean): AudioService {
-  return { play: (name) => isEnabled() && playSound(name) };
+  return { play: (name) => isEnabled() && playSound(name), enabled: isEnabled };
 }

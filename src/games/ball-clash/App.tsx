@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { GameAppProps } from '../_shared/react';
 import { useLatest } from '../_shared/hooks';
-import { BALLS, type BallId } from './balls';
+import { IDLE_LOOK, drawBallArt } from './art';
+import { BALLS, ROLES, type BallId } from './balls';
 import {
   CPU,
   SERIES_TO,
@@ -12,65 +13,113 @@ import {
   recordWin,
   type Bracket,
 } from './bracket';
-import { ArenaView, SIDE_COLORS, toArena } from './render';
-import { ARENA, Battle, CHEER_COOLDOWN, SUDDEN_S, type BattleEvent } from './sim';
+import { ArenaView, toArena, type AimState } from './render';
+import { sfx, type Sfx } from './sfx';
+import { SIDE_COLORS, SIDE_DARK, THEME } from './theme';
+import { ARENA, Battle, CHEER_COOLDOWN, HATCH_S, SUDDEN_S, type BattleEvent, type Fighter } from './sim';
 
 const T = {
   th: {
     round: (n: number) => `รอบที่ ${n}`,
-    series: (a: number, b: number) => `ชนะก่อน ${SERIES_TO} · ${a} – ${b}`,
+    firstTo: `ชนะก่อน ${SERIES_TO} ไฟต์`,
+    steps: ['เลือกลูก', 'เล็ง', 'สู้!'],
     pick: (name: string) => `${name} เลือกลูกบอล`,
+    pickHint: 'แตะการ์ดเพื่อดู แล้วกดยืนยัน',
+    confirm: (ball: string) => `เลือก ${ball}`,
     cpuPicking: 'คอมกำลังเลือก…',
     cpu: 'คอม',
-    hp: 'HP',
+    stats: { hp: 'พลังชีวิต', speed: 'ความเร็ว', power: 'แรงชน' },
     vs: 'VS',
-    cheer: 'แตะฝั่งตัวเองเพื่อดันลูก',
-    hotIn: (s: number) => `🔥 สนามร้อนใน ${s}`,
+    aimHint: 'ลากนิ้วในครึ่งสนามของคุณเพื่อเล็ง แล้วกดพร้อม',
+    ready: 'พร้อม!',
+    waiting: 'รอเพื่อน…',
+    autoIn: (s: number) => `ปล่อยเองใน ${s}`,
+    cheer: 'แตะครึ่งสนามของคุณเพื่อดันลูก',
+    hotIn: (s: number) => `🔥 สนามร้อนใน ${s} วิ`,
     hot: '🔥 สนามร้อน! เสียเลือดทุกวินาที',
     wins: (name: string) => `${name} ชนะ!`,
-    next: 'ต่อไป',
-    champion: (name: string) => `👑 ${name} แชมป์!`,
+    time: 'เวลา',
+    damage: 'ดาเมจที่ทำ',
+    next: 'ไฟต์ต่อไป',
+    champion: (name: string) => `${name} แชมป์!`,
     results: 'ดูอันดับ',
-    bye: (name: string) => `${name} ได้ผ่านรอบนี้ไปเลย (บาย)`,
-    upNext: (a: string, b: string) => `คู่ต่อไป: ${a} ปะทะ ${b}`,
+    bye: (name: string) => `${name} ได้บาย ผ่านรอบนี้ไปเลย`,
+    upNext: (a: string, b: string) => `${a} ปะทะ ${b}`,
     callUp: (foe: string, bottom: boolean) => `ไฟต์ต่อไปเจอ ${foe} · คุณอยู่ฝั่ง${bottom ? 'ล่าง' : 'บน'}ของจอ`,
+    status: {
+      frozen: '❄️ แข็ง',
+      stun: '💫 มึน',
+      hide: '🛡️ หลบในกระดอง',
+      trap: '🫧 ติดฟอง',
+      heat: (n: number) => `🔥 ร้อน ${n}/5`,
+      shell: '🥥 มีเปลือก',
+      lives: (n: number) => `❤️ เหลือ ${n} ชีวิต`,
+      egg: (s: number) => `🥚 ฟักใน ${s}`,
+      dino: '🦖 ไดโน!',
+    },
   },
   en: {
     round: (n: number) => `Round ${n}`,
-    series: (a: number, b: number) => `First to ${SERIES_TO} · ${a} – ${b}`,
-    pick: (name: string) => `${name}, pick your ball`,
+    firstTo: `First to ${SERIES_TO} wins`,
+    steps: ['Pick', 'Aim', 'Fight!'],
+    pick: (name: string) => `${name}, pick a ball`,
+    pickHint: 'Tap a card to look, then confirm',
+    confirm: (ball: string) => `Pick ${ball}`,
     cpuPicking: 'Computer is picking…',
     cpu: 'CPU',
-    hp: 'HP',
+    stats: { hp: 'HP', speed: 'Speed', power: 'Power' },
     vs: 'VS',
+    aimHint: 'Drag in your half to aim, then press Ready',
+    ready: 'Ready!',
+    waiting: 'Waiting…',
+    autoIn: (s: number) => `Auto launch in ${s}`,
     cheer: 'Tap your half to push your ball',
-    hotIn: (s: number) => `🔥 Arena heats up in ${s}`,
+    hotIn: (s: number) => `🔥 Arena heats up in ${s}s`,
     hot: '🔥 Hot arena! Losing HP every second',
     wins: (name: string) => `${name} wins!`,
-    next: 'Next',
-    champion: (name: string) => `👑 ${name} is the champion!`,
+    time: 'Time',
+    damage: 'Damage dealt',
+    next: 'Next fight',
+    champion: (name: string) => `${name} is the champion!`,
     results: 'See rankings',
     bye: (name: string) => `${name} gets a bye this round`,
-    upNext: (a: string, b: string) => `Up next: ${a} vs ${b}`,
+    upNext: (a: string, b: string) => `${a} vs ${b}`,
     callUp: (foe: string, bottom: boolean) =>
       `Next fight: against ${foe} · you take the ${bottom ? 'bottom' : 'top'} half`,
+    status: {
+      frozen: '❄️ Frozen',
+      stun: '💫 Stunned',
+      hide: '🛡️ In shell',
+      trap: '🫧 Bubbled',
+      heat: (n: number) => `🔥 Heat ${n}/5`,
+      shell: '🥥 Shell up',
+      lives: (n: number) => `❤️ ${n} lives left`,
+      egg: (s: number) => `🥚 Hatches in ${s}`,
+      dino: '🦖 Dino!',
+    },
   },
 } as const;
+type Text = (typeof T)[keyof typeof T];
 
-const INK = '#1f1a3a';
-const VS_MS = 1900;
+const INK = THEME.ink;
+const VS_MS = 1800;
 const KO_DELAY_MS = 1400;
 const CPU_PICK_MS = 900;
+const AIM_LIMIT_MS = 15000;
+const COUNTDOWN_MS = 2400;
 
 const CSS = `
-@keyframes bc-pop { 0% { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.07); opacity: 1 } 100% { transform: none } }
-@keyframes bc-in-l { 0% { transform: translateX(-120%) rotate(-200deg) } 70% { transform: translateX(8%) rotate(10deg) } 100% { transform: none } }
-@keyframes bc-in-r { 0% { transform: translateX(120%) rotate(200deg) } 70% { transform: translateX(-8%) rotate(-10deg) } 100% { transform: none } }
+@keyframes bc-pop { 0% { transform: scale(.6); opacity: 0 } 70% { transform: scale(1.06); opacity: 1 } 100% { transform: none } }
+@keyframes bc-up { 0% { transform: translateY(18px); opacity: 0 } 100% { transform: none; opacity: 1 } }
+@keyframes bc-in-l { 0% { transform: translateX(-130%) rotate(-240deg) } 70% { transform: translateX(6%) rotate(12deg) } 100% { transform: none } }
+@keyframes bc-in-r { 0% { transform: translateX(130%) rotate(240deg) } 70% { transform: translateX(-6%) rotate(-12deg) } 100% { transform: none } }
 @keyframes bc-vs { 0%, 35% { transform: scale(0) rotate(-20deg) } 60% { transform: scale(1.4) rotate(6deg) } 100% { transform: scale(1) } }
 @keyframes bc-float { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
-@keyframes bc-glow { 0%, 100% { box-shadow: 0 0 0 0 #ffd23f00 } 50% { box-shadow: 0 0 22px 4px #ffd23f88 } }
-.bc-card { transition: transform .12s ease; -webkit-tap-highlight-color: transparent; }
-.bc-card:active { transform: scale(.96); }
+@keyframes bc-count { 0% { transform: scale(2.2); opacity: 0 } 25% { transform: scale(1); opacity: 1 } 100% { transform: scale(.85); opacity: 0 } }
+@keyframes bc-glow { 0%, 100% { box-shadow: 0 0 0 0 #ffd23f00 } 50% { box-shadow: 0 0 26px 6px #ffd23f88 } }
+@keyframes bc-pulse { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.05) } }
+.bc-press { transition: transform .12s ease, box-shadow .12s ease; -webkit-tap-highlight-color: transparent; }
+.bc-press:active:not(:disabled) { transform: translateY(2px) scale(.98); }
 `;
 
 type Stage =
@@ -82,13 +131,17 @@ type Stage =
       picks: [BallId | null, BallId | null];
     }
   | { kind: 'vs'; match: [string, string]; picks: [BallId, BallId] }
+  | { kind: 'aim'; match: [string, string]; picks: [BallId, BallId] }
   | { kind: 'fight'; match: [string, string]; picks: [BallId, BallId] }
   | { kind: 'ko'; match: [string, string]; picks: [BallId, BallId]; winner: 0 | 1 }
   | { kind: 'done'; champion: string };
 
+const STEP_OF: Partial<Record<Stage['kind'], number>> = { draft: 0, vs: 0, aim: 1, fight: 2, ko: 2 };
+
 export function BallClash({ ctx, life }: GameAppProps) {
   const t = T[ctx.locale];
   const running = life.phase === 'running';
+  const started = life.phase !== 'ready';
 
   const [bracket, setBracket] = useState<Bracket>(() =>
     newBracket(
@@ -97,13 +150,19 @@ export function BallClash({ ctx, life }: GameAppProps) {
     ),
   );
   const [stage, setStage] = useState<Stage>(() => openMatch(nextMatch(bracket)!, bracket));
+  const [focus, setFocus] = useState<BallId | null>(null);
+  const [aim, setAim] = useState<AimState>({ angles: [-Math.PI / 2, Math.PI / 2], ready: [false, false] });
+  const [aimStart, setAimStart] = useState(0);
+  const [launchAt, setLaunchAt] = useState<number | null>(null);
   const [fights, setFights] = useState(0);
   const [, setTick] = useState(0);
   const battle = useRef<Battle | null>(null);
   const view = useRef<ArenaView | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const aimRef = useRef(aim);
+  /** Set the moment both are ready, so a second Ready in the same tick can't restart it. */
+  const launchRef = useRef<number | null>(null);
   const koScheduled = useRef(false);
-  const lastSound = useRef(0);
 
   /** Knockouts call the next pair to the screen first; series go straight to the draft. */
   function openMatch(match: [string, string], b: Bracket, prev: string[] = []): Stage {
@@ -117,10 +176,10 @@ export function BallClash({ ctx, life }: GameAppProps) {
 
   const nameOf = (id: string) => (id === CPU ? t.cpu : (ctx.players.find((p) => p.id === id)?.name ?? '?'));
   const colorOf = (id: string, side: 0 | 1) =>
-    id === CPU ? '#8a8fa8' : (ctx.players.find((p) => p.id === id)?.color.hex ?? SIDE_COLORS[side]);
+    id === CPU ? '#9aa0bd' : (ctx.players.find((p) => p.id === id)?.color.hex ?? SIDE_COLORS[side]);
+  const isCpu = (s: Stage, side: 0 | 1) => 'match' in s && s.match[side] === CPU;
 
   // --- call the next pair to the screen (knockout) ---
-  const started = life.phase !== 'ready';
   useEffect(() => {
     if (stage.kind !== 'callup' || !started) return;
     let alive = true;
@@ -142,78 +201,210 @@ export function BallClash({ ctx, life }: GameAppProps) {
   }, [stage, started]);
 
   // --- draft ---
+  const draftSide: 0 | 1 | null = stage.kind === 'draft' ? (stage.picks[0] ? 1 : 0) : null;
+
   const pick = (side: 0 | 1, ball: BallId) => {
     if (stage.kind !== 'draft' || stage.picks[side] || !running) return;
     const picks: [BallId | null, BallId | null] = [...stage.picks];
     picks[side] = ball;
-    ctx.audio.play('click');
+    setFocus(null);
+    play('select');
     ctx.haptics.vibrate('light');
-    if (picks[0] && picks[1]) {
-      setStage({ kind: 'vs', match: stage.match, picks: [picks[0], picks[1]] });
-    } else setStage({ ...stage, picks });
+    if (picks[0] && picks[1]) setStage({ kind: 'vs', match: stage.match, picks: [picks[0], picks[1]] });
+    else setStage({ ...stage, picks });
   };
   const pickRef = useLatest(pick);
-  const draftSide: 0 | 1 | null = stage.kind === 'draft' ? (stage.picks[0] ? 1 : 0) : null;
 
   // The computer picks on its own after a short "thinking" pause.
   useEffect(() => {
-    if (!running || stage.kind !== 'draft' || draftSide === null) return;
-    if (stage.match[draftSide] !== CPU) return;
+    if (!running || stage.kind !== 'draft' || draftSide === null || !isCpu(stage, draftSide)) return;
     return ctx.timer.after(CPU_PICK_MS, () =>
       pickRef.current(draftSide, ctx.rng.pick(stage.options[draftSide])),
     );
   }, [running, stage, draftSide, ctx, pickRef]);
 
-  // --- vs intro → fight ---
+  // --- vs intro → aim ---
   useEffect(() => {
     if (!running || stage.kind !== 'vs') return;
-    return ctx.timer.after(VS_MS, () => {
-      battle.current = new Battle(stage.picks[0], stage.picks[1], ctx.rng);
+    sfx(ctx.audio, 'whoosh-in');
+    const slam = ctx.timer.after(500, () => sfx(ctx.audio, 'impact', 1));
+    const toAim = ctx.timer.after(VS_MS, () => {
+      const b = new Battle(stage.picks[0], stage.picks[1], ctx.rng);
+      battle.current = b;
       view.current = new ArenaView();
       koScheduled.current = false;
-      ctx.audio.play('go');
-      setStage({ kind: 'fight', match: stage.match, picks: stage.picks });
+      const toward = (side: 0 | 1) => {
+        const me = b.f[side];
+        const foe = b.f[side === 0 ? 1 : 0];
+        return Math.atan2(foe.y - me.y, foe.x - me.x);
+      };
+      const next: AimState = {
+        angles: [isCpu(stage, 0) ? b.autoAim(0) : toward(0), isCpu(stage, 1) ? b.autoAim(1) : toward(1)],
+        ready: [isCpu(stage, 0), isCpu(stage, 1)],
+      };
+      aimRef.current = next;
+      launchRef.current = null;
+      setAim(next);
+      setAimStart(ctx.timer.now());
+      setLaunchAt(null);
+      setStage({ kind: 'aim', match: stage.match, picks: stage.picks });
     });
+    return () => {
+      slam();
+      toAim();
+    };
   }, [running, stage, ctx]);
 
+  const updateAim = (next: AimState) => {
+    aimRef.current = next;
+    setAim(next);
+    if (next.ready[0] && next.ready[1] && launchRef.current === null) {
+      launchRef.current = ctx.timer.now() + COUNTDOWN_MS;
+      setLaunchAt(launchRef.current);
+      play('beep');
+      ctx.timer.after(800, () => play('beep'));
+      ctx.timer.after(1600, () => play('beep'));
+    }
+  };
+  const setReady = (side: 0 | 1) => {
+    // Read the latest aim (both players may tap Ready in the same instant).
+    const cur = aimRef.current;
+    if (stage.kind !== 'aim' || cur.ready[side] || !running) return;
+    const ready: [boolean, boolean] = [...cur.ready];
+    ready[side] = true;
+    play('select');
+    ctx.haptics.vibrate('light');
+    updateAim({ ...cur, ready });
+  };
+  const updateAimRef = useLatest(updateAim);
+
+  // Aiming has a time limit; then the countdown, then launch.
+  useEffect(() => {
+    if (!running || stage.kind !== 'aim') return;
+    if (launchAt === null) {
+      return ctx.timer.after(Math.max(0, AIM_LIMIT_MS - (ctx.timer.now() - aimStart)), () =>
+        updateAimRef.current({ ...aimRef.current, ready: [true, true] }),
+      );
+    }
+    return ctx.timer.after(Math.max(0, launchAt - ctx.timer.now()), () => {
+      battle.current?.launch(aimRef.current.angles[0], aimRef.current.angles[1]);
+      sfx(ctx.audio, 'go');
+      ctx.haptics.vibrate('medium');
+      setStage({ kind: 'fight', match: stage.match, picks: stage.picks });
+    });
+  }, [running, stage, launchAt, aimStart, ctx, updateAimRef]);
+
+  const play = (name: Sfx, power?: number) => sfx(ctx.audio, name, power);
   const sounds = (events: readonly BattleEvent[]) => {
-    const now = ctx.timer.now();
     for (const e of events) {
-      if (e.kind === 'explode' || e.kind === 'shockwave' || e.kind === 'crit' || e.kind === 'shell-break') {
-        ctx.audio.play('bang');
-        ctx.haptics.vibrate('medium');
-      } else if (e.kind === 'ko') ctx.audio.play('win');
-      else if (e.kind === 'sudden') ctx.audio.play('countdown');
-      else if (
-        (e.kind === 'bump' || e.kind === 'yank' || e.kind === 'freeze') &&
-        now - lastSound.current > 90
-      ) {
-        lastSound.current = now;
-        ctx.audio.play(e.kind === 'bump' ? 'tap' : 'click');
+      switch (e.kind) {
+        case 'bump':
+          play('impact', Math.min(1, e.power / 110));
+          break;
+        case 'hit':
+          if (e.src === 'blade' || (e.src === 'bump' && e.by === 'cat')) play('shing');
+          else if (e.src === 'hook') play('zip');
+          else if (e.src === 'bubble' || e.src === 'clone') play('pop');
+          else if (e.src === 'slam') {
+            play('impact', 1);
+            play('crack');
+          } else if (e.src === 'bump' && e.by === 'brick') play('impact', 1);
+          if (e.big) ctx.haptics.vibrate('medium');
+          break;
+        case 'crit':
+          play('crit');
+          break;
+        case 'wall':
+          if (e.power > 55) play('wall', Math.min(1, e.power / 150));
+          break;
+        case 'explode':
+          play('explode');
+          ctx.haptics.vibrate('medium');
+          break;
+        case 'heal':
+          if (battle.current?.f[e.side].def.id !== 'mosquito') play('heal');
+          break;
+        case 'shell-break':
+          play('crack');
+          break;
+        case 'hide':
+        case 'trap':
+          play('pop');
+          break;
+        case 'shockwave':
+          play('shockwave');
+          break;
+        case 'dash':
+        case 'yank':
+          play(e.kind === 'dash' ? 'whoosh' : 'zip');
+          break;
+        case 'stun':
+          play('impact', 0.7);
+          break;
+        case 'freeze':
+          play('freeze');
+          break;
+        case 'math':
+          play('select');
+          break;
+        case 'cast':
+          play(
+            e.what === 'hook'
+              ? 'zip'
+              : e.what === 'bolt'
+                ? 'twang'
+                : e.what === 'bubble'
+                  ? 'pop'
+                  : 'whoosh-in',
+          );
+          break;
+        case 'gacha':
+          play('gacha');
+          break;
+        case 'hatch':
+          play('roar');
+          ctx.haptics.vibrate('medium');
+          break;
+        case 'revive':
+          play('revive');
+          break;
+        case 'cheer':
+          play('cheer');
+          break;
+        case 'sudden':
+          play('alarm');
+          break;
+        case 'ko':
+          play('ko');
+          ctx.haptics.vibrate('heavy');
+          break;
+        default:
+          break;
       }
     }
   };
   const soundsRef = useLatest(sounds);
 
-  // --- the fight: physics, effects and drawing every frame ---
+  // --- physics, effects and drawing every frame (aiming and fighting) ---
   useEffect(() => {
-    if (!running || stage.kind !== 'fight') return;
+    if (!running || (stage.kind !== 'fight' && stage.kind !== 'aim')) return;
     const solo = stage.match.includes(CPU);
-    let cpuCheerIn = 1.5;
+    let cpuCheerIn = 2;
     return ctx.onFrame((dt) => {
       const b = battle.current;
       const v = view.current;
       if (!b || !v) return;
-      if (solo && !b.over) {
+      if (solo && b.launched && !b.over) {
         cpuCheerIn -= dt / 1000;
         if (cpuCheerIn <= 0) {
           const cpuSide = stage.match[0] === CPU ? 0 : 1;
           const foe = b.f[cpuSide === 0 ? 1 : 0];
           b.cheer(cpuSide, foe.x + ctx.rng.range(-15, 15), foe.y + ctx.rng.range(-15, 15));
-          cpuCheerIn = ctx.rng.range(1.4, 3);
+          cpuCheerIn = ctx.rng.range(1.6, 3.2);
         }
       }
-      b.update(dt);
+      // Hit-stop and the knockout slow-motion come from the view.
+      b.update(dt * v.timeScale());
       const events = b.drain();
       v.feed(events, b);
       soundsRef.current(events);
@@ -227,7 +418,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
         if (canvas.width !== Math.round(w * dpr)) canvas.width = Math.round(w * dpr);
         if (canvas.height !== Math.round(h * dpr)) canvas.height = Math.round(h * dpr);
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        v.draw(g, w, h, b);
+        v.draw(g, w, h, b, b.launched ? null : aimRef.current);
       }
       setTick((n) => n + 1);
       if (b.over && !koScheduled.current) {
@@ -240,14 +431,27 @@ export function BallClash({ ctx, life }: GameAppProps) {
     });
   }, [running, stage, ctx, soundsRef]);
 
-  const onArenaDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const b = battle.current;
-    if (!running || stage.kind !== 'fight' || !b) return;
+  const arenaPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    const p = toArena(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+    return toArena(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
+  };
+  const onArenaPointer = (e: React.PointerEvent<HTMLCanvasElement>, down: boolean) => {
+    const b = battle.current;
+    if (!running || !b) return;
+    if (!down && e.buttons === 0) return;
+    const p = arenaPoint(e);
     const side: 0 | 1 = p.y > ARENA.H / 2 ? 0 : 1;
-    if (stage.match[side] === CPU) return;
-    if (b.cheer(side, p.x, p.y)) ctx.haptics.vibrate('light');
+    if (isCpu(stage, side)) return;
+    if (stage.kind === 'aim') {
+      const cur = aimRef.current;
+      if (cur.ready[side] || launchAt !== null) return;
+      const me = b.f[side];
+      const angles: [number, number] = [...cur.angles];
+      angles[side] = Math.atan2(p.y - me.y, p.x - me.x);
+      updateAim({ ...cur, angles });
+    } else if (stage.kind === 'fight' && down) {
+      if (b.cheer(side, p.x, p.y)) ctx.haptics.vibrate('light');
+    }
   };
 
   const advance = () => {
@@ -258,17 +462,19 @@ export function BallClash({ ctx, life }: GameAppProps) {
     setBracket(next);
     setFights(fights + 1);
     const m = nextMatch(next);
-    ctx.audio.play('click');
+    play('select');
     setStage(m ? openMatch(m, next, stage.match) : { kind: 'done', champion: next.champion! });
   };
 
   const finish = () => ctx.finish(bracketResult(bracket, { fights }));
 
   // ---------- rendering ----------
-  const header =
+  const b = battle.current;
+  const step = STEP_OF[stage.kind];
+  const seriesScore =
     bracket.kind === 'series'
-      ? t.series(bracket.wins[bracket.alive[0]!] ?? 0, bracket.wins[bracket.alive[1]!] ?? 0)
-      : t.round(bracket.round);
+      ? ([bracket.wins[bracket.alive[0]!] ?? 0, bracket.wins[bracket.alive[1]!] ?? 0] as const)
+      : null;
 
   return (
     <div
@@ -277,339 +483,491 @@ export function BallClash({ ctx, life }: GameAppProps) {
         inset: 0,
         display: 'flex',
         flexDirection: 'column',
-        padding: '48px 10px 10px',
+        gap: 8,
+        padding: '46px 10px 10px',
         boxSizing: 'border-box',
-        background: 'radial-gradient(120% 70% at 50% 0%, #2b2f6b 0%, #14163a 70%)',
+        background: `radial-gradient(120% 60% at 50% 0%, ${THEME.bgTop} 0%, ${THEME.bgBottom} 75%)`,
         color: '#fff',
-        fontFamily: 'Kanit, sans-serif',
+        fontFamily: THEME.font,
         overflow: 'hidden',
       }}
     >
       <style>{CSS}</style>
 
-      {stage.kind === 'callup' && (
-        <div style={{ flex: 1, display: 'grid', placeItems: 'center', textAlign: 'center' }}>
-          <div>
-            <div style={{ opacity: 0.7, fontSize: 14 }}>{header}</div>
-            <div style={{ fontFamily: 'Mitr, Kanit, sans-serif', fontSize: 24 }}>
-              {t.upNext(nameOf(stage.match[0]), nameOf(stage.match[1]))}
-            </div>
+      {/* Header: where we are in the bracket, and the step of this fight. */}
+      {step !== undefined && 'match' in stage && (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <div
+            style={{
+              fontSize: 12,
+              opacity: 0.85,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              minWidth: 0,
+            }}
+          >
+            {bracket.kind === 'series' && seriesScore ? (
+              <span>
+                {t.firstTo} · {nameOf(bracket.alive[0]!)}{' '}
+                <b>
+                  {seriesScore[0]} – {seriesScore[1]}
+                </b>{' '}
+                {nameOf(bracket.alive[1]!)}
+              </span>
+            ) : (
+              t.round(bracket.round)
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            {t.steps.map((label, i) => (
+              <span
+                key={label}
+                style={{
+                  fontSize: 11,
+                  padding: '2px 8px',
+                  borderRadius: 999,
+                  whiteSpace: 'nowrap',
+                  background: i === step ? THEME.gold : i < step ? '#ffffff33' : '#ffffff14',
+                  color: i === step ? INK : '#fff',
+                  fontWeight: i === step ? 700 : 400,
+                }}
+              >
+                {label}
+              </span>
+            ))}
           </div>
         </div>
       )}
 
+      {stage.kind === 'callup' && (
+        <Center>
+          <div style={{ fontSize: 14, opacity: 0.7 }}>{t.round(bracket.round)}</div>
+          <div style={{ fontFamily: THEME.font, fontSize: 26 }}>
+            {t.upNext(nameOf(stage.match[0]), nameOf(stage.match[1]))}
+          </div>
+        </Center>
+      )}
+
       {stage.kind === 'draft' && draftSide !== null && (
         <Draft
-          header={header}
-          title={stage.match[draftSide] === CPU ? t.cpuPicking : t.pick(nameOf(stage.match[draftSide]))}
+          t={t}
+          locale={ctx.locale}
+          title={isCpu(stage, draftSide) ? t.cpuPicking : t.pick(nameOf(stage.match[draftSide]))}
           color={colorOf(stage.match[draftSide], draftSide)}
           options={stage.options[draftSide]}
-          locale={ctx.locale}
-          disabled={stage.match[draftSide] === CPU}
-          onPick={(b) => pick(draftSide, b)}
-          bye={bracket.kind === 'knockout' && bracket.bye ? t.bye(nameOf(bracket.bye)) : null}
-          already={
-            stage.picks[0] ? (
-              <span>
-                {nameOf(stage.match[0])}: {BALLS[stage.picks[0]].emoji}{' '}
-                {BALLS[stage.picks[0]].name[ctx.locale]}
-              </span>
-            ) : null
+          cpu={isCpu(stage, draftSide)}
+          focus={focus && stage.options[draftSide].includes(focus) ? focus : null}
+          onFocus={setFocus}
+          onPick={(id) => pick(draftSide, id)}
+          note={
+            <>
+              {stage.picks[0] && (
+                <span>
+                  {nameOf(stage.match[0])}: <b>{BALLS[stage.picks[0]].name[ctx.locale]}</b>
+                </span>
+              )}
+              {bracket.kind === 'knockout' && bracket.bye && <span> · {t.bye(nameOf(bracket.bye))}</span>}
+            </>
           }
         />
       )}
 
       {stage.kind === 'vs' && (
-        <div style={{ flex: 1, display: 'grid', placeItems: 'center' }}>
-          <div style={{ display: 'grid', gap: 14, justifyItems: 'center', width: '100%' }}>
-            <div style={{ opacity: 0.7, fontSize: 14 }}>{header}</div>
-            <VsBall
-              id={stage.picks[1]}
-              name={nameOf(stage.match[1])}
-              color={colorOf(stage.match[1], 1)}
-              locale={ctx.locale}
-              anim="bc-in-r"
-            />
-            <div
-              style={{
-                fontFamily: 'Mitr, Kanit, sans-serif',
-                fontSize: 54,
-                color: '#ffd23f',
-                textShadow: `0 4px 0 ${INK}, 0 0 24px #ffd23f99`,
-                animation: 'bc-vs .9s ease-out both',
-              }}
-            >
-              {t.vs}
-            </div>
-            <VsBall
-              id={stage.picks[0]}
-              name={nameOf(stage.match[0])}
-              color={colorOf(stage.match[0], 0)}
-              locale={ctx.locale}
-              anim="bc-in-l"
-            />
+        <Center>
+          <VsBall
+            id={stage.picks[1]}
+            name={nameOf(stage.match[1])}
+            color={SIDE_COLORS[1]}
+            locale={ctx.locale}
+            anim="bc-in-r"
+          />
+          <div
+            style={{
+              fontFamily: THEME.font,
+              fontSize: 58,
+              lineHeight: 1,
+              color: THEME.gold,
+              textShadow: `0 4px 0 ${INK}, 0 0 26px #ffd23f99`,
+              animation: 'bc-vs .9s ease-out both',
+              margin: '10px 0',
+            }}
+          >
+            {t.vs}
           </div>
-        </div>
+          <VsBall
+            id={stage.picks[0]}
+            name={nameOf(stage.match[0])}
+            color={SIDE_COLORS[0]}
+            locale={ctx.locale}
+            anim="bc-in-l"
+          />
+        </Center>
       )}
 
-      {(stage.kind === 'fight' || stage.kind === 'ko') && battle.current && (
+      {(stage.kind === 'aim' || stage.kind === 'fight' || stage.kind === 'ko') && b && (
         <>
           <FighterBar
+            t={t}
+            f={b.f[1]}
+            b={b}
+            trail={view.current?.trail[1] ?? b.f[1].hp}
             name={nameOf(stage.match[1])}
-            color={colorOf(stage.match[1], 1)}
-            ball={stage.picks[1]}
-            hp={battle.current.f[1].hp}
-            ready={battle.current.t >= battle.current.f[1].cheerReadyAt}
-            cpu={stage.match[1] === CPU}
+            cpu={isCpu(stage, 1)}
+            aiming={stage.kind === 'aim'}
+            ready={aim.ready[1]}
+            onReady={() => setReady(1)}
+            flip
           />
-          <div style={{ flex: 1, minHeight: 0, position: 'relative', margin: '6px 0' }}>
+          <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
             <canvas
               ref={canvasRef}
-              onPointerDown={onArenaDown}
+              onPointerDown={(e) => onArenaPointer(e, true)}
+              onPointerMove={(e) => onArenaPointer(e, false)}
               style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', touchAction: 'none' }}
             />
-            <div
-              style={{
-                position: 'absolute',
-                left: 0,
-                right: 0,
-                top: '50%',
-                transform: 'translateY(-50%)',
-                textAlign: 'center',
-                pointerEvents: 'none',
-                fontSize: 12,
-                opacity: 0.85,
-                textShadow: '0 1px 3px #000',
-              }}
-            >
-              {battle.current.t >= SUDDEN_S
-                ? t.hot
-                : SUDDEN_S - battle.current.t < 10
-                  ? t.hotIn(Math.ceil(SUDDEN_S - battle.current.t))
-                  : battle.current.t < 4
-                    ? t.cheer
-                    : ''}
-            </div>
-            {stage.kind === 'ko' && (
+            <Banner>
+              {stage.kind === 'aim'
+                ? launchAt === null
+                  ? `${t.aimHint} · ${t.autoIn(Math.max(0, Math.ceil((AIM_LIMIT_MS - (ctx.timer.now() - aimStart)) / 1000)))}`
+                  : null
+                : b.t >= SUDDEN_S
+                  ? t.hot
+                  : SUDDEN_S - b.t < 10
+                    ? t.hotIn(Math.ceil(SUDDEN_S - b.t))
+                    : b.t < 4
+                      ? t.cheer
+                      : null}
+            </Banner>
+            {stage.kind === 'aim' && launchAt !== null && (
               <div
-                onClick={advance}
                 style={{
                   position: 'absolute',
                   inset: 0,
                   display: 'grid',
                   placeItems: 'center',
-                  background: 'rgba(10,8,30,0.55)',
-                  cursor: 'pointer',
+                  pointerEvents: 'none',
                 }}
               >
                 <div
+                  key={Math.ceil((launchAt - ctx.timer.now()) / 800)}
                   style={{
-                    background: '#fff',
-                    color: INK,
-                    borderRadius: 24,
-                    border: `3px solid ${INK}`,
-                    boxShadow: `0 6px 0 ${INK}`,
-                    padding: '16px 26px',
-                    textAlign: 'center',
-                    animation: 'bc-pop .45s cubic-bezier(.3,1.5,.5,1) both',
-                    minWidth: 220,
+                    fontFamily: THEME.font,
+                    fontSize: 84,
+                    color: THEME.gold,
+                    textShadow: `0 5px 0 ${INK}`,
+                    animation: 'bc-count .8s ease-out both',
                   }}
                 >
-                  <div
-                    style={{ fontSize: 56, lineHeight: 1, animation: 'bc-float 1.2s ease-in-out infinite' }}
-                  >
-                    {BALLS[stage.picks[stage.winner]].emoji}
-                  </div>
-                  <div style={{ fontFamily: 'Mitr, Kanit, sans-serif', fontSize: 26, marginTop: 6 }}>
-                    {t.wins(nameOf(stage.match[stage.winner]))}
-                  </div>
-                  <div style={{ fontSize: 14, opacity: 0.7 }}>
-                    {BALLS[stage.picks[stage.winner]].name[ctx.locale]} ·{' '}
-                    {Math.ceil(battle.current.f[stage.winner].hp)} {t.hp}
-                  </div>
-                  <button
-                    className="bc-card"
-                    style={{
-                      marginTop: 12,
-                      padding: '10px 28px',
-                      borderRadius: 16,
-                      border: `2.5px solid ${INK}`,
-                      background: 'linear-gradient(135deg, #ff6fa5, #7c5cff)',
-                      color: '#fff',
-                      fontFamily: 'Mitr, Kanit, sans-serif',
-                      fontSize: 18,
-                      boxShadow: `0 4px 0 ${INK}`,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {t.next} ›
-                  </button>
+                  {Math.max(1, Math.ceil((launchAt - ctx.timer.now()) / 800))}
                 </div>
               </div>
             )}
+            {stage.kind === 'ko' && (
+              <KoCard
+                t={t}
+                locale={ctx.locale}
+                b={b}
+                winner={stage.winner}
+                names={[nameOf(stage.match[0]), nameOf(stage.match[1])]}
+                series={seriesScore}
+                onNext={advance}
+              />
+            )}
           </div>
           <FighterBar
+            t={t}
+            f={b.f[0]}
+            b={b}
+            trail={view.current?.trail[0] ?? b.f[0].hp}
             name={nameOf(stage.match[0])}
-            color={colorOf(stage.match[0], 0)}
-            ball={stage.picks[0]}
-            hp={battle.current.f[0].hp}
-            ready={battle.current.t >= battle.current.f[0].cheerReadyAt}
-            cpu={stage.match[0] === CPU}
+            cpu={isCpu(stage, 0)}
+            aiming={stage.kind === 'aim'}
+            ready={aim.ready[0]}
+            onReady={() => setReady(0)}
           />
         </>
       )}
 
       {stage.kind === 'done' && (
-        <div style={{ flex: 1, display: 'grid', placeItems: 'center' }}>
+        <Center>
           <div
             style={{
-              background: '#fff',
-              color: INK,
-              borderRadius: 26,
-              border: `3px solid ${INK}`,
-              boxShadow: `0 6px 0 ${INK}`,
+              ...card,
               padding: '22px 28px',
-              textAlign: 'center',
               animation: 'bc-pop .5s cubic-bezier(.3,1.5,.5,1) both, bc-glow 1.6s ease-in-out infinite .5s',
             }}
           >
-            <div style={{ fontSize: 60, lineHeight: 1 }}>🏆</div>
-            <div style={{ fontFamily: 'Mitr, Kanit, sans-serif', fontSize: 26, marginTop: 8 }}>
+            <div style={{ fontSize: 64, lineHeight: 1 }}>🏆</div>
+            <div style={{ fontFamily: THEME.font, fontSize: 26, marginTop: 8 }}>
               {t.champion(nameOf(stage.champion))}
             </div>
             <button
-              className="bc-card"
+              className="bc-press"
               onClick={finish}
               style={{
-                marginTop: 14,
-                padding: '10px 28px',
-                borderRadius: 16,
-                border: `2.5px solid ${INK}`,
-                background: 'linear-gradient(135deg, #ffd23f, #ff9a5c)',
+                ...primaryBtn,
+                marginTop: 16,
                 color: INK,
-                fontFamily: 'Mitr, Kanit, sans-serif',
-                fontSize: 18,
-                boxShadow: `0 4px 0 ${INK}`,
-                cursor: 'pointer',
               }}
             >
               {t.results} ›
             </button>
           </div>
-        </div>
+        </Center>
       )}
     </div>
   );
 }
 
+// ---------- pieces ----------
+
+const card: CSSProperties = {
+  background: THEME.cream,
+  color: INK,
+  borderRadius: 24,
+  border: `3px solid ${INK}`,
+  boxShadow: `0 6px 0 ${INK}`,
+  textAlign: 'center',
+};
+
+const primaryBtn: CSSProperties = {
+  padding: '12px 26px',
+  borderRadius: 16,
+  border: `2.5px solid ${INK}`,
+  background: `linear-gradient(180deg, ${THEME.gold}, ${THEME.goldDeep})`,
+  color: THEME.ink,
+  fontFamily: THEME.font,
+  fontSize: 18,
+  boxShadow: `0 4px 0 ${INK}`,
+  cursor: 'pointer',
+};
+
+function Center({ children }: { children: ReactNode }) {
+  return (
+    <div style={{ flex: 1, display: 'grid', placeItems: 'center' }}>
+      <div style={{ display: 'grid', justifyItems: 'center', textAlign: 'center' }}>{children}</div>
+    </div>
+  );
+}
+
+function Banner({ children }: { children: ReactNode }) {
+  if (!children) return null;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: '50%',
+        top: 10,
+        transform: 'translateX(-50%)',
+        maxWidth: '86%',
+        textAlign: 'center',
+        pointerEvents: 'none',
+        fontSize: 12,
+        padding: '4px 10px',
+        borderRadius: 999,
+        background: 'rgba(10,8,30,0.6)',
+        border: '1px solid #ffffff22',
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** A ball drawn with its arena artwork, for cards and bars. */
+function BallIcon({ id, size, hatched = false }: { id: BallId; size: number; hatched?: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    const g = c?.getContext('2d');
+    if (!c || !g) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    c.width = size * dpr;
+    c.height = size * dpr;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, size, size);
+    g.translate(size / 2, size / 2);
+    drawBallArt(g, id, size * 0.3, { ...IDLE_LOOK, hatched });
+  }, [id, size, hatched]);
+  return <canvas ref={ref} style={{ width: size, height: size, flexShrink: 0 }} />;
+}
+
+function StatBar({ label, value, color }: { label: string; value: number; color: string }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11 }}>
+      <span style={{ width: 52, opacity: 0.7 }}>{label}</span>
+      <span style={{ flex: 1, height: 6, borderRadius: 3, background: '#e9e4f5', overflow: 'hidden' }}>
+        <span
+          style={{
+            display: 'block',
+            width: `${Math.round(value * 100)}%`,
+            height: '100%',
+            background: color,
+            borderRadius: 3,
+          }}
+        />
+      </span>
+    </div>
+  );
+}
+
+const statOf = (id: BallId) => {
+  const d = BALLS[id];
+  const power = id === 'math' ? 0.6 : Math.min(1, (d.contact + 3) / 11);
+  return { hp: Math.min(1, d.hp / 130), speed: Math.min(1, d.speed / 62), power };
+};
+
 function Draft({
-  header,
+  t,
+  locale,
   title,
   color,
   options,
-  locale,
-  disabled,
+  cpu,
+  focus,
+  onFocus,
   onPick,
-  bye,
-  already,
+  note,
 }: {
-  header: string;
+  t: Text;
+  locale: 'th' | 'en';
   title: string;
   color: string;
   options: BallId[];
-  locale: 'th' | 'en';
-  disabled: boolean;
-  onPick(b: BallId): void;
-  bye: string | null;
-  already: ReactNode;
+  cpu: boolean;
+  focus: BallId | null;
+  onFocus(id: BallId): void;
+  onPick(id: BallId): void;
+  note: ReactNode;
 }) {
+  const chosen = focus ?? null;
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 }}>
+    <div
+      style={{
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 8,
+        minHeight: 0,
+        maxWidth: 480,
+        width: '100%',
+        margin: '0 auto',
+      }}
+    >
       <div style={{ textAlign: 'center' }}>
-        <div style={{ fontSize: 13, opacity: 0.7 }}>{header}</div>
         <div
           key={title}
           style={{
-            fontFamily: 'Mitr, Kanit, sans-serif',
+            fontFamily: THEME.font,
             fontSize: 'clamp(20px, 6vw, 26px)',
             color,
-            textShadow: '0 2px 0 #0008',
-            animation: 'bc-pop .4s ease-out both',
+            animation: 'bc-up .35s ease-out both',
           }}
         >
           {title}
         </div>
-        {already && <div style={{ fontSize: 13, opacity: 0.75 }}>{already}</div>}
-        {bye && <div style={{ fontSize: 12, opacity: 0.6 }}>{bye}</div>}
+        <div style={{ fontSize: 12, opacity: 0.65 }}>{cpu ? '' : t.pickHint}</div>
+        {note && <div style={{ fontSize: 12, opacity: 0.8 }}>{note}</div>}
       </div>
       <div
         style={{
           flex: 1,
           minHeight: 0,
           display: 'grid',
-          gridTemplateRows: 'repeat(3, 1fr)',
-          gap: 10,
-          maxWidth: 460,
-          width: '100%',
-          margin: '0 auto',
+          gridTemplateRows: 'repeat(3, minmax(0, 1fr))',
+          gap: 8,
         }}
       >
         {options.map((id, i) => {
           const b = BALLS[id];
+          const role = ROLES[b.role];
+          const s = statOf(id);
+          const on = chosen === id;
           return (
             <button
               key={`${title}-${id}`}
-              className="bc-card"
-              disabled={disabled}
-              onClick={() => onPick(id)}
+              className="bc-press"
+              disabled={cpu}
+              onClick={() => onFocus(id)}
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 12,
-                padding: '10px 14px',
+                gap: 10,
+                padding: '8px 12px',
                 borderRadius: 20,
-                border: `3px solid ${INK}`,
-                background: `linear-gradient(135deg, #ffffff 0%, #f3efff 60%, ${b.color}33 100%)`,
-                boxShadow: `0 5px 0 ${INK}`,
+                border: `3px solid ${on ? THEME.gold : INK}`,
+                outline: on ? '3px solid #ffd23f66' : 'none',
+                background: on ? '#fffbea' : '#fff',
+                boxShadow: on ? `0 0 0 0 transparent` : `0 4px 0 ${INK}`,
                 color: INK,
                 textAlign: 'left',
-                fontFamily: 'Kanit, sans-serif',
-                cursor: disabled ? 'default' : 'pointer',
-                animation: `bc-pop .4s cubic-bezier(.3,1.5,.5,1) ${i * 90}ms both`,
+                fontFamily: THEME.font,
+                cursor: cpu ? 'default' : 'pointer',
+                animation: `bc-up .35s ease-out ${i * 70}ms both`,
                 minHeight: 0,
+                overflow: 'hidden',
               }}
             >
               <span
                 style={{
-                  flexShrink: 0,
-                  width: 'clamp(54px, 16vw, 72px)',
-                  aspectRatio: '1',
-                  borderRadius: '50%',
                   display: 'grid',
                   placeItems: 'center',
-                  fontSize: 'clamp(28px, 8vw, 38px)',
-                  background: `radial-gradient(circle at 35% 30%, #fff8 0 15%, transparent 16%), ${b.color}`,
-                  border: `3px solid ${INK}`,
+                  borderRadius: 16,
+                  background: `${b.color}26`,
+                  padding: 2,
                 }}
               >
-                {b.emoji}
+                <BallIcon id={id} size={64} />
               </span>
-              <span style={{ minWidth: 0 }}>
-                <span style={{ display: 'block', fontFamily: 'Mitr, Kanit, sans-serif', fontSize: 19 }}>
-                  {b.name[locale]}
+              <span style={{ minWidth: 0, flex: 1, display: 'grid', gap: 3 }}>
+                <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                  <span style={{ fontFamily: THEME.font, fontSize: 18, lineHeight: 1.1 }}>
+                    {b.name[locale]}
+                  </span>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      padding: '1px 7px',
+                      borderRadius: 999,
+                      background: role.color,
+                      color: '#fff',
+                    }}
+                  >
+                    {role[locale]}
+                  </span>
                 </span>
-                <span style={{ display: 'block', fontSize: 13, lineHeight: 1.35, opacity: 0.8 }}>
+                <span
+                  style={{
+                    fontSize: 12,
+                    lineHeight: 1.3,
+                    opacity: 0.85,
+                    display: '-webkit-box',
+                    WebkitLineClamp: on ? 4 : 2,
+                    WebkitBoxOrient: 'vertical',
+                    overflow: 'hidden',
+                  }}
+                >
                   {b.ability[locale]}
                 </span>
-                <span style={{ display: 'block', fontSize: 12, opacity: 0.6, marginTop: 2 }}>
-                  ❤️ {b.hp} · ⚡ {Math.round(b.speed)} ·{' '}
-                  {b.radius >= 10 ? '🐘' : b.radius <= 8.5 ? '🐁' : '⚖️'}
-                </span>
+                <StatBar label={t.stats.hp} value={s.hp} color={THEME.hpHigh} />
+                <StatBar label={t.stats.speed} value={s.speed} color={SIDE_COLORS[1]} />
+                <StatBar label={t.stats.power} value={s.power} color={SIDE_COLORS[0]} />
               </span>
             </button>
           );
         })}
       </div>
+      {!cpu && (
+        <button
+          className="bc-press"
+          disabled={!chosen}
+          onClick={() => chosen && onPick(chosen)}
+          style={{ ...primaryBtn, opacity: chosen ? 1 : 0.45, width: '100%' }}
+        >
+          {chosen ? t.confirm(BALLS[chosen].name[locale]) : t.pickHint}
+        </button>
+      )}
     </div>
   );
 }
@@ -629,96 +987,278 @@ function VsBall({
 }) {
   const b = BALLS[id];
   return (
-    <div style={{ display: 'grid', justifyItems: 'center', gap: 4, animation: `${anim} .7s ease-out both` }}>
+    <div style={{ display: 'grid', justifyItems: 'center', gap: 2, animation: `${anim} .7s ease-out both` }}>
       <span
         style={{
-          width: 96,
-          height: 96,
           borderRadius: '50%',
-          display: 'grid',
-          placeItems: 'center',
-          fontSize: 50,
-          background: `radial-gradient(circle at 35% 30%, #fff8 0 15%, transparent 16%), ${b.color}`,
-          border: `4px solid ${color}`,
-          boxShadow: `0 0 24px ${color}88`,
+          boxShadow: `0 0 30px ${color}88`,
+          animation: 'bc-float 1.4s ease-in-out infinite .7s',
         }}
       >
-        {b.emoji}
+        <BallIcon id={id} size={120} />
       </span>
-      <div style={{ fontFamily: 'Mitr, Kanit, sans-serif', fontSize: 20, color }}>{name}</div>
-      <div style={{ fontSize: 13, opacity: 0.75 }}>{b.name[locale]}</div>
+      <div style={{ fontFamily: THEME.font, fontSize: 22, color }}>{name}</div>
+      <div style={{ fontSize: 13, opacity: 0.75 }}>
+        {b.name[locale]} · {ROLES[b.role][locale]}
+      </div>
     </div>
   );
 }
 
+function statusOf(t: Text, f: Fighter, b: Battle): string[] {
+  const s: string[] = [];
+  const now = b.t;
+  if (now < f.frozenUntil) s.push(t.status.frozen);
+  if (now < f.stunUntil) s.push(t.status.stun);
+  if (now < f.hideUntil) s.push(t.status.hide);
+  if (now < f.trappedUntil) s.push(t.status.trap);
+  if (f.def.id === 'chili' && f.heat > 0) s.push(t.status.heat(f.heat));
+  if (f.def.id === 'coconut' && f.shell > 0) s.push(t.status.shell);
+  if (f.def.id === 'cat') s.push(t.status.lives(f.lives));
+  if (f.def.id === 'egg')
+    s.push(f.hatched ? t.status.dino : t.status.egg(Math.max(0, Math.ceil(HATCH_S - now))));
+  return s;
+}
+
 function FighterBar({
+  t,
+  f,
+  b,
+  trail,
   name,
-  color,
-  ball,
-  hp,
-  ready,
   cpu,
+  aiming,
+  ready,
+  onReady,
+  flip = false,
 }: {
+  t: Text;
+  f: Fighter;
+  b: Battle;
+  trail: number;
   name: string;
-  color: string;
-  ball: BallId;
-  hp: number;
-  ready: boolean;
   cpu: boolean;
+  aiming: boolean;
+  ready: boolean;
+  onReady(): void;
+  flip?: boolean;
 }) {
-  const b = BALLS[ball];
-  const pct = Math.max(0, Math.min(1, hp / b.hp));
+  const color = SIDE_COLORS[f.side];
+  const pct = Math.max(0, Math.min(1, f.hp / f.maxHp));
+  const trailPct = Math.max(pct, Math.min(1, trail / f.maxHp));
+  const cheerReady = b.launched && b.t >= f.cheerReadyAt;
+  const cheerPct = b.launched ? Math.min(1, 1 - (f.cheerReadyAt - b.t) / CHEER_COOLDOWN) : 0;
+  const status = statusOf(t, f, b);
   return (
     <div
       style={{
         display: 'flex',
         alignItems: 'center',
         gap: 8,
-        padding: '6px 10px',
-        borderRadius: 16,
-        background: '#ffffff14',
+        padding: '6px 8px',
+        borderRadius: 18,
+        background: `linear-gradient(${flip ? '180deg' : '0deg'}, ${color}33, #ffffff0d)`,
         border: `2px solid ${color}`,
       }}
     >
-      <span style={{ fontSize: 22 }}>{b.emoji}</span>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+      <BallIcon id={f.def.id} size={40} hatched={f.hatched} />
+      <div style={{ flex: 1, minWidth: 0, display: 'grid', gap: 3 }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'baseline',
+            gap: 6,
+            fontSize: 13,
+          }}
+        >
           <span
-            style={{ fontFamily: 'Mitr, Kanit, sans-serif', color, whiteSpace: 'nowrap', overflow: 'hidden' }}
+            style={{
+              fontFamily: THEME.font,
+              color,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
           >
-            {name}
+            {name}{' '}
+            <span style={{ color: '#fff', opacity: 0.7, fontFamily: THEME.font, fontSize: 11 }}>
+              {f.def.name.th === name ? '' : f.def.emoji}
+            </span>
           </span>
-          <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Math.max(0, Math.ceil(hp))}</span>
+          <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 12 }}>
+            <b>{Math.max(0, Math.ceil(f.hp))}</b>
+            <span style={{ opacity: 0.6 }}>/{f.maxHp}</span>
+          </span>
         </div>
-        <div style={{ height: 8, borderRadius: 4, background: '#ffffff22', overflow: 'hidden' }}>
+        <div
+          style={{
+            position: 'relative',
+            height: 10,
+            borderRadius: 5,
+            background: '#ffffff1f',
+            overflow: 'hidden',
+          }}
+        >
           <div
             style={{
+              position: 'absolute',
+              inset: 0,
+              width: `${trailPct * 100}%`,
+              background: '#ffffffcc',
+              borderRadius: 5,
+            }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
               width: `${pct * 100}%`,
-              height: '100%',
-              borderRadius: 4,
-              background: pct > 0.5 ? '#3ddc97' : pct > 0.25 ? '#ffd23f' : '#ff5470',
-              transition: 'width .15s',
+              borderRadius: 5,
+              background: pct > 0.5 ? THEME.hpHigh : pct > 0.25 ? THEME.hpMid : THEME.hpLow,
             }}
           />
         </div>
+        <div style={{ display: 'flex', gap: 4, minHeight: 16, overflow: 'hidden', flexWrap: 'nowrap' }}>
+          {status.map((s) => (
+            <span
+              key={s}
+              style={{
+                fontSize: 10,
+                padding: '1px 6px',
+                borderRadius: 999,
+                background: '#ffffff1c',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {s}
+            </span>
+          ))}
+        </div>
       </div>
-      {!cpu && (
+      {aiming && !cpu ? (
+        <button
+          className="bc-press"
+          onClick={onReady}
+          disabled={ready}
+          style={{
+            padding: '8px 12px',
+            borderRadius: 14,
+            border: `2px solid ${INK}`,
+            background: ready ? THEME.hpHigh : THEME.gold,
+            color: INK,
+            fontFamily: THEME.font,
+            fontSize: 15,
+            boxShadow: ready ? 'none' : `0 3px 0 ${INK}`,
+            animation: ready ? undefined : 'bc-pulse 1s ease-in-out infinite',
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {ready ? '✓' : t.ready}
+        </button>
+      ) : !cpu && b.launched ? (
         <span
           title="cheer"
           style={{
-            width: 22,
-            height: 22,
+            width: 30,
+            height: 30,
             borderRadius: '50%',
             display: 'grid',
             placeItems: 'center',
-            fontSize: 12,
-            background: ready ? color : '#ffffff22',
-            transition: `background ${CHEER_COOLDOWN / 3}s`,
+            fontSize: 14,
+            background: cheerReady ? color : `conic-gradient(${color} ${cheerPct * 360}deg, #ffffff22 0)`,
+            boxShadow: cheerReady ? `0 0 12px ${color}` : 'none',
           }}
         >
           👆
         </span>
-      )}
+      ) : null}
+    </div>
+  );
+}
+
+function KoCard({
+  t,
+  locale,
+  b,
+  winner,
+  names,
+  series,
+  onNext,
+}: {
+  t: Text;
+  locale: 'th' | 'en';
+  b: Battle;
+  winner: 0 | 1;
+  names: [string, string];
+  series: readonly [number, number] | null;
+  onNext(): void;
+}) {
+  const w = b.f[winner];
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        inset: 0,
+        display: 'grid',
+        placeItems: 'center',
+        background: 'rgba(10,8,30,0.6)',
+      }}
+    >
+      <div
+        style={{
+          ...card,
+          padding: '16px 22px',
+          minWidth: 240,
+          animation: 'bc-pop .45s cubic-bezier(.3,1.5,.5,1) both',
+        }}
+      >
+        <div
+          style={{ display: 'grid', placeItems: 'center', animation: 'bc-float 1.4s ease-in-out infinite' }}
+        >
+          <BallIcon id={w.def.id} size={96} hatched={w.hatched} />
+        </div>
+        <div
+          style={{
+            fontFamily: THEME.font,
+            fontSize: 26,
+            color: SIDE_COLORS[winner],
+            textShadow: `0 2px 0 ${INK}`,
+          }}
+        >
+          {t.wins(names[winner])}
+        </div>
+        <div style={{ fontSize: 13, opacity: 0.7 }}>{w.def.name[locale]}</div>
+        <div
+          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, margin: '10px 0', fontSize: 12 }}
+        >
+          {([0, 1] as const).map((side) => (
+            <div
+              key={side}
+              style={{ borderRadius: 12, padding: '6px 8px', background: `${SIDE_COLORS[side]}22` }}
+            >
+              <div
+                style={{
+                  fontFamily: THEME.font,
+                  color: SIDE_DARK[side],
+                }}
+              >
+                {names[side]}
+              </div>
+              <div>
+                {t.damage}: <b>{Math.round(b.f[side].dealt)}</b>
+              </div>
+            </div>
+          ))}
+        </div>
+        <div style={{ fontSize: 12, opacity: 0.6 }}>
+          {t.time} {Math.round(b.t)} s{series ? ` · ${series[0]} – ${series[1]}` : ''}
+        </div>
+        <button className="bc-press" onClick={onNext} style={{ ...primaryBtn, marginTop: 12 }}>
+          {t.next} ›
+        </button>
+      </div>
     </div>
   );
 }

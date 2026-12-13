@@ -92,7 +92,7 @@ turns: {
   handoff(playerId?: string, opts?: { message?: string }): Promise<void>;  // หน้า "ส่งมือถือให้…" เวลาเกมหยุดจนกว่าจะกดพร้อม
   reset(): void;
 };
-audio: { play(name: 'tap'|'score'|'miss'|'tick'|'countdown'|'go'|'win'|'handoff'): void };  // ปิดตาม Settings
+audio: { play(name: SoundName): void; enabled?(): boolean };  // ปิดตาม Settings · เกมที่สังเคราะห์เสียงเองบน audioContext() ต้องเช็ก enabled() ก่อนเล่น
 haptics: { supported: boolean; vibrate(pattern): void };  // iPhone ไม่สั่น ห้ามใช้เป็นสัญญาณเดียว
 ```
 

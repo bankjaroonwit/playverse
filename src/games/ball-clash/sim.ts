@@ -4,25 +4,32 @@ import { BALLS, type BallDef, type BallId } from './balls';
 /**
  * Ball Clash battle simulation (pure apart from the seeded rng, unit-tested).
  *
- * Two balls bounce around a 100 × 150 arena. They keep a cruising speed, bounce off
- * walls and off each other with momentum (mass matters), and bumping deals damage.
- * Each ball's ability runs on its own clock. After SUDDEN_S seconds the arena heats
- * up and both balls lose HP every second, so every fight ends.
+ * Two balls sit still until both players have aimed; `launch` sends them off. They
+ * keep a cruising speed, bounce off walls and off each other with momentum (mass
+ * matters), and bumping deals damage (randomised a little, with the odd critical).
+ * Each ball's ability runs on its own clock or on hits; some fire projectiles
+ * (hooks, bolts, bubbles, mirror clones) or leave spore patches. After SUDDEN_S
+ * seconds the arena heats up and both balls lose HP every second, so every fight ends.
  *
  * Players can "cheer": a tap pushes their own ball towards the tap (with a cooldown).
- *
- * The sim reports what happened as events (hits, explosions, heals…) for the screen
- * to draw and play sounds; it never draws anything itself.
+ * The sim reports what happened as events for the screen to draw and play sounds.
  */
 export const ARENA = { W: 100, H: 150 } as const;
-export const SUDDEN_S = 30;
-const SUDDEN_DPS = 3;
+export const SUDDEN_S = 40;
+const SUDDEN_DPS = 2;
 const STEP = 1 / 120;
-const BUMP_COOLDOWN = 0.25;
+const BUMP_COOLDOWN = 0.3;
 /** Every hit is scaled by this, which sets how long a fight lasts. */
-const DMG_SCALE = 1.5;
-export const CHEER_COOLDOWN = 1.2;
-const CHEER_PUSH = 75;
+const DMG_SCALE = 1.7;
+export const CHEER_COOLDOWN = 1.4;
+const CHEER_PUSH = 60;
+export const HATCH_S = 8;
+
+/** What landed a hit, so the screen can show each ball's own hit effect. */
+export type HitSrc =
+  'bump' | 'blade' | 'hook' | 'bolt' | 'bubble' | 'clone' | 'shock' | 'slam' | 'blast' | 'self';
+
+export type GachaRoll = 'dash' | 'heal' | 'freeze' | 'bolt' | 'blast';
 
 export interface Fighter {
   side: 0 | 1;
@@ -32,6 +39,11 @@ export interface Fighter {
   vx: number;
   vy: number;
   hp: number;
+  maxHp: number;
+  r: number;
+  mass: number;
+  speed: number;
+  contact: number;
   /** Ability clock: seconds until the next use. */
   cd: number;
   heat: number;
@@ -44,24 +56,44 @@ export interface Fighter {
   chill: number;
   chillUntil: number;
   frozenUntil: number;
+  trappedUntil: number;
+  invulnUntil: number;
   slamUntil: number;
+  slamDmg: number;
+  bladeAngle: number;
+  bladeSpin: number;
+  bladeReadyAt: number;
+  lives: number;
+  hatched: boolean;
+  gacha: GachaRoll | null;
   cheerReadyAt: number;
-  /** Damage dealt in total (for stats). */
   dealt: number;
 }
 
-export interface Hook {
+export interface Projectile {
+  kind: 'hook' | 'bolt' | 'bubble' | 'clone';
   owner: 0 | 1;
   x: number;
   y: number;
   vx: number;
   vy: number;
+  r: number;
+  until: number;
+  bounces: number;
+}
+
+export interface Spore {
+  x: number;
+  y: number;
+  r: number;
+  born: number;
   until: number;
 }
 
 export type BattleEvent =
-  | { kind: 'hit'; x: number; y: number; dmg: number; side: 0 | 1; big?: boolean }
+  | { kind: 'hit'; x: number; y: number; dmg: number; side: 0 | 1; big?: boolean; by?: BallId; src: HitSrc }
   | { kind: 'bump'; x: number; y: number; power: number }
+  | { kind: 'crit'; x: number; y: number }
   | { kind: 'wall'; x: number; y: number; side: 0 | 1; power: number }
   | { kind: 'explode'; x: number; y: number; side: 0 | 1 }
   | { kind: 'heal'; x: number; y: number; amount: number; side: 0 | 1 }
@@ -72,29 +104,48 @@ export type BattleEvent =
   | { kind: 'stun'; x: number; y: number; side: 0 | 1 }
   | { kind: 'freeze'; x: number; y: number; side: 0 | 1 }
   | { kind: 'math'; x: number; y: number; text: string; dmg: number }
-  | { kind: 'cast'; side: 0 | 1 }
+  | { kind: 'cast'; side: 0 | 1; what: Projectile['kind'] }
   | { kind: 'yank'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'pop'; x: number; y: number; what: Projectile['kind'] }
+  | { kind: 'trap'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'slam'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'blade'; x: number; y: number }
+  | { kind: 'gacha'; side: 0 | 1; roll: GachaRoll }
+  | { kind: 'hatch'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'revive'; x: number; y: number; side: 0 | 1; lives: number }
   | { kind: 'cheer'; x: number; y: number; side: 0 | 1 }
-  | { kind: 'crit'; x: number; y: number }
   | { kind: 'sudden' }
   | { kind: 'ko'; side: 0 | 1; x: number; y: number };
 
-const ABILITY_CD: Partial<Record<BallId, number>> = { turtle: 5, rocket: 3, hook: 4 };
+const ABILITY_CD: Partial<Record<BallId, number>> = {
+  turtle: 5,
+  rocket: 3.5,
+  hook: 3.5,
+  mirror: 4,
+  crossbow: 2.4,
+  bubble: 4,
+  mushroom: 1,
+  gacha: 4,
+};
 
 function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
   const def = BALLS[id];
-  const a = side === 0 ? rng.range(-2.4, -0.7) : rng.range(0.7, 2.4);
   return {
     side,
     def,
-    x: ARENA.W / 2 + rng.range(-20, 20),
-    y: side === 0 ? ARENA.H * 0.75 : ARENA.H * 0.25,
-    vx: Math.cos(a) * def.speed,
-    vy: Math.sin(a) * def.speed,
+    x: ARENA.W / 2 + rng.range(-24, 24),
+    y: side === 0 ? ARENA.H * 0.78 : ARENA.H * 0.22,
+    vx: 0,
+    vy: 0,
     hp: def.hp,
+    maxHp: def.hp,
+    r: def.radius,
+    mass: def.mass,
+    speed: def.speed,
+    contact: def.contact,
     cd: (ABILITY_CD[id] ?? 0) * rng.range(0.6, 1),
     heat: 0,
-    shell: id === 'coconut' ? 30 : 0,
+    shell: id === 'coconut' ? 40 : 0,
     healed: false,
     hideUntil: 0,
     stored: 0,
@@ -103,16 +154,35 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
     chill: 0,
     chillUntil: 0,
     frozenUntil: 0,
+    trappedUntil: 0,
+    invulnUntil: 0,
     slamUntil: 0,
+    slamDmg: 0,
+    bladeAngle: rng.range(0, Math.PI * 2),
+    bladeSpin: 4,
+    bladeReadyAt: 0,
+    lives: id === 'cat' ? 2 : 0,
+    hatched: false,
+    gacha: null,
     cheerReadyAt: 0,
     dealt: 0,
   };
 }
 
+/** Where a dagger ball's three blade tips are. */
+export function bladePoints(f: Fighter): { x: number; y: number }[] {
+  return [0, 1, 2].map((i) => {
+    const a = f.bladeAngle + (i * Math.PI * 2) / 3;
+    return { x: f.x + Math.cos(a) * (f.r + 5), y: f.y + Math.sin(a) * (f.r + 5) };
+  });
+}
+
 export class Battle {
   readonly f: [Fighter, Fighter];
-  hooks: Hook[] = [];
+  shots: Projectile[] = [];
+  spores: Spore[] = [];
   t = 0;
+  launched = false;
   winner: 0 | 1 | null = null;
   private bumpReadyAt = 0;
   private acc = 0;
@@ -131,6 +201,26 @@ export class Battle {
     return this.winner !== null;
   }
 
+  /** A sensible aim for the computer: at the enemy, a little off. */
+  autoAim(side: 0 | 1): number {
+    const me = this.f[side];
+    const foe = this.f[side === 0 ? 1 : 0];
+    return Math.atan2(foe.y - me.y, foe.x - me.x) + this.rng.range(-0.5, 0.5);
+  }
+
+  /** Send both balls off at their aimed angles (radians). */
+  launch(a0: number, a1: number) {
+    if (this.launched) return;
+    this.launched = true;
+    for (const [f, a] of [
+      [this.f[0], a0],
+      [this.f[1], a1],
+    ] as const) {
+      f.vx = Math.cos(a) * f.speed * 1.4;
+      f.vy = Math.sin(a) * f.speed * 1.4;
+    }
+  }
+
   /** Events since the last call. */
   drain(): BattleEvent[] {
     const e = this.events;
@@ -141,7 +231,7 @@ export class Battle {
   /** Push your own ball towards an arena point (a cheer tap). Returns false while on cooldown. */
   cheer(side: 0 | 1, x: number, y: number): boolean {
     const me = this.f[side];
-    if (this.over || this.t < me.cheerReadyAt || this.held(me)) return false;
+    if (!this.launched || this.over || this.t < me.cheerReadyAt || this.held(me)) return false;
     const dx = x - me.x;
     const dy = y - me.y;
     const d = Math.hypot(dx, dy) || 1;
@@ -154,6 +244,7 @@ export class Battle {
 
   /** Advance by `ms` of game time in fixed steps. */
   update(ms: number) {
+    if (!this.launched) return;
     this.acc += Math.min(0.1, ms / 1000);
     while (this.acc >= STEP && !this.over) {
       this.acc -= STEP;
@@ -161,77 +252,170 @@ export class Battle {
     }
   }
 
-  private held(f: Fighter) {
-    return this.t < f.frozenUntil || this.t < f.stunUntil || this.t < f.hideUntil;
+  held(f: Fighter) {
+    const t = this.t;
+    return t < f.frozenUntil || t < f.stunUntil || t < f.hideUntil || t < f.trappedUntil;
+  }
+
+  private foeOf(f: Fighter) {
+    return this.f[f.side === 0 ? 1 : 0];
   }
 
   private step(dt: number) {
     this.t += dt;
     const [a, b] = this.f;
-    for (const me of this.f) this.ability(me, me === a ? b : a);
+    for (const me of this.f) this.ability(me, this.foeOf(me), dt);
     for (const me of this.f) this.move(me, dt);
-    this.moveHooks(dt);
+    this.moveShots(dt);
     this.collide(a, b);
+    for (const me of this.f) this.blades(me, this.foeOf(me), dt);
+    this.zones(dt);
     if (this.t >= SUDDEN_S) {
       if (!this.suddenAnnounced) {
         this.suddenAnnounced = true;
         this.events.push({ kind: 'sudden' });
       }
-      for (const me of this.f) me.hp -= SUDDEN_DPS * dt;
+      for (const me of this.f) if (this.t >= me.invulnUntil) me.hp -= SUDDEN_DPS * dt;
     }
     this.checkKo();
   }
 
-  private ability(me: Fighter, foe: Fighter) {
+  private dirTo(from: { x: number; y: number }, to: { x: number; y: number }) {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const d = Math.hypot(dx, dy) || 1;
+    return { nx: dx / d, ny: dy / d, d };
+  }
+
+  private shoot(me: Fighter, foe: Fighter, kind: Projectile['kind']) {
+    const { nx, ny } = this.dirTo(me, foe);
+    const speed = kind === 'bolt' ? 140 : kind === 'hook' ? 130 : kind === 'clone' ? 75 : 30;
+    this.shots.push({
+      kind,
+      owner: me.side,
+      x: me.x + nx * me.r,
+      y: me.y + ny * me.r,
+      vx: nx * speed,
+      vy: ny * speed,
+      r: kind === 'clone' ? me.r * 0.85 : kind === 'bubble' ? 5 : 1.5,
+      until: this.t + (kind === 'bubble' ? 6 : kind === 'clone' ? 4 : 1.4),
+      bounces: kind === 'bolt' ? 1 : kind === 'clone' || kind === 'bubble' ? 99 : 0,
+    });
+    this.events.push({ kind: 'cast', side: me.side, what: kind });
+  }
+
+  private ability(me: Fighter, foe: Fighter, dt: number) {
     const id = me.def.id;
     // Turtle comes out of its shell: blast back what it blocked.
     if (id === 'turtle' && me.hideUntil > 0 && this.t >= me.hideUntil) {
       me.hideUntil = 0;
-      const dx = foe.x - me.x;
-      const dy = foe.y - me.y;
-      const d = Math.hypot(dx, dy) || 1;
-      const dmg = Math.min(30, Math.max(6, me.stored));
-      if (d < 55) {
-        this.damage(foe, dmg, me);
-        foe.vx += (dx / d) * 110;
-        foe.vy += (dy / d) * 110;
+      const { nx, ny, d } = this.dirTo(me, foe);
+      const dmg = Math.min(30, Math.max(8, me.stored));
+      if (d < 50) {
+        this.damage(foe, dmg, me, { big: true, src: 'shock' });
+        foe.vx += nx * 90;
+        foe.vy += ny * 90;
         this.events.push({ kind: 'shockwave', x: me.x, y: me.y, side: me.side, dmg });
       } else {
-        me.vx = (dx / d) * me.def.speed * 2;
-        me.vy = (dy / d) * me.def.speed * 2;
+        me.vx = nx * me.speed * 2;
+        me.vy = ny * me.speed * 2;
         this.events.push({ kind: 'shockwave', x: me.x, y: me.y, side: me.side, dmg: 0 });
       }
       me.stored = 0;
     }
+    // Egg hatches into a dinosaur if it survives long enough.
+    if (id === 'egg' && !me.hatched && this.t >= HATCH_S) {
+      me.hatched = true;
+      me.r = 11;
+      me.mass = 1.7;
+      me.contact = 9;
+      me.speed *= 1.15;
+      me.maxHp += 40;
+      me.hp += 40;
+      this.events.push({ kind: 'hatch', x: me.x, y: me.y, side: me.side });
+    }
+    // Black hole: constant pull, and a drain when close.
+    if (id === 'blackhole' && !this.held(me)) {
+      const { nx, ny, d } = this.dirTo(foe, me);
+      if (d < 90) {
+        const k = 110 * (1 - d / 90);
+        foe.vx += nx * k * dt;
+        foe.vy += ny * k * dt;
+      }
+      if (d < me.r + foe.r + 22 && this.t >= foe.invulnUntil && this.t >= foe.hideUntil) {
+        const dmg = 5.5 * dt * DMG_SCALE;
+        foe.hp -= dmg;
+        me.dealt += dmg;
+      }
+    }
     if (!(id in ABILITY_CD)) return;
-    if (this.t < me.frozenUntil || this.t < me.stunUntil) return;
-    if (me.hideUntil > 0) return;
-    me.cd -= STEP;
+    if (this.held(me) || me.hideUntil > 0) return;
+    me.cd -= dt;
     if (me.cd > 0) return;
     me.cd = ABILITY_CD[id]!;
-    const dx = foe.x - me.x;
-    const dy = foe.y - me.y;
-    const d = Math.hypot(dx, dy) || 1;
-    if (id === 'turtle') {
-      me.hideUntil = this.t + 2;
-      me.stored = 0;
-      this.events.push({ kind: 'hide', side: me.side });
-    } else if (id === 'rocket') {
-      me.dashUntil = this.t + 0.6;
-      me.vx = (dx / d) * me.def.speed * 3;
-      me.vy = (dy / d) * me.def.speed * 3;
-      this.events.push({ kind: 'dash', side: me.side });
-    } else if (id === 'hook') {
-      this.hooks.push({
-        owner: me.side,
-        x: me.x,
-        y: me.y,
-        vx: (dx / d) * 150,
-        vy: (dy / d) * 150,
-        until: this.t + 1.1,
-      });
-      this.events.push({ kind: 'cast', side: me.side });
+    const { nx, ny, d } = this.dirTo(me, foe);
+    switch (id) {
+      case 'turtle':
+        me.hideUntil = this.t + 2;
+        me.stored = 0;
+        this.events.push({ kind: 'hide', side: me.side });
+        break;
+      case 'rocket':
+        this.dash(me, nx, ny);
+        break;
+      case 'hook':
+        this.shoot(me, foe, 'hook');
+        break;
+      case 'mirror':
+        this.shoot(me, foe, 'clone');
+        break;
+      case 'crossbow':
+        this.shoot(me, foe, 'bolt');
+        break;
+      case 'bubble':
+        this.shoot(me, foe, 'bubble');
+        break;
+      case 'mushroom':
+        this.spores.push({ x: me.x, y: me.y, r: 11, born: this.t, until: this.t + 7 });
+        if (this.spores.length > 10) this.spores.shift();
+        break;
+      case 'gacha': {
+        const roll = this.rng.pick(['dash', 'heal', 'freeze', 'bolt', 'blast'] as const);
+        me.gacha = roll;
+        this.events.push({ kind: 'gacha', side: me.side, roll });
+        if (roll === 'dash') this.dash(me, nx, ny);
+        else if (roll === 'heal') this.heal(me, 12);
+        else if (roll === 'bolt') this.shoot(me, foe, 'bolt');
+        else if (roll === 'freeze') {
+          if (d < 70 && this.t >= foe.hideUntil) {
+            foe.frozenUntil = this.t + 1;
+            this.events.push({ kind: 'freeze', x: foe.x, y: foe.y, side: foe.side });
+          }
+        } else {
+          if (d < 42) {
+            this.damage(foe, 12, me, { big: true, pierce: true, src: 'blast' });
+            foe.vx += nx * 100;
+            foe.vy += ny * 100;
+          }
+          this.events.push({ kind: 'explode', x: me.x, y: me.y, side: me.side });
+        }
+        break;
+      }
     }
+  }
+
+  private dash(me: Fighter, nx: number, ny: number) {
+    me.dashUntil = this.t + 0.6;
+    me.vx = nx * me.speed * 3;
+    me.vy = ny * me.speed * 3;
+    this.events.push({ kind: 'dash', side: me.side });
+  }
+
+  private heal(me: Fighter, amount: number) {
+    const h = Math.min(amount, me.maxHp - me.hp);
+    if (h <= 0) return;
+    me.hp += h;
+    this.events.push({ kind: 'heal', x: me.x, y: me.y, amount: h, side: me.side });
   }
 
   private move(me: Fighter, dt: number) {
@@ -241,21 +425,21 @@ export class Battle {
     } else if (this.t >= me.dashUntil) {
       // Ease back to cruising speed (slower while chilled).
       if (this.t > me.chillUntil) me.chill = 0;
-      const target = me.def.speed * (1 - 0.2 * me.chill);
+      const target = me.speed * (1 - 0.22 * me.chill);
       const s = Math.hypot(me.vx, me.vy);
       if (s < 1) {
         const a = this.rng.range(0, Math.PI * 2);
         me.vx = Math.cos(a) * target;
         me.vy = Math.sin(a) * target;
       } else {
-        const ns = s + (target - s) * Math.min(1, 1.6 * dt);
+        const ns = s + (target - s) * Math.min(1, 1.4 * dt);
         me.vx *= ns / s;
         me.vy *= ns / s;
       }
     }
     me.x += me.vx * dt;
     me.y += me.vy * dt;
-    const r = me.def.radius;
+    const r = me.r;
     let hit = false;
     let power = 0;
     if (me.x < r || me.x > ARENA.W - r) {
@@ -272,66 +456,129 @@ export class Battle {
     }
     if (!hit) return;
     this.events.push({ kind: 'wall', x: me.x, y: me.y, side: me.side, power });
-    if (me.def.id === 'rocket' && this.t < me.dashUntil) {
+    if (me.def.id === 'dagger') me.bladeSpin = Math.min(13, me.bladeSpin + 3);
+    if ((me.def.id === 'rocket' || me.gacha === 'dash') && this.t < me.dashUntil) {
       me.dashUntil = 0;
       me.stunUntil = this.t + 1;
       this.damage(me, 4, null);
       this.events.push({ kind: 'stun', x: me.x, y: me.y, side: me.side });
     }
-    if (this.t < me.slamUntil && power > 70) {
+    if (this.t < me.slamUntil && power > 55) {
       me.slamUntil = 0;
-      this.damage(me, 12, this.f[me.side === 0 ? 1 : 0], true);
+      this.events.push({ kind: 'slam', x: me.x, y: me.y, side: me.side });
+      this.damage(me, me.slamDmg, this.foeOf(me), { big: true, src: 'slam' });
     }
   }
 
-  private moveHooks(dt: number) {
-    for (const h of this.hooks) {
-      h.x += h.vx * dt;
-      h.y += h.vy * dt;
-      const foe = this.f[h.owner === 0 ? 1 : 0];
-      const owner = this.f[h.owner];
-      if (Math.hypot(foe.x - h.x, foe.y - h.y) >= foe.def.radius + 2) continue;
-      h.until = 0;
-      if (this.t < foe.hideUntil) continue; // bounced off the turtle's shell
-      this.damage(foe, 8, owner);
-      // Yank: hard towards the hooker and on past it, towards the far wall.
-      const dx = owner.x - foe.x;
-      const dy = owner.y - foe.y;
-      const d = Math.hypot(dx, dy) || 1;
-      foe.vx = (dx / d) * 170;
-      foe.vy = (dy / d) * 170;
-      foe.dashUntil = 0;
-      foe.slamUntil = this.t + 0.9;
-      this.events.push({ kind: 'yank', x: foe.x, y: foe.y, side: foe.side });
+  private moveShots(dt: number) {
+    for (const s of this.shots) {
+      const foe = this.f[s.owner === 0 ? 1 : 0];
+      const owner = this.f[s.owner];
+      if (s.kind === 'bubble') {
+        // Bubbles drift and slowly home in.
+        const { nx, ny } = this.dirTo(s, foe);
+        s.vx += nx * 40 * dt;
+        s.vy += ny * 40 * dt;
+        const sp = Math.hypot(s.vx, s.vy);
+        if (sp > 36) {
+          s.vx *= 36 / sp;
+          s.vy *= 36 / sp;
+        }
+      }
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.x < s.r || s.x > ARENA.W - s.r || s.y < s.r || s.y > ARENA.H - s.r) {
+        if (s.bounces > 0) {
+          s.bounces--;
+          if (s.x < s.r || s.x > ARENA.W - s.r) s.vx = -s.vx;
+          if (s.y < s.r || s.y > ARENA.H - s.r) s.vy = -s.vy;
+          s.x = Math.max(s.r, Math.min(ARENA.W - s.r, s.x));
+          s.y = Math.max(s.r, Math.min(ARENA.H - s.r, s.y));
+        } else s.until = 0;
+      }
+      if (s.until === 0 || Math.hypot(foe.x - s.x, foe.y - s.y) >= foe.r + s.r) continue;
+      s.until = 0;
+      this.events.push({ kind: 'pop', x: s.x, y: s.y, what: s.kind });
+      if (this.t < foe.hideUntil) {
+        foe.stored += 3;
+        continue; // bounced off the turtle's shell
+      }
+      if (s.kind === 'hook') {
+        this.damage(foe, 8, owner, { src: 'hook' });
+        const { nx, ny } = this.dirTo(foe, owner);
+        foe.vx = nx * 140;
+        foe.vy = ny * 140;
+        foe.dashUntil = 0;
+        foe.slamUntil = this.t + 0.9;
+        foe.slamDmg = 12;
+        this.events.push({ kind: 'yank', x: foe.x, y: foe.y, side: foe.side });
+      } else if (s.kind === 'bolt') {
+        this.damage(foe, 6, owner, { src: 'bolt' });
+        foe.vx += s.vx * 0.15;
+        foe.vy += s.vy * 0.15;
+      } else if (s.kind === 'clone') {
+        this.damage(foe, 7, owner, { src: 'clone' });
+      } else {
+        this.damage(foe, 3, owner, { src: 'bubble' });
+        foe.trappedUntil = this.t + 0.8;
+        foe.dashUntil = 0;
+        this.events.push({ kind: 'trap', x: foe.x, y: foe.y, side: foe.side });
+      }
     }
-    this.hooks = this.hooks.filter(
-      (h) => this.t < h.until && h.x > -5 && h.x < ARENA.W + 5 && h.y > -5 && h.y < ARENA.H + 5,
-    );
+    this.shots = this.shots.filter((s) => this.t < s.until);
+  }
+
+  private blades(me: Fighter, foe: Fighter, dt: number) {
+    if (me.def.id !== 'dagger') return;
+    me.bladeSpin += (4 - me.bladeSpin) * Math.min(1, 0.5 * dt);
+    if (!this.held(me)) me.bladeAngle += me.bladeSpin * dt;
+    if (this.t < me.bladeReadyAt || this.t < me.frozenUntil || this.t < me.trappedUntil) return;
+    for (const p of bladePoints(me)) {
+      if (Math.hypot(foe.x - p.x, foe.y - p.y) < foe.r + 1.5) {
+        me.bladeReadyAt = this.t + 0.35;
+        this.events.push({ kind: 'blade', x: p.x, y: p.y });
+        this.damage(foe, 3.5 + me.bladeSpin * 0.3, me, { src: 'blade' });
+        return;
+      }
+    }
+  }
+
+  private zones(dt: number) {
+    this.spores = this.spores.filter((z) => this.t < z.until);
+    for (const me of this.f) {
+      if (me.def.id !== 'mushroom') continue;
+      const foe = this.foeOf(me);
+      if (this.t < foe.invulnUntil || this.t < foe.hideUntil) continue;
+      const inside = this.spores.some(
+        (z) => this.t - z.born > 0.4 && Math.hypot(foe.x - z.x, foe.y - z.y) < z.r + foe.r * 0.5,
+      );
+      if (inside) {
+        const dmg = 5 * dt * DMG_SCALE;
+        foe.hp -= dmg;
+        me.dealt += dmg;
+      }
+    }
   }
 
   private collide(a: Fighter, b: Fighter) {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
     const d = Math.hypot(dx, dy) || 0.001;
-    const minD = a.def.radius + b.def.radius;
+    const minD = a.r + b.r;
     if (d >= minD) return;
     const nx = dx / d;
     const ny = dy / d;
-    // Separate, weighted by mass.
-    const ma = a.def.mass * (this.t < a.hideUntil ? 3 : 1);
-    const mb = b.def.mass * (this.t < b.hideUntil ? 3 : 1);
+    const ma = a.mass * (this.t < a.hideUntil ? 3 : 1);
+    const mb = b.mass * (this.t < b.hideUntil ? 3 : 1);
     const overlap = minD - d;
     a.x -= nx * overlap * (mb / (ma + mb));
     a.y -= ny * overlap * (mb / (ma + mb));
     b.x += nx * overlap * (ma / (ma + mb));
     b.y += ny * overlap * (ma / (ma + mb));
-    // Pushing apart must not push a ball through a wall.
     for (const f of [a, b]) {
-      const r = f.def.radius;
-      f.x = Math.max(r, Math.min(ARENA.W - r, f.x));
-      f.y = Math.max(r, Math.min(ARENA.H - r, f.y));
+      f.x = Math.max(f.r, Math.min(ARENA.W - f.r, f.x));
+      f.y = Math.max(f.r, Math.min(ARENA.H - f.r, f.y));
     }
-    // Elastic bounce.
     const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
     if (rel > 0) {
       const j = (2 * rel) / (1 / ma + 1 / mb);
@@ -345,7 +592,7 @@ export class Battle {
     const cx = (a.x + b.x) / 2;
     const cy = (a.y + b.y) / 2;
     this.events.push({ kind: 'bump', x: cx, y: cy, power: Math.abs(rel) });
-    // Both sides hit at once; random order so neither side is favoured (e.g. ice freezing first).
+    // Both sides hit at once; random order so neither side is favoured.
     const [first, second] = this.rng.chance(0.5) ? [a, b] : [b, a];
     this.hit(first, second, cx, cy);
     this.hit(second, first, cx, cy);
@@ -353,31 +600,28 @@ export class Battle {
 
   /** One side of a bump: `me` hits `foe`. */
   private hit(me: Fighter, foe: Fighter, cx: number, cy: number) {
-    if (this.t < me.hideUntil || this.t < me.frozenUntil) return;
-    let dmg = me.def.contact;
+    if (this.t < me.hideUntil || this.t < me.frozenUntil || this.t < me.trappedUntil) return;
+    let dmg = me.contact;
     let pierce = false;
+    const { nx, ny } = this.dirTo(me, foe);
     switch (me.def.id) {
-      case 'chili': {
-        dmg += me.heat * 2;
+      case 'chili':
+        dmg += me.heat * 1.6;
         me.heat++;
         if (me.heat >= 5) {
           me.heat = 0;
-          dmg += 15;
+          dmg += 14;
           pierce = true;
-          const dx = foe.x - me.x;
-          const dy = foe.y - me.y;
-          const d = Math.hypot(dx, dy) || 1;
-          foe.vx += (dx / d) * 120;
-          foe.vy += (dy / d) * 120;
+          foe.vx += nx * 100;
+          foe.vy += ny * 100;
           this.events.push({ kind: 'explode', x: cx, y: cy, side: me.side });
         }
         break;
-      }
-      case 'rocket':
-        if (this.t < me.dashUntil) {
-          me.dashUntil = 0;
-          dmg = 22;
-        }
+      case 'brick':
+        foe.vx += nx * 70;
+        foe.vy += ny * 70;
+        foe.slamUntil = this.t + 0.8;
+        foe.slamDmg = 6;
         break;
       case 'math': {
         const op = this.rng.pick(['+', '−', '×'] as const);
@@ -385,7 +629,7 @@ export class Battle {
         let y = this.rng.int(1, 9);
         if (op === '−' && y > x) [x, y] = [y, x];
         const r = op === '+' ? x + y : op === '−' ? x - y : x * y;
-        dmg = Math.round((r > 20 ? r % 10 : r) * 1.8);
+        dmg = Math.round((r > 20 ? r % 10 : r) * 1.5);
         this.events.push({ kind: 'math', x: me.x, y: me.y - 14, text: `${x}${op}${y}=${r}`, dmg });
         break;
       }
@@ -395,54 +639,75 @@ export class Battle {
         foe.chillUntil = this.t + 3;
         if (foe.chill >= 2 && this.t >= foe.hideUntil) {
           foe.chill = 0;
-          foe.frozenUntil = this.t + 1.5;
+          foe.frozenUntil = this.t + 1.8;
           foe.dashUntil = 0;
           this.events.push({ kind: 'freeze', x: foe.x, y: foe.y, side: foe.side });
         }
         break;
     }
-    if (dmg <= 0) return;
-    // Every bump lands a little differently, and one in eight is a critical hit (×1.6).
-    const crit = this.rng.chance(0.125);
-    dmg *= this.rng.range(0.75, 1.25) * (crit ? 1.6 : 1);
-    if (crit) this.events.push({ kind: 'crit', x: foe.x, y: foe.y });
-    const dealt = this.damage(foe, dmg, me, dmg >= 12 || crit, pierce);
-    if (me.def.id === 'mosquito' && dealt > 0) {
-      const heal = Math.min(me.def.hp - me.hp, dealt * 0.5);
-      if (heal > 0) {
-        me.hp += heal;
-        this.events.push({ kind: 'heal', x: me.x, y: me.y, amount: heal, side: me.side });
-      }
+    if (this.t < me.dashUntil) {
+      me.dashUntil = 0;
+      dmg = Math.max(dmg, 15);
     }
+    if (dmg <= 0) return;
+    // Every bump lands a little differently, and one in eight is a critical hit (×1.5).
+    const crit = this.rng.chance(0.125);
+    dmg *= this.rng.range(0.8, 1.2) * (crit ? 1.5 : 1);
+    if (crit) this.events.push({ kind: 'crit', x: foe.x, y: foe.y });
+    const dealt = this.damage(foe, dmg, me, { big: dmg >= 12 || crit, pierce, src: 'bump' });
+    if (me.def.id === 'mosquito' && dealt > 0) this.heal(me, dealt * 0.4);
   }
 
-  /** Apply damage through shells and hiding. Returns what actually came off the HP. */
-  private damage(foe: Fighter, dmg: number, from: Fighter | null, big = false, pierce = false): number {
+  /** Apply damage through invulnerability, hiding and shells. Returns what came off the HP. */
+  private damage(
+    foe: Fighter,
+    raw: number,
+    from: Fighter | null,
+    opts: { big?: boolean; pierce?: boolean; src?: HitSrc } = {},
+  ): number {
+    if (this.t < foe.invulnUntil) return 0;
     if (this.t < foe.hideUntil) {
-      foe.stored += dmg;
+      foe.stored += raw;
       return 0;
     }
-    dmg *= DMG_SCALE;
-    let taken = dmg;
-    if (foe.shell > 0 && !pierce) {
-      taken = dmg / 2;
-      foe.shell -= dmg / 2;
-      if (foe.shell <= 0 && !foe.healed) {
-        foe.healed = true;
-        foe.shell = 0;
-        const heal = Math.min(20, foe.def.hp - (foe.hp - taken));
-        foe.hp += heal;
-        this.events.push({ kind: 'shell-break', x: foe.x, y: foe.y, side: foe.side });
-        if (heal > 0) this.events.push({ kind: 'heal', x: foe.x, y: foe.y, amount: heal, side: foe.side });
-      }
+    let taken = raw * DMG_SCALE;
+    let breakShell = false;
+    if (foe.shell > 0 && !opts.pierce) {
+      foe.shell -= taken / 2;
+      taken /= 2;
+      breakShell = foe.shell <= 0 && !foe.healed;
     }
     foe.hp -= taken;
     if (from) from.dealt += taken;
-    this.events.push({ kind: 'hit', x: foe.x, y: foe.y, dmg: taken, side: foe.side, big });
+    this.events.push({
+      kind: 'hit',
+      x: foe.x,
+      y: foe.y,
+      dmg: taken,
+      side: foe.side,
+      big: opts.big,
+      by: from?.def.id,
+      src: opts.src ?? (from ? 'bump' : 'self'),
+    });
+    if (breakShell) {
+      foe.healed = true;
+      foe.shell = 0;
+      this.events.push({ kind: 'shell-break', x: foe.x, y: foe.y, side: foe.side });
+      if (foe.hp > 0) this.heal(foe, 25);
+    }
     return taken;
   }
 
   private checkKo() {
+    // The cat gets back up while it has lives left.
+    for (const f of this.f) {
+      if (f.hp > 0 || f.lives <= 0) continue;
+      f.lives--;
+      f.maxHp = Math.max(10, Math.round(f.maxHp / 2));
+      f.hp = f.maxHp;
+      f.invulnUntil = this.t + 1;
+      this.events.push({ kind: 'revive', x: f.x, y: f.y, side: f.side, lives: f.lives });
+    }
     const [a, b] = this.f;
     if (a.hp > 0 && b.hp > 0) return;
     if (a.hp <= 0 && b.hp <= 0)

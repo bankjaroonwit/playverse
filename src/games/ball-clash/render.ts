@@ -1,13 +1,23 @@
+import { drawBallArt } from './art';
 import { ARENA, SUDDEN_S, type Battle, type BattleEvent, type Fighter } from './sim';
+import { SIDE_COLORS, THEME } from './theme';
 
 /**
- * Draws a battle on a canvas: the arena, the balls with their ability states, hooks,
- * and short-lived effects (sparks, rings, floating numbers) fed by battle events.
+ * Draws a battle on a canvas: the arena, aim arrows before launch, the balls with
+ * their ability states, projectiles and spore patches, and the effects.
+ *
+ * Game-feel techniques used (all drawn here, no assets): hit-stop on heavy hits and
+ * slow motion on the knockout, squash-and-stretch on impact, motion ghosts, impact
+ * stars, screen shake and flashes, and a signature hit effect per ball (flames,
+ * slashes, claw marks, glass shards, blood drops, ice shards, dust, digits…).
  * Purely cosmetic, so it uses Math.random.
  */
-export const SIDE_COLORS = ['#ff6fa5', '#3ddcff'] as const;
+export { SIDE_COLORS };
+
+type PKind = 'dot' | 'spark' | 'shard' | 'smoke' | 'flame' | 'bubble' | 'glyph' | 'drop' | 'chip' | 'home';
 
 interface Particle {
+  kind: PKind;
   x: number;
   y: number;
   vx: number;
@@ -17,6 +27,13 @@ interface Particle {
   size: number;
   color: string;
   gravity: number;
+  drag: number;
+  rot: number;
+  vr: number;
+  grow: number;
+  glyph?: string;
+  /** For 'home' particles: the side they fly to. */
+  to?: 0 | 1;
 }
 
 interface Ring {
@@ -27,121 +44,714 @@ interface Ring {
   radius: number;
   color: string;
   width: number;
+  hex?: boolean;
 }
 
 interface Floater {
   x: number;
   y: number;
+  vy: number;
   life: number;
   max: number;
   text: string;
   color: string;
   size: number;
-  box?: boolean;
+  box?: string;
+  sub?: string;
 }
+
+interface Mark {
+  kind: 'slash' | 'claw' | 'star' | 'crack' | 'arrow';
+  x: number;
+  y: number;
+  angle: number;
+  size: number;
+  color: string;
+  life: number;
+  max: number;
+}
+
+export interface AimState {
+  angles: [number, number];
+  ready: [boolean, boolean];
+}
+
+const PAD = 3;
+const GHOSTS = 7;
+
+function layout(w: number, h: number) {
+  const k = Math.min((w - PAD * 2) / ARENA.W, (h - PAD * 2) / ARENA.H);
+  return { k, ox: (w - ARENA.W * k) / 2, oy: (h - ARENA.H * k) / 2 };
+}
+
+/** Map a point on the canvas (CSS pixels) back to arena units, as draw() lays it out. */
+export function toArena(px: number, py: number, w: number, h: number): { x: number; y: number } {
+  const { k, ox, oy } = layout(w, h);
+  return { x: (px - ox) / k, y: (py - oy) / k };
+}
+
+/** Straight path from a point along an angle, reflecting off the walls (for the aim preview). */
+export function aimPath(
+  x: number,
+  y: number,
+  a: number,
+  r: number,
+  length: number,
+): { x: number; y: number }[] {
+  const pts = [{ x, y }];
+  let vx = Math.cos(a);
+  let vy = Math.sin(a);
+  let left = length;
+  for (let bounce = 0; bounce < 3 && left > 0; bounce++) {
+    const tx = vx > 0 ? (ARENA.W - r - x) / vx : vx < 0 ? (r - x) / vx : Infinity;
+    const ty = vy > 0 ? (ARENA.H - r - y) / vy : vy < 0 ? (r - y) / vy : Infinity;
+    const t = Math.min(tx, ty, left);
+    x += vx * t;
+    y += vy * t;
+    left -= t;
+    pts.push({ x, y });
+    if (t === tx) vx = -vx;
+    if (t === ty) vy = -vy;
+  }
+  return pts;
+}
+
+const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const pick = <T>(xs: readonly T[]) => xs[Math.floor(Math.random() * xs.length)]!;
 
 export class ArenaView {
   private parts: Particle[] = [];
   private rings: Ring[] = [];
   private floats: Floater[] = [];
+  private marks: Mark[] = [];
   private shake = 0;
   private time = 0;
-  private flash: { side: 0 | 1; life: number }[] = [];
+  private flashHit: [number, number] = [0, 0];
+  private screen = { color: '#ffffff', alpha: 0 };
+  private hitStop = 0;
+  private slowMo = 0;
+  private squash: { amt: number; angle: number }[] = [
+    { amt: 0, angle: 0 },
+    { amt: 0, angle: 0 },
+  ];
+  private ghosts: { x: number; y: number }[][] = [[], []];
+  private ghostTick = 0;
+  /** Delayed HP for the white "damage trail" on the bars. */
+  readonly trail: [number, number] = [0, 0];
 
-  /** Turn sim events into effects. */
+  /** How fast the sim should run this frame (hit-stop freezes it, the knockout slows it). */
+  timeScale(): number {
+    if (this.hitStop > 0) return 0.04;
+    if (this.slowMo > 0) return 0.3;
+    return 1;
+  }
+
+  private p(o: Partial<Particle> & { x: number; y: number }) {
+    const life = o.life ?? rnd(0.3, 0.6);
+    this.parts.push({
+      kind: 'dot',
+      vx: 0,
+      vy: 0,
+      size: 1,
+      color: '#fff',
+      gravity: 0,
+      drag: 3,
+      rot: rnd(0, Math.PI * 2),
+      vr: 0,
+      grow: 0,
+      max: life,
+      ...o,
+      life,
+    });
+  }
+
+  private burst(x: number, y: number, n: number, speed: number, o: Partial<Particle>) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = speed * rnd(0.35, 1);
+      this.p({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vr: rnd(-12, 12), ...o });
+    }
+  }
+
+  private float(
+    x: number,
+    y: number,
+    text: string,
+    color: string,
+    size: number,
+    extra: Partial<Floater> = {},
+  ) {
+    this.floats.push({ x, y, vy: -16, life: 1, max: 1, text, color, size, ...extra });
+  }
+
+  private impactStar(x: number, y: number, size: number, color: string) {
+    this.marks.push({ kind: 'star', x, y, angle: rnd(0, Math.PI), size, color, life: 0.16, max: 0.16 });
+  }
+
+  private squashOf(side: 0 | 1, angle: number, amt: number) {
+    this.squash[side] = { amt: Math.max(this.squash[side]!.amt, amt), angle };
+  }
+
+  /** Each ball's own way of landing a hit. */
+  private signatureHit(e: Extract<BattleEvent, { kind: 'hit' }>, b: Battle) {
+    const foe = b.f[e.side];
+    const by = e.by;
+    const x = foe.x;
+    const y = foe.y;
+    const r = foe.r;
+    switch (e.src) {
+      case 'blade':
+        this.marks.push({
+          kind: 'slash',
+          x,
+          y,
+          angle: rnd(-0.6, 0.6) + Math.PI / 4,
+          size: r * 2.6,
+          color: '#eaf6ff',
+          life: 0.22,
+          max: 0.22,
+        });
+        this.burst(x, y, 6, 70, { kind: 'spark', color: '#ffffff', size: 1, life: 0.25 });
+        return;
+      case 'bolt':
+        this.marks.push({
+          kind: 'arrow',
+          x,
+          y,
+          angle: rnd(0, Math.PI * 2),
+          size: r,
+          color: '#ffd166',
+          life: 0.45,
+          max: 0.45,
+        });
+        this.burst(x, y, 7, 60, { kind: 'chip', color: '#a0522d', size: 1.2, gravity: 120, life: 0.5 });
+        return;
+      case 'clone':
+        this.burst(x, y, 12, 80, {
+          kind: 'shard',
+          color: pick(['#e9f2ff', '#bcd0ee', '#ffffff']),
+          size: 2,
+          gravity: 60,
+          life: 0.6,
+        });
+        return;
+      case 'bubble':
+        this.burst(x, y, 10, 50, { kind: 'drop', color: '#bdefff', size: 1.2, gravity: 140, life: 0.5 });
+        return;
+      case 'hook':
+        this.burst(x, y, 8, 70, { kind: 'spark', color: '#ffd2a8', size: 1, life: 0.3 });
+        return;
+      case 'shock':
+        this.rings.push({
+          x: b.f[foe.side === 0 ? 1 : 0].x,
+          y: b.f[foe.side === 0 ? 1 : 0].y,
+          life: 0.6,
+          max: 0.6,
+          radius: 55,
+          color: '#4ade80',
+          width: 3,
+          hex: true,
+        });
+        return;
+      case 'slam':
+        this.wallCrack(x, y, r);
+        this.burst(x, y, 10, 50, {
+          kind: 'smoke',
+          color: 'rgba(200,190,230,0.5)',
+          size: 3,
+          grow: 8,
+          life: 0.7,
+          drag: 4,
+        });
+        return;
+      default:
+        break;
+    }
+    if (e.src !== 'bump' || !by) return;
+    switch (by) {
+      case 'chili':
+        this.burst(x, y, 10, 60, { kind: 'flame', color: '#ff7b2a', size: 2.2, life: 0.45, gravity: -60 });
+        this.burst(x, y, 8, 90, { kind: 'spark', color: '#ffd166', size: 0.9, gravity: 80, life: 0.5 });
+        break;
+      case 'dagger':
+        this.marks.push({
+          kind: 'slash',
+          x,
+          y,
+          angle: rnd(0, Math.PI),
+          size: r * 2.4,
+          color: '#ffffff',
+          life: 0.2,
+          max: 0.2,
+        });
+        break;
+      case 'rocket':
+        this.burst(x, y, 8, 50, {
+          kind: 'smoke',
+          color: 'rgba(230,220,255,0.55)',
+          size: 2.5,
+          grow: 9,
+          life: 0.7,
+          drag: 3,
+        });
+        break;
+      case 'coconut':
+        this.burst(x, y, 9, 70, {
+          kind: 'chip',
+          color: pick(['#8d5a3b', '#6b3f22']),
+          size: 1.4,
+          gravity: 140,
+          life: 0.6,
+        });
+        break;
+      case 'turtle':
+        this.burst(x, y, 6, 50, { kind: 'chip', color: '#2a9d55', size: 1.3, gravity: 100, life: 0.5 });
+        break;
+      case 'brick':
+        this.burst(x, y, 10, 45, {
+          kind: 'smoke',
+          color: 'rgba(210,180,160,0.55)',
+          size: 3,
+          grow: 10,
+          life: 0.8,
+          drag: 4,
+        });
+        this.burst(x, y, 8, 80, {
+          kind: 'chip',
+          color: pick(['#b5532c', '#d97a4f']),
+          size: 1.8,
+          gravity: 160,
+          life: 0.7,
+        });
+        this.shake = Math.max(this.shake, 3);
+        break;
+      case 'math':
+        for (let i = 0; i < 7; i++) {
+          const a = rnd(0, Math.PI * 2);
+          this.p({
+            kind: 'glyph',
+            glyph: pick(['1', '2', '3', '7', '9', '+', '×', '−', '=']),
+            x,
+            y,
+            vx: Math.cos(a) * 50,
+            vy: Math.sin(a) * 50,
+            size: 4,
+            color: pick(['#93c5fd', '#ffd166', '#ffffff']),
+            life: 0.7,
+            drag: 4,
+          });
+        }
+        break;
+      case 'mirror':
+        this.burst(x, y, 6, 60, { kind: 'shard', color: '#dfe9fb', size: 1.6, gravity: 60, life: 0.5 });
+        break;
+      case 'blackhole':
+        this.burst(x, y, 8, 40, { kind: 'dot', color: '#c4a7ff', size: 1, life: 0.5 });
+        break;
+      case 'bubble':
+        this.burst(x, y, 6, 40, { kind: 'bubble', color: '#bdefff', size: 1.5, life: 0.6, gravity: -30 });
+        break;
+      case 'mosquito':
+        break; // its blood drops come from the heal event
+      case 'mushroom':
+        this.burst(x, y, 6, 30, { kind: 'bubble', color: '#a3e635', size: 1.3, life: 0.7, gravity: -25 });
+        break;
+      case 'ice':
+        this.burst(x, y, 8, 70, {
+          kind: 'shard',
+          color: pick(['#e0f7ff', '#a5e9ff']),
+          size: 1.7,
+          gravity: 80,
+          life: 0.55,
+        });
+        this.burst(x, y, 4, 30, { kind: 'glyph', glyph: '❄', color: '#e0f7ff', size: 4, life: 0.7 });
+        break;
+      case 'gacha':
+        this.burst(x, y, 10, 70, {
+          kind: 'chip',
+          color: pick(['#ff6fa5', '#ffd166', '#4ade80', '#60a5fa']),
+          size: 1.3,
+          gravity: 90,
+          life: 0.7,
+        });
+        break;
+      case 'cat':
+        this.marks.push({
+          kind: 'claw',
+          x,
+          y,
+          angle: rnd(-0.5, 0.5),
+          size: r * 1.8,
+          color: '#ffffff',
+          life: 0.35,
+          max: 0.35,
+        });
+        break;
+      case 'egg':
+        this.rings.push({
+          x,
+          y: y + r * 0.8,
+          life: 0.4,
+          max: 0.4,
+          radius: r * 2.2,
+          color: 'rgba(255,255,255,0.6)',
+          width: 1.5,
+        });
+        this.burst(x, y + r * 0.6, 6, 40, {
+          kind: 'smoke',
+          color: 'rgba(220,210,190,0.5)',
+          size: 2,
+          grow: 7,
+          life: 0.6,
+        });
+        break;
+    }
+  }
+
+  private wallCrack(x: number, y: number, r: number) {
+    const cx = x < r + 1 ? 0 : x > ARENA.W - r - 1 ? ARENA.W : x;
+    const cy = y < r + 1 ? 0 : y > ARENA.H - r - 1 ? ARENA.H : y;
+    this.marks.push({
+      kind: 'crack',
+      x: cx,
+      y: cy,
+      angle: 0,
+      size: 9,
+      color: '#ffffff',
+      life: 1.2,
+      max: 1.2,
+    });
+  }
+
   feed(events: readonly BattleEvent[], b: Battle) {
     for (const e of events) {
       switch (e.kind) {
-        case 'bump':
-          this.sparks(e.x, e.y, Math.min(14, 4 + e.power / 20), '#fff6c2', 60 + e.power * 0.5);
+        case 'bump': {
+          const p = Math.min(1, e.power / 120);
+          this.impactStar(e.x, e.y, 6 + p * 10, '#fff6c2');
+          this.burst(e.x, e.y, 4 + Math.round(p * 8), 50 + e.power * 0.5, {
+            kind: 'spark',
+            color: '#fff6c2',
+            size: 0.9,
+            life: 0.3,
+          });
+          const [a, c] = b.f;
+          const ang = Math.atan2(c.y - a.y, c.x - a.x);
+          this.squashOf(0, ang, 0.18 + p * 0.25);
+          this.squashOf(1, ang, 0.18 + p * 0.25);
           break;
+        }
         case 'hit': {
           const f = b.f[e.side];
-          this.floats.push({
-            x: e.x + (Math.random() - 0.5) * 6,
-            y: e.y - f.def.radius - 2,
-            life: 0.9,
-            max: 0.9,
-            text: `-${Math.round(e.dmg)}`,
-            color: e.big ? '#ffd23f' : '#ff5470',
-            size: e.big ? 9 : 6.5,
-          });
-          this.flash.push({ side: e.side, life: 0.12 });
-          this.shake = Math.max(this.shake, e.big ? 3.2 : Math.min(2, e.dmg / 8));
+          this.signatureHit(e, b);
+          if (e.dmg < 0.5) break;
+          this.float(
+            f.x + rnd(-4, 4),
+            f.y - f.r - 3,
+            `${Math.round(e.dmg)}`,
+            e.big ? THEME.gold : '#ff5e7e',
+            e.big ? 9.5 : 7,
+          );
+          this.flashHit[e.side] = 0.12;
+          this.shake = Math.max(this.shake, e.big ? 2.8 : Math.min(1.6, e.dmg / 9));
+          if (e.big) this.hitStop = Math.max(this.hitStop, 0.07);
           break;
         }
         case 'crit':
-          this.floats.push({
-            x: e.x,
-            y: e.y - 16,
-            life: 0.8,
-            max: 0.8,
-            text: 'คริ!',
-            color: '#ffd23f',
-            size: 8,
-          });
+          this.float(e.x, e.y - 19, 'CRIT!', THEME.gold, 6.5, { box: '#e11d48' });
+          this.impactStar(e.x, e.y, 18, THEME.gold);
+          this.hitStop = Math.max(this.hitStop, 0.09);
           break;
-        case 'wall':
-          if (e.power > 60) this.sparks(e.x, e.y, 5, '#9fdcff', 40);
+        case 'wall': {
+          const f = b.f[e.side];
+          if (e.power > 55) {
+            this.burst(e.x, e.y, 5, 35, { kind: 'spark', color: '#9fdcff', size: 0.8, life: 0.25 });
+            const ang = e.x <= f.r + 0.5 || e.x >= ARENA.W - f.r - 0.5 ? 0 : Math.PI / 2;
+            this.squashOf(e.side, ang, Math.min(0.3, e.power / 300));
+          }
           break;
+        }
         case 'explode':
-          this.rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, radius: 32, color: '#ff8c3a', width: 4 });
-          this.sparks(e.x, e.y, 26, '#ff6a2a', 140);
-          this.sparks(e.x, e.y, 14, '#ffd23f', 100);
-          this.shake = 4.5;
-          break;
-        case 'heal':
-          this.floats.push({
+          this.rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, radius: 36, color: '#ffb347', width: 4 });
+          this.p({
+            kind: 'smoke',
             x: e.x,
-            y: e.y - 14,
-            life: 0.9,
-            max: 0.9,
-            text: `+${Math.round(e.amount)}`,
-            color: '#3ddc97',
-            size: 6.5,
+            y: e.y,
+            size: 6,
+            grow: 40,
+            color: 'rgba(255,170,60,0.85)',
+            life: 0.35,
+            drag: 0,
           });
+          this.burst(e.x, e.y, 14, 40, {
+            kind: 'smoke',
+            color: 'rgba(90,70,90,0.55)',
+            size: 3,
+            grow: 12,
+            life: 1,
+            drag: 2.5,
+            gravity: -15,
+          });
+          this.burst(e.x, e.y, 22, 140, { kind: 'flame', color: '#ff6a2a', size: 2.2, life: 0.5 });
+          this.burst(e.x, e.y, 16, 120, {
+            kind: 'spark',
+            color: THEME.gold,
+            size: 1,
+            gravity: 120,
+            life: 0.8,
+          });
+          this.screen = { color: '#ffb347', alpha: 0.35 };
+          this.shake = 4.5;
+          this.hitStop = Math.max(this.hitStop, 0.12);
           break;
+        case 'heal': {
+          const f = b.f[e.side];
+          if (f.def.id === 'mosquito') {
+            const foe = b.f[e.side === 0 ? 1 : 0];
+            for (let i = 0; i < 6; i++)
+              this.p({
+                kind: 'home',
+                to: e.side,
+                x: foe.x + rnd(-3, 3),
+                y: foe.y + rnd(-3, 3),
+                vx: rnd(-40, 40),
+                vy: rnd(-40, 40),
+                size: 1.3,
+                color: '#e11d48',
+                life: 0.8,
+                drag: 1,
+              });
+          } else {
+            for (let i = 0; i < 6; i++)
+              this.p({
+                kind: 'glyph',
+                glyph: '+',
+                x: e.x + rnd(-6, 6),
+                y: e.y + rnd(-4, 4),
+                vy: -25,
+                size: 4.5,
+                color: '#4ade80',
+                life: 0.8,
+                drag: 1,
+              });
+          }
+          this.float(e.x, e.y - 15, `+${Math.round(e.amount)}`, '#4ade80', 6.5);
+          break;
+        }
         case 'shell-break':
-          this.sparks(e.x, e.y, 18, '#8d5a3b', 90, 160);
-          this.sparks(e.x, e.y, 10, '#e9f7ff', 70, 160);
-          this.floats.push({ x: e.x, y: e.y - 18, life: 1, max: 1, text: '🥥 แตก!', color: '#fff', size: 7 });
+          for (const dir of [-1, 1])
+            this.p({
+              kind: 'shard',
+              x: e.x + dir * 3,
+              y: e.y,
+              vx: dir * 60,
+              vy: -50,
+              gravity: 200,
+              size: 5,
+              color: '#6b3f22',
+              vr: dir * 10,
+              life: 0.9,
+              drag: 1,
+            });
+          this.burst(e.x, e.y, 16, 80, {
+            kind: 'drop',
+            color: '#f1f5f9',
+            size: 1.3,
+            gravity: 180,
+            life: 0.7,
+          });
+          this.float(e.x, e.y - 20, 'เปลือกแตก!', '#ffffff', 6.5);
+          this.hitStop = Math.max(this.hitStop, 0.08);
+          break;
+        case 'hide':
+          this.rings.push({
+            x: b.f[e.side].x,
+            y: b.f[e.side].y,
+            life: 0.4,
+            max: 0.4,
+            radius: 16,
+            color: '#86efac',
+            width: 2,
+            hex: true,
+          });
           break;
         case 'shockwave':
-          this.rings.push({ x: e.x, y: e.y, life: 0.55, max: 0.55, radius: 55, color: '#3ddc97', width: 3 });
-          if (e.dmg > 0) this.shake = 3.5;
+          this.rings.push({
+            x: e.x,
+            y: e.y,
+            life: 0.6,
+            max: 0.6,
+            radius: 54,
+            color: '#4ade80',
+            width: 3.5,
+            hex: true,
+          });
+          this.rings.push({ x: e.x, y: e.y, life: 0.45, max: 0.45, radius: 36, color: '#bbf7d0', width: 2 });
+          this.burst(e.x, e.y, 12, 70, {
+            kind: 'smoke',
+            color: 'rgba(200,255,220,0.35)',
+            size: 2.5,
+            grow: 8,
+            life: 0.6,
+          });
+          if (e.dmg > 0) {
+            this.shake = 3.5;
+            this.hitStop = Math.max(this.hitStop, 0.08);
+          }
           break;
         case 'dash':
+          this.rings.push({
+            x: b.f[e.side].x,
+            y: b.f[e.side].y,
+            life: 0.3,
+            max: 0.3,
+            radius: 14,
+            color: '#c4b5fd',
+            width: 2,
+          });
           break;
         case 'stun':
-          this.floats.push({ x: e.x, y: e.y - 16, life: 0.8, max: 0.8, text: '💫', color: '#fff', size: 9 });
-          this.shake = 2.5;
+          this.float(e.x, e.y - 18, 'มึน!', THEME.gold, 7);
+          this.wallCrack(e.x, e.y, b.f[e.side].r);
+          this.shake = 2.4;
           break;
         case 'freeze':
-          this.sparks(e.x, e.y, 16, '#cdefff', 70);
-          this.floats.push({
-            x: e.x,
-            y: e.y - 18,
-            life: 0.9,
-            max: 0.9,
-            text: '❄️ แข็ง!',
-            color: '#cdefff',
-            size: 7,
+          this.burst(e.x, e.y, 16, 75, {
+            kind: 'shard',
+            color: pick(['#e0f7ff', '#a5e9ff', '#ffffff']),
+            size: 1.8,
+            life: 0.7,
+            gravity: 40,
           });
+          this.rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, radius: 22, color: '#bae6fd', width: 2.5 });
+          this.float(e.x, e.y - 20, 'แข็ง!', '#e0f7ff', 7);
+          this.screen = { color: '#bae6fd', alpha: 0.18 };
           break;
         case 'math':
           this.floats.push({
             x: e.x,
             y: e.y,
-            life: 1.1,
-            max: 1.1,
-            text: e.dmg > 0 ? e.text : `${e.text} วืด!`,
-            color: '#fff',
+            vy: -12,
+            life: 1.3,
+            max: 1.3,
+            text: e.text,
+            color: '#ffffff',
             size: 6,
-            box: true,
+            box: '#1d4ed8',
+            sub: e.dmg > 0 ? undefined : 'วืด!',
           });
           break;
+        case 'cast': {
+          const f = b.f[e.side];
+          if (e.what === 'clone')
+            this.burst(f.x, f.y, 8, 40, { kind: 'spark', color: '#e9f2ff', size: 0.9, life: 0.4 });
+          if (e.what === 'bolt')
+            this.burst(f.x, f.y, 4, 30, {
+              kind: 'smoke',
+              color: 'rgba(255,255,255,0.4)',
+              size: 1.5,
+              grow: 5,
+              life: 0.4,
+            });
+          break;
+        }
         case 'yank':
-          this.sparks(e.x, e.y, 8, '#f4a261', 60);
+          this.float(e.x, e.y - 18, 'กระชาก!', '#ffd2a8', 6.5);
+          this.burst(e.x, e.y, 8, 60, { kind: 'spark', color: '#ffd2a8', size: 1, life: 0.3 });
+          break;
+        case 'slam':
+          this.float(e.x, e.y - 18, 'ชนกำแพง!', THEME.gold, 6.5);
+          this.shake = 3;
+          break;
+        case 'pop':
+          if (e.what === 'bubble')
+            this.burst(e.x, e.y, 8, 40, {
+              kind: 'drop',
+              color: '#bdefff',
+              size: 1,
+              gravity: 120,
+              life: 0.45,
+            });
+          else if (e.what === 'clone')
+            this.burst(e.x, e.y, 10, 60, {
+              kind: 'shard',
+              color: '#dfe9fb',
+              size: 1.6,
+              gravity: 60,
+              life: 0.5,
+            });
+          break;
+        case 'trap':
+          this.float(e.x, e.y - 18, 'ติดฟอง!', '#bdefff', 6.5);
+          break;
+        case 'blade':
+          break;
+        case 'gacha': {
+          const f = b.f[e.side];
+          const label: Record<string, string> = {
+            dash: 'พุ่ง!',
+            heal: 'ฟื้น!',
+            freeze: 'แช่แข็ง!',
+            bolt: 'ยิงศร!',
+            blast: 'ตูม!',
+          };
+          this.floats.push({
+            x: f.x,
+            y: f.y - 19,
+            vy: -10,
+            life: 1.1,
+            max: 1.1,
+            text: label[e.roll]!,
+            color: '#ffffff',
+            size: 6,
+            box: '#db2777',
+            sub: '🎰',
+          });
+          this.burst(f.x, f.y - 8, 12, 60, {
+            kind: 'chip',
+            color: pick(['#ff6fa5', '#ffd166', '#4ade80', '#60a5fa']),
+            size: 1.2,
+            gravity: 100,
+            life: 0.8,
+          });
+          break;
+        }
+        case 'hatch':
+          for (let i = 0; i < 8; i++)
+            this.p({
+              kind: 'shard',
+              x: e.x,
+              y: e.y,
+              vx: rnd(-70, 70),
+              vy: rnd(-90, -20),
+              gravity: 220,
+              size: rnd(2.5, 4),
+              color: '#f6ecd3',
+              vr: rnd(-12, 12),
+              life: 0.9,
+              drag: 1,
+            });
+          this.rings.push({ x: e.x, y: e.y, life: 0.7, max: 0.7, radius: 40, color: '#4ade80', width: 4 });
+          this.float(e.x, e.y - 22, 'ฟักแล้ว! 🦖', '#4ade80', 8);
+          this.shake = 4;
+          this.hitStop = Math.max(this.hitStop, 0.1);
+          break;
+        case 'revive':
+          this.rings.push({ x: e.x, y: e.y, life: 0.8, max: 0.8, radius: 28, color: THEME.gold, width: 3 });
+          for (let i = 0; i < 6; i++)
+            this.p({
+              kind: 'glyph',
+              glyph: '🐾',
+              x: e.x + rnd(-8, 8),
+              y: e.y + rnd(-4, 4),
+              vy: -22,
+              size: 4.5,
+              color: '#fff',
+              life: 1,
+              drag: 1,
+            });
+          this.float(e.x, e.y - 22, `ฟื้นคืนชีพ! (${e.lives})`, THEME.gold, 6.5);
+          this.screen = { color: '#fff3c4', alpha: 0.25 };
           break;
         case 'cheer':
           this.rings.push({
@@ -149,317 +759,877 @@ export class ArenaView {
             y: e.y,
             life: 0.45,
             max: 0.45,
-            radius: 9,
+            radius: 10,
             color: SIDE_COLORS[e.side],
             width: 2,
           });
           break;
+        case 'sudden':
+          this.screen = { color: '#ff4d2a', alpha: 0.3 };
+          break;
         case 'ko': {
           const f = b.f[e.side];
-          this.sparks(e.x, e.y, 40, f.def.color, 160, 120);
-          this.sparks(e.x, e.y, 20, '#ffffff', 120, 120);
-          this.rings.push({ x: e.x, y: e.y, life: 0.7, max: 0.7, radius: 45, color: '#fff', width: 4 });
+          for (let i = 0; i < 16; i++)
+            this.p({
+              kind: 'shard',
+              x: e.x,
+              y: e.y,
+              vx: rnd(-110, 110),
+              vy: rnd(-110, 110),
+              gravity: 90,
+              size: rnd(2, 4.5),
+              color: pick([f.def.color, '#ffffff']),
+              vr: rnd(-14, 14),
+              life: 1.3,
+              drag: 1.5,
+            });
+          this.burst(e.x, e.y, 24, 140, { kind: 'spark', color: '#ffffff', size: 1.1, life: 0.8 });
+          this.rings.push({ x: e.x, y: e.y, life: 0.8, max: 0.8, radius: 50, color: '#ffffff', width: 5 });
+          this.screen = { color: '#ffffff', alpha: 0.6 };
           this.shake = 6;
+          this.slowMo = 0.9;
           break;
         }
+        default:
+          break;
       }
-    }
-  }
-
-  private sparks(x: number, y: number, n: number, color: string, speed: number, gravity = 0) {
-    for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const v = speed * (0.3 + Math.random() * 0.8);
-      const life = 0.25 + Math.random() * 0.35;
-      this.parts.push({
-        x,
-        y,
-        vx: Math.cos(a) * v,
-        vy: Math.sin(a) * v,
-        life,
-        max: life,
-        size: 0.8 + Math.random() * 1.4,
-        color,
-        gravity,
-      });
     }
   }
 
   update(dtMs: number, b: Battle) {
     const dt = Math.min(0.05, dtMs / 1000);
     this.time += dt;
-    // Trails behind dashing rockets and hot chilis.
+    this.hitStop = Math.max(0, this.hitStop - dt);
+    this.slowMo = Math.max(0, this.slowMo - dt);
+    const sim = dt * this.timeScale();
     for (const f of b.f) {
-      if (b.t < f.dashUntil && Math.random() < 0.9) {
-        this.parts.push({
-          x: f.x - (f.vx / 60) * 2,
-          y: f.y - (f.vy / 60) * 2,
-          vx: -f.vx * 0.1 + (Math.random() - 0.5) * 20,
-          vy: -f.vy * 0.1 + (Math.random() - 0.5) * 20,
-          life: 0.35,
-          max: 0.35,
-          size: 2 + Math.random() * 2,
-          color: Math.random() < 0.5 ? '#ffb13d' : '#ff5a2a',
-          gravity: 0,
-        });
-      }
-      if (f.def.id === 'chili' && f.heat >= 3 && Math.random() < 0.25 * f.heat * dt * 30) {
-        this.parts.push({
-          x: f.x + (Math.random() - 0.5) * f.def.radius,
-          y: f.y - f.def.radius * 0.6,
-          vx: (Math.random() - 0.5) * 10,
-          vy: -25 - Math.random() * 20,
-          life: 0.4,
-          max: 0.4,
-          size: 1 + Math.random() * 1.5,
-          color: '#ff7b2a',
-          gravity: 0,
-        });
+      const i = f.side;
+      this.trail[i] =
+        this.trail[i] === 0
+          ? f.hp
+          : Math.max(f.hp, this.trail[i] - (this.trail[i] - f.hp) * Math.min(1, 2.5 * dt) - 4 * dt);
+      this.squash[i]!.amt *= Math.exp(-12 * dt);
+      this.ambient(f, b, sim);
+    }
+    // Motion ghosts.
+    if ((this.ghostTick += dt) > 0.025) {
+      this.ghostTick = 0;
+      for (const f of b.f) {
+        const g = this.ghosts[f.side]!;
+        g.unshift({ x: f.x, y: f.y });
+        if (g.length > GHOSTS) g.pop();
       }
     }
     for (const p of this.parts) {
-      p.life -= dt;
-      p.vx *= Math.exp(-3 * dt);
-      p.vy = p.vy * Math.exp(-3 * dt) + p.gravity * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
+      p.life -= sim;
+      if (p.kind === 'home' && p.to !== undefined) {
+        const t = b.f[p.to];
+        const dx = t.x - p.x;
+        const dy = t.y - p.y;
+        const d = Math.hypot(dx, dy) || 1;
+        p.vx += (dx / d) * 600 * sim;
+        p.vy += (dy / d) * 600 * sim;
+        if (d < t.r) p.life = 0;
+      }
+      p.vx *= Math.exp(-p.drag * sim);
+      p.vy = p.vy * Math.exp(-p.drag * sim) + p.gravity * sim;
+      p.x += p.vx * sim;
+      p.y += p.vy * sim;
+      p.rot += p.vr * sim;
+      p.size += p.grow * sim;
     }
     this.parts = this.parts.filter((p) => p.life > 0);
+    if (this.parts.length > 700) this.parts.splice(0, this.parts.length - 700);
     for (const r of this.rings) r.life -= dt;
     this.rings = this.rings.filter((r) => r.life > 0);
+    for (const m of this.marks) m.life -= dt;
+    this.marks = this.marks.filter((m) => m.life > 0);
     for (const f of this.floats) {
       f.life -= dt;
-      f.y -= 14 * dt;
+      f.y += f.vy * dt;
+      f.vy *= Math.exp(-2 * dt);
     }
     this.floats = this.floats.filter((f) => f.life > 0);
-    for (const f of this.flash) f.life -= dt;
-    this.flash = this.flash.filter((f) => f.life > 0);
+    this.flashHit = [Math.max(0, this.flashHit[0] - dt), Math.max(0, this.flashHit[1] - dt)];
+    this.screen.alpha *= Math.exp(-6 * dt);
     this.shake *= Math.exp(-9 * dt);
   }
 
-  draw(g: CanvasRenderingContext2D, w: number, h: number, b: Battle) {
-    const pad = 4;
-    const k = Math.min((w - pad * 2) / ARENA.W, (h - pad * 2) / ARENA.H);
-    const ox = (w - ARENA.W * k) / 2 + (Math.random() - 0.5) * this.shake * k * 0.6;
-    const oy = (h - ARENA.H * k) / 2 + (Math.random() - 0.5) * this.shake * k * 0.6;
+  /** Each ball's idle effects: flames, smoke, frost, spirals, bubbles, spores… */
+  private ambient(f: Fighter, b: Battle, dt: number) {
+    if (dt <= 0 || !b.launched) return;
+    const chance = (perSec: number) => Math.random() < perSec * dt;
+    const foe = b.f[f.side === 0 ? 1 : 0];
+    if (b.t < f.dashUntil) {
+      for (let i = 0; i < 2; i++)
+        this.p({
+          kind: 'flame',
+          x: f.x - (f.vx / 60) * 2,
+          y: f.y - (f.vy / 60) * 2,
+          vx: -f.vx * 0.15 + rnd(-15, 15),
+          vy: -f.vy * 0.15 + rnd(-15, 15),
+          size: rnd(1.8, 3),
+          color: '#ffb13d',
+          life: 0.35,
+        });
+      if (chance(25))
+        this.p({
+          kind: 'smoke',
+          x: f.x,
+          y: f.y,
+          size: 2,
+          grow: 8,
+          color: 'rgba(220,215,240,0.4)',
+          life: 0.8,
+          drag: 2,
+        });
+    }
+    switch (f.def.id) {
+      case 'chili':
+        if (f.heat > 0 && chance(f.heat * 9))
+          this.p({
+            kind: 'flame',
+            x: f.x + rnd(-1, 1) * f.r * 0.6,
+            y: f.y - f.r * 0.5,
+            vx: rnd(-8, 8),
+            vy: rnd(-35, -20),
+            size: rnd(1.2, 2.4),
+            color: f.heat >= 4 ? '#fde047' : '#ff7b2a',
+            life: 0.45,
+            drag: 1,
+          });
+        break;
+      case 'ice':
+        if (chance(10))
+          this.p({
+            kind: 'glyph',
+            glyph: pick(['❄', '·', '✦']),
+            x: f.x + rnd(-f.r, f.r),
+            y: f.y + rnd(-f.r, f.r),
+            size: rnd(2.5, 4),
+            color: '#e0f7ff',
+            life: 0.8,
+            drag: 2,
+          });
+        break;
+      case 'blackhole':
+        for (let i = 0; i < 2; i++) {
+          if (!chance(14)) continue;
+          const a = rnd(0, Math.PI * 2);
+          const d = rnd(20, 32);
+          this.p({
+            kind: 'home',
+            to: f.side,
+            x: f.x + Math.cos(a) * d,
+            y: f.y + Math.sin(a) * d,
+            vx: -Math.sin(a) * 45,
+            vy: Math.cos(a) * 45,
+            size: rnd(0.6, 1.1),
+            color: pick(['#c4b5fd', '#f0abfc', '#ffffff']),
+            life: 1,
+            drag: 0.5,
+          });
+        }
+        if (Math.hypot(foe.x - f.x, foe.y - f.y) < f.r + foe.r + 22 && chance(16))
+          this.p({
+            kind: 'home',
+            to: f.side,
+            x: foe.x,
+            y: foe.y,
+            vx: rnd(-20, 20),
+            vy: rnd(-20, 20),
+            size: 1,
+            color: '#a78bfa',
+            life: 0.9,
+            drag: 0.5,
+          });
+        break;
+      case 'bubble':
+        if (chance(5))
+          this.p({
+            kind: 'bubble',
+            x: f.x + rnd(-f.r, f.r),
+            y: f.y + f.r * 0.5,
+            vy: -18,
+            vx: rnd(-6, 6),
+            size: rnd(0.8, 1.6),
+            color: '#bdefff',
+            life: 1,
+            drag: 0.5,
+          });
+        break;
+      case 'mushroom':
+        if (chance(6))
+          this.p({
+            kind: 'dot',
+            x: f.x + rnd(-f.r, f.r),
+            y: f.y - f.r * 0.6,
+            vy: -10,
+            vx: rnd(-8, 8),
+            size: 0.8,
+            color: '#d9f99d',
+            life: 1.2,
+            drag: 0.5,
+          });
+        break;
+      case 'mirror':
+        if (chance(4))
+          this.p({
+            kind: 'glyph',
+            glyph: '✦',
+            x: f.x + rnd(-f.r, f.r),
+            y: f.y + rnd(-f.r, f.r),
+            size: 3.5,
+            color: '#ffffff',
+            life: 0.5,
+            drag: 2,
+          });
+        break;
+      case 'mosquito':
+        if (chance(10))
+          this.p({
+            kind: 'spark',
+            x: f.x,
+            y: f.y,
+            vx: -f.vx * 0.4,
+            vy: -f.vy * 0.4,
+            size: 0.6,
+            color: 'rgba(220,240,255,0.7)',
+            life: 0.25,
+          });
+        break;
+      case 'egg':
+        if (!f.hatched && b.t > 5 && chance(6))
+          this.p({
+            kind: 'chip',
+            x: f.x + rnd(-f.r, f.r) * 0.7,
+            y: f.y,
+            vx: rnd(-20, 20),
+            vy: -20,
+            gravity: 100,
+            size: 0.8,
+            color: '#f6ecd3',
+            life: 0.6,
+          });
+        break;
+      case 'turtle':
+        if (b.t < f.hideUntil && chance(8))
+          this.p({
+            kind: 'glyph',
+            glyph: '⬡',
+            x: f.x + rnd(-f.r, f.r),
+            y: f.y + rnd(-f.r, f.r),
+            size: 3,
+            color: '#bbf7d0',
+            life: 0.5,
+            drag: 2,
+          });
+        break;
+    }
+    // Poisoned by spores: little green bubbles rise off the victim.
+    if (f.def.id === 'mushroom') {
+      const inSpores = b.spores.some(
+        (z) => b.t - z.born > 0.4 && Math.hypot(foe.x - z.x, foe.y - z.y) < z.r + foe.r * 0.5,
+      );
+      if (inSpores && chance(12))
+        this.p({
+          kind: 'bubble',
+          x: foe.x + rnd(-foe.r, foe.r),
+          y: foe.y,
+          vy: -20,
+          size: rnd(0.8, 1.5),
+          color: '#a3e635',
+          life: 0.8,
+          drag: 0.5,
+        });
+    }
+  }
+
+  draw(g: CanvasRenderingContext2D, w: number, h: number, b: Battle, aim: AimState | null) {
+    const { k, ox, oy } = layout(w, h);
     g.clearRect(0, 0, w, h);
     g.save();
-    g.translate(ox, oy);
+    g.translate(
+      ox + (Math.random() - 0.5) * this.shake * k * 0.5,
+      oy + (Math.random() - 0.5) * this.shake * k * 0.5,
+    );
     g.scale(k, k);
 
-    // Arena floor.
-    const hot = Math.max(0, Math.min(1, (b.t - SUDDEN_S) / 4));
-    const floor = g.createLinearGradient(0, 0, 0, ARENA.H);
-    floor.addColorStop(0, '#1b2350');
-    floor.addColorStop(1, '#141a3a');
-    g.fillStyle = floor;
-    roundRect(g, 0, 0, ARENA.W, ARENA.H, 6);
-    g.fill();
-    if (hot > 0) {
-      g.fillStyle = `rgba(255,70,40,${0.12 * hot * (0.7 + 0.3 * Math.sin(this.time * 6))})`;
-      roundRect(g, 0, 0, ARENA.W, ARENA.H, 6);
-      g.fill();
-    }
-    g.strokeStyle = 'rgba(255,255,255,0.05)';
-    g.lineWidth = 0.4;
-    for (let x = 10; x < ARENA.W; x += 10) line(g, x, 0, x, ARENA.H);
-    for (let y = 10; y < ARENA.H; y += 10) line(g, 0, y, ARENA.W, y);
-    // Halfway line: each player's tap half.
-    g.setLineDash([3, 3]);
-    g.strokeStyle = 'rgba(255,255,255,0.12)';
-    g.lineWidth = 0.6;
-    line(g, 4, ARENA.H / 2, ARENA.W - 4, ARENA.H / 2);
-    g.setLineDash([]);
-    // Glowing rim.
-    g.shadowColor = hot > 0 ? '#ff5a2a' : '#4cc9ff';
-    g.shadowBlur = 6;
-    g.strokeStyle = hot > 0 ? '#ff8a5c' : '#5fd0ff';
-    g.lineWidth = 1.6;
-    roundRect(g, 0.8, 0.8, ARENA.W - 1.6, ARENA.H - 1.6, 6);
-    g.stroke();
-    g.shadowBlur = 0;
+    this.drawArena(g, b, aim !== null);
+    this.drawSpores(g, b);
 
-    // Hooks and their lines.
-    for (const hk of b.hooks) {
-      const owner = b.f[hk.owner];
-      g.strokeStyle = 'rgba(255,255,255,0.75)';
-      g.lineWidth = 0.6;
-      line(g, owner.x, owner.y, hk.x, hk.y);
-      g.fillStyle = '#f4a261';
+    // Black hole pull radius.
+    for (const f of b.f) {
+      if (f.def.id !== 'blackhole' || !b.launched) continue;
+      const grad = g.createRadialGradient(f.x, f.y, f.r, f.x, f.y, f.r + 24);
+      grad.addColorStop(0, 'rgba(124,58,237,0.28)');
+      grad.addColorStop(1, 'rgba(124,58,237,0)');
+      g.fillStyle = grad;
       g.beginPath();
-      g.arc(hk.x, hk.y, 2, 0, Math.PI * 2);
+      g.arc(f.x, f.y, f.r + 24, 0, Math.PI * 2);
       g.fill();
-      g.font = '6px sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText('🪝', hk.x, hk.y);
     }
+
+    this.drawShots(g, b);
+
+    for (const m of this.marks) if (m.kind === 'crack') this.drawMark(g, m);
 
     for (const r of this.rings) {
       const f = 1 - r.life / r.max;
       g.strokeStyle = r.color;
       g.globalAlpha = 1 - f;
       g.lineWidth = r.width * (1 - f * 0.6);
+      const rad = r.radius * (0.25 + 0.75 * easeOut(f));
       g.beginPath();
-      g.arc(r.x, r.y, r.radius * (0.25 + 0.75 * f), 0, Math.PI * 2);
+      if (r.hex) {
+        for (let i = 0; i <= 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+          g.lineTo(r.x + Math.cos(a) * rad, r.y + Math.sin(a) * rad);
+        }
+      } else g.arc(r.x, r.y, rad, 0, Math.PI * 2);
       g.stroke();
       g.globalAlpha = 1;
     }
 
-    for (const f of b.f) if (f.hp > 0 || !b.over) this.drawBall(g, f, b);
+    if (aim) this.drawAim(g, b, aim);
 
-    for (const p of this.parts) {
-      g.globalAlpha = Math.max(0, p.life / p.max);
-      g.fillStyle = p.color;
+    for (const f of b.f) if (f.hp > 0 || !b.over) this.drawGhosts(g, f, b);
+    for (const f of b.f) if (f.hp > 0 || !b.over) this.drawFighter(g, f, b);
+
+    for (const m of this.marks) if (m.kind !== 'crack') this.drawMark(g, m);
+    this.drawParticles(g);
+    this.drawFloats(g);
+    g.restore();
+
+    if (this.screen.alpha > 0.01) {
+      g.fillStyle = this.screen.color;
+      g.globalAlpha = this.screen.alpha;
+      g.fillRect(0, 0, w, h);
+      g.globalAlpha = 1;
+    }
+  }
+
+  private drawArena(g: CanvasRenderingContext2D, b: Battle, aiming: boolean) {
+    const hot = Math.max(0, Math.min(1, (b.t - SUDDEN_S) / 4));
+    const floor = g.createLinearGradient(0, 0, 0, ARENA.H);
+    floor.addColorStop(0, THEME.floorTop);
+    floor.addColorStop(0.5, THEME.floorBottom);
+    floor.addColorStop(1, THEME.floorTop);
+    g.fillStyle = floor;
+    g.beginPath();
+    g.roundRect(0, 0, ARENA.W, ARENA.H, 7);
+    g.fill();
+    g.save();
+    g.beginPath();
+    g.roundRect(0, 0, ARENA.W, ARENA.H, 7);
+    g.clip();
+    // Team halves.
+    for (const side of [0, 1] as const) {
+      const grad = g.createLinearGradient(0, side === 0 ? ARENA.H : 0, 0, ARENA.H / 2);
+      grad.addColorStop(0, `${SIDE_COLORS[side]}30`);
+      grad.addColorStop(1, `${SIDE_COLORS[side]}00`);
+      g.fillStyle = grad;
+      g.fillRect(0, side === 0 ? ARENA.H / 2 : 0, ARENA.W, ARENA.H / 2);
+    }
+    // Hex floor pattern.
+    g.strokeStyle = 'rgba(255,255,255,0.045)';
+    g.lineWidth = 0.4;
+    const s = 6;
+    for (let row = 0; row * s * 1.5 < ARENA.H + s; row++)
+      for (let col = 0; col * s * 1.732 < ARENA.W + s; col++) {
+        const cx = col * s * 1.732 + (row % 2 ? s * 0.866 : 0);
+        const cy = row * s * 1.5;
+        g.beginPath();
+        for (let i = 0; i <= 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+          g.lineTo(cx + Math.cos(a) * s, cy + Math.sin(a) * s);
+        }
+        g.stroke();
+      }
+    if (hot > 0) {
+      g.fillStyle = `rgba(255,70,40,${0.16 * hot * (0.7 + 0.3 * Math.sin(this.time * 6))})`;
+      g.fillRect(0, 0, ARENA.W, ARENA.H);
+      if (Math.random() < 0.6)
+        this.p({
+          kind: 'flame',
+          x: rnd(0, ARENA.W),
+          y: Math.random() < 0.5 ? ARENA.H : rnd(0, ARENA.H),
+          vy: -20,
+          size: 1.2,
+          color: '#ff7b2a',
+          life: 0.6,
+          drag: 1,
+        });
+    }
+    g.restore();
+    // Centre line and circle.
+    g.setLineDash([3, 3]);
+    g.strokeStyle = aiming ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.14)';
+    g.lineWidth = 0.6;
+    line(g, 4, ARENA.H / 2, ARENA.W - 4, ARENA.H / 2);
+    g.setLineDash([]);
+    g.strokeStyle = 'rgba(255,255,255,0.1)';
+    g.beginPath();
+    g.arc(ARENA.W / 2, ARENA.H / 2, 14, 0, Math.PI * 2);
+    g.stroke();
+    // Rim: gold, glowing (red when the arena is hot).
+    const rim = g.createLinearGradient(0, 0, ARENA.W, ARENA.H);
+    rim.addColorStop(0, hot > 0 ? '#ff7a59' : THEME.gold);
+    rim.addColorStop(1, hot > 0 ? '#ef4444' : THEME.goldDeep);
+    g.shadowColor = hot > 0 ? '#ff4d2a' : '#f4a52a';
+    g.shadowBlur = 5;
+    g.strokeStyle = rim;
+    g.lineWidth = 1.8;
+    g.beginPath();
+    g.roundRect(0.9, 0.9, ARENA.W - 1.8, ARENA.H - 1.8, 7);
+    g.stroke();
+    g.shadowBlur = 0;
+  }
+
+  private drawSpores(g: CanvasRenderingContext2D, b: Battle) {
+    for (const z of b.spores) {
+      const age = b.t - z.born;
+      const fade = Math.min(1, age / 0.4) * Math.min(1, (z.until - b.t) / 1);
+      for (let i = 0; i < 3; i++) {
+        const a = this.time * 0.6 + i * 2.1 + z.born;
+        const cx = z.x + Math.cos(a) * z.r * 0.25;
+        const cy = z.y + Math.sin(a) * z.r * 0.25;
+        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, z.r * 0.85);
+        grad.addColorStop(0, `rgba(190,120,240,${0.35 * fade})`);
+        grad.addColorStop(1, 'rgba(132,204,22,0)');
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(cx, cy, z.r * 0.85, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.fillStyle = `rgba(217,249,157,${0.8 * fade})`;
+      for (let i = 0; i < 5; i++) {
+        const a = this.time * 0.9 + i * 1.3 + z.born;
+        g.beginPath();
+        g.arc(z.x + Math.cos(a) * z.r * 0.6, z.y + Math.sin(a * 1.3) * z.r * 0.6, 0.55, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }
+
+  private drawShots(g: CanvasRenderingContext2D, b: Battle) {
+    for (const s of b.shots) {
+      const owner = b.f[s.owner];
+      if (s.kind === 'hook') {
+        // Fishing line with a slight sag.
+        const mx = (owner.x + s.x) / 2;
+        const my = (owner.y + s.y) / 2 + 4;
+        g.strokeStyle = 'rgba(255,255,255,0.85)';
+        g.lineWidth = 0.45;
+        g.beginPath();
+        g.moveTo(owner.x, owner.y);
+        g.quadraticCurveTo(mx, my, s.x, s.y);
+        g.stroke();
+        g.strokeStyle = '#e9ecf2';
+        g.lineWidth = 1.1;
+        g.beginPath();
+        g.arc(s.x, s.y + 1, 1.6, 0, Math.PI);
+        g.moveTo(s.x - 1.6, s.y + 1);
+        g.lineTo(s.x - 1.6, s.y - 2);
+        g.stroke();
+      } else if (s.kind === 'bolt') {
+        const a = Math.atan2(s.vy, s.vx);
+        g.save();
+        g.translate(s.x, s.y);
+        g.rotate(a);
+        const trail = g.createLinearGradient(-14, 0, 0, 0);
+        trail.addColorStop(0, 'rgba(255,209,102,0)');
+        trail.addColorStop(1, 'rgba(255,209,102,0.6)');
+        g.strokeStyle = trail;
+        g.lineWidth = 1.6;
+        line(g, -14, 0, -2, 0);
+        g.strokeStyle = '#8b5a2b';
+        g.lineWidth = 1.1;
+        line(g, -6, 0, 2, 0);
+        g.fillStyle = '#e9ecf2';
+        g.beginPath();
+        g.moveTo(4.5, 0);
+        g.lineTo(1, -1.7);
+        g.lineTo(1, 1.7);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#ef4444';
+        g.fillRect(-7, -1.3, 2, 2.6);
+        g.restore();
+      } else if (s.kind === 'bubble') {
+        const wob = Math.sin(this.time * 6 + s.x) * 0.5;
+        const grad = g.createRadialGradient(s.x - 1.5, s.y - 1.5, 0.5, s.x, s.y, s.r);
+        grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+        grad.addColorStop(0.7, 'rgba(165,233,255,0.25)');
+        grad.addColorStop(1, 'rgba(96,165,250,0.5)');
+        g.fillStyle = grad;
+        g.strokeStyle = 'rgba(220,245,255,0.95)';
+        g.lineWidth = 0.5;
+        g.beginPath();
+        g.ellipse(s.x, s.y, s.r + wob, s.r - wob, 0, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+      } else {
+        g.save();
+        g.translate(s.x, s.y);
+        g.globalAlpha = 0.6 + Math.sin(this.time * 12) * 0.15;
+        g.shadowColor = '#dbeafe';
+        g.shadowBlur = 4;
+        drawBallArt(g, owner.def.id, s.r, { ...this.look(owner, b), facing: Math.atan2(s.vy, s.vx) });
+        g.restore();
+      }
+    }
+  }
+
+  private drawMark(g: CanvasRenderingContext2D, m: Mark) {
+    const f = 1 - m.life / m.max;
+    g.save();
+    g.translate(m.x, m.y);
+    g.rotate(m.angle);
+    g.globalAlpha = Math.min(1, (m.life / m.max) * 1.6);
+    if (m.kind === 'star') {
+      const s = m.size * (0.6 + f * 0.6);
+      g.fillStyle = m.color;
       g.beginPath();
-      g.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const rr = i % 2 ? s * 0.25 : s * (0.7 + (i % 4 === 0 ? 0.3 : 0));
+        g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      g.closePath();
       g.fill();
+    } else if (m.kind === 'slash') {
+      const len = m.size * (0.5 + easeOut(f) * 0.6);
+      const grad = g.createLinearGradient(-len, 0, len, 0);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.5, m.color);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(-len, 0);
+      g.quadraticCurveTo(0, -1.6 * (1 - f), len, 0);
+      g.quadraticCurveTo(0, 1.6 * (1 - f), -len, 0);
+      g.fill();
+    } else if (m.kind === 'claw') {
+      g.strokeStyle = m.color;
+      g.lineCap = 'round';
+      g.lineWidth = 1.1 * (1 - f * 0.5);
+      for (const off of [-2.4, 0, 2.4]) {
+        g.beginPath();
+        g.moveTo(off - m.size * 0.3, -m.size * 0.5);
+        g.quadraticCurveTo(off + 0.8, 0, off + m.size * 0.3, m.size * 0.5);
+        g.stroke();
+      }
+      g.lineCap = 'butt';
+    } else if (m.kind === 'crack') {
+      g.strokeStyle = 'rgba(255,255,255,0.8)';
+      g.lineWidth = 0.6;
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + i;
+        g.beginPath();
+        g.moveTo(0, 0);
+        g.lineTo(Math.cos(a) * m.size * 0.5, Math.sin(a) * m.size * 0.5);
+        g.lineTo(Math.cos(a + 0.3) * m.size, Math.sin(a + 0.3) * m.size);
+        g.stroke();
+      }
+    } else if (m.kind === 'arrow') {
+      g.strokeStyle = '#8b5a2b';
+      g.lineWidth = 1;
+      line(g, m.size * 0.3, 0, m.size * 1.4, 0);
+      g.fillStyle = '#ef4444';
+      g.fillRect(m.size * 1.2, -1, 1.6, 2);
+    }
+    g.restore();
+  }
+
+  private drawParticles(g: CanvasRenderingContext2D) {
+    for (const p of this.parts) {
+      const a = Math.max(0, Math.min(1, p.life / p.max));
+      g.globalAlpha = p.kind === 'smoke' ? a * 0.9 : a;
+      g.fillStyle = p.color;
+      g.strokeStyle = p.color;
+      switch (p.kind) {
+        case 'spark': {
+          const sp = Math.hypot(p.vx, p.vy);
+          const len = Math.min(6, sp * 0.04) + 0.5;
+          g.lineWidth = p.size;
+          g.lineCap = 'round';
+          line(g, p.x, p.y, p.x - (p.vx / (sp || 1)) * len, p.y - (p.vy / (sp || 1)) * len);
+          g.lineCap = 'butt';
+          break;
+        }
+        case 'shard':
+          g.save();
+          g.translate(p.x, p.y);
+          g.rotate(p.rot);
+          g.beginPath();
+          g.moveTo(0, -p.size);
+          g.lineTo(p.size * 0.6, p.size * 0.7);
+          g.lineTo(-p.size * 0.6, p.size * 0.5);
+          g.closePath();
+          g.fill();
+          g.restore();
+          break;
+        case 'chip':
+          g.save();
+          g.translate(p.x, p.y);
+          g.rotate(p.rot);
+          g.fillRect(-p.size, -p.size * 0.5, p.size * 2, p.size);
+          g.restore();
+          break;
+        case 'flame': {
+          const t = 1 - a;
+          g.fillStyle = t < 0.3 ? '#fff3b0' : t < 0.6 ? p.color : '#a83232';
+          g.beginPath();
+          g.arc(p.x, p.y, p.size * (1 - t * 0.6), 0, Math.PI * 2);
+          g.fill();
+          break;
+        }
+        case 'bubble':
+          g.lineWidth = 0.4;
+          g.beginPath();
+          g.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          g.stroke();
+          break;
+        case 'glyph':
+          g.font = `700 ${p.size}px ${THEME.font}`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText(p.glyph ?? '•', p.x, p.y);
+          break;
+        case 'drop':
+          g.beginPath();
+          g.ellipse(p.x, p.y, p.size * 0.7, p.size, Math.atan2(p.vy, p.vx) + Math.PI / 2, 0, Math.PI * 2);
+          g.fill();
+          break;
+        default:
+          g.beginPath();
+          g.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          g.fill();
+      }
     }
     g.globalAlpha = 1;
+  }
 
+  private drawFloats(g: CanvasRenderingContext2D) {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     for (const fl of this.floats) {
-      const a = Math.min(1, fl.life / (fl.max * 0.4));
+      const age = fl.max - fl.life;
+      const a = Math.min(1, fl.life / (fl.max * 0.35));
+      const pop = age < 0.12 ? 0.6 + (age / 0.12) * 0.7 : 1.3 - Math.min(0.3, (age - 0.12) * 2);
       g.globalAlpha = a;
-      g.font = `bold ${fl.size}px Mitr, Kanit, sans-serif`;
+      g.font = `700 ${fl.size * pop}px ${THEME.font}`;
       if (fl.box) {
-        const tw = g.measureText(fl.text).width + 5;
-        g.fillStyle = '#1d6fe0';
-        roundRect(g, fl.x - tw / 2, fl.y - fl.size * 0.75, tw, fl.size * 1.5, 2.5);
+        const tw = g.measureText(fl.text).width + 6;
+        g.fillStyle = fl.box;
+        g.strokeStyle = THEME.ink;
+        g.lineWidth = 0.8;
+        g.beginPath();
+        g.roundRect(fl.x - tw / 2, fl.y - fl.size * 0.85, tw, fl.size * 1.7, 2.5);
         g.fill();
+        g.stroke();
       }
-      g.lineWidth = 1.4;
-      g.strokeStyle = 'rgba(20,16,40,0.85)';
+      g.lineJoin = 'round';
+      g.lineWidth = fl.box ? 1 : 2;
+      g.strokeStyle = THEME.ink;
       g.strokeText(fl.text, fl.x, fl.y);
       g.fillStyle = fl.color;
       g.fillText(fl.text, fl.x, fl.y);
+      if (fl.sub) {
+        g.font = `700 ${fl.size * 0.8}px ${THEME.font}`;
+        g.strokeText(fl.sub, fl.x, fl.y - fl.size * 1.4);
+        g.fillStyle = '#fca5a5';
+        g.fillText(fl.sub, fl.x, fl.y - fl.size * 1.4);
+      }
     }
     g.globalAlpha = 1;
-    g.restore();
   }
 
-  private drawBall(g: CanvasRenderingContext2D, f: Fighter, b: Battle) {
-    const r = f.def.radius;
+  private drawAim(g: CanvasRenderingContext2D, b: Battle, aim: AimState) {
+    for (const f of b.f) {
+      const a = aim.angles[f.side];
+      const color = SIDE_COLORS[f.side];
+      const pts = aimPath(f.x, f.y, a, f.r, 120);
+      g.setLineDash([2.5, 2.5]);
+      g.lineDashOffset = -this.time * 12;
+      g.strokeStyle = color;
+      g.globalAlpha = aim.ready[f.side] ? 0.95 : 0.6;
+      g.lineWidth = 1.3;
+      g.beginPath();
+      g.moveTo(pts[0]!.x, pts[0]!.y);
+      for (const p of pts.slice(1)) g.lineTo(p.x, p.y);
+      g.stroke();
+      g.setLineDash([]);
+      for (const p of pts.slice(1, -1)) {
+        g.fillStyle = color;
+        g.beginPath();
+        g.arc(p.x, p.y, 1.3, 0, Math.PI * 2);
+        g.fill();
+      }
+      const ax = f.x + Math.cos(a) * (f.r + 9);
+      const ay = f.y + Math.sin(a) * (f.r + 9);
+      g.save();
+      g.translate(ax, ay);
+      g.rotate(a);
+      g.fillStyle = color;
+      g.strokeStyle = THEME.ink;
+      g.lineWidth = 0.8;
+      g.beginPath();
+      g.moveTo(5, 0);
+      g.lineTo(-2.5, -3.8);
+      g.lineTo(-1, 0);
+      g.lineTo(-2.5, 3.8);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.restore();
+      g.globalAlpha = 1;
+      if (aim.ready[f.side]) {
+        g.fillStyle = '#22c55e';
+        g.beginPath();
+        g.arc(f.x + f.r * 0.85, f.y - f.r * 0.85, 3.2, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#fff';
+        g.font = `700 4.5px ${THEME.font}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('✓', f.x + f.r * 0.85, f.y - f.r * 0.85 + 0.2);
+      }
+    }
+  }
+
+  private look(f: Fighter, b: Battle) {
+    const foe = b.f[f.side === 0 ? 1 : 0];
+    const moving = Math.hypot(f.vx, f.vy) > 5;
+    const facing =
+      f.def.id === 'crossbow' || !moving ? Math.atan2(foe.y - f.y, foe.x - f.x) : Math.atan2(f.vy, f.vx);
+    return {
+      // Before launch the clock stands still; keep idle animations moving anyway.
+      t: b.launched ? b.t : this.time % 3,
+      facing,
+      heat: f.heat,
+      shell: f.shell,
+      hiding: b.t < f.hideUntil,
+      stored: f.stored,
+      hatched: f.hatched,
+      lives: f.lives,
+      bladeAngle: f.bladeAngle,
+      gacha: f.gacha,
+      dashing: b.t < f.dashUntil,
+    };
+  }
+
+  private drawGhosts(g: CanvasRenderingContext2D, f: Fighter, b: Battle) {
+    const speed = Math.hypot(f.vx, f.vy);
+    if (!b.launched || speed < f.speed * 1.2) return;
+    const ghosts = this.ghosts[f.side]!;
+    ghosts.forEach((p, i) => {
+      if (i === 0) return;
+      g.globalAlpha = 0.22 * (1 - i / GHOSTS);
+      g.fillStyle = f.def.color;
+      g.beginPath();
+      g.arc(p.x, p.y, f.r * (1 - i * 0.07), 0, Math.PI * 2);
+      g.fill();
+    });
+    g.globalAlpha = 1;
+  }
+
+  private drawFighter(g: CanvasRenderingContext2D, f: Fighter, b: Battle) {
+    const r = f.r;
     const t = b.t;
     g.save();
     g.translate(f.x, f.y);
-    // Shadow.
-    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.fillStyle = 'rgba(0,0,0,0.38)';
     g.beginPath();
-    g.ellipse(1.2, r * 0.9, r * 0.85, r * 0.3, 0, 0, Math.PI * 2);
+    g.ellipse(1.2, r * 0.95, r * 0.85, r * 0.3, 0, 0, Math.PI * 2);
     g.fill();
-    // Hot chili glow.
-    if (f.def.id === 'chili' && f.heat > 0) {
-      g.shadowColor = '#ff5a1f';
-      g.shadowBlur = 3 + f.heat * 3;
-    }
-    // Owner ring.
-    g.strokeStyle = SIDE_COLORS[f.side];
-    g.lineWidth = 1.6;
+    // Team ring with HP.
+    const pct = Math.max(0, f.hp / f.maxHp);
+    g.strokeStyle = 'rgba(0,0,0,0.5)';
+    g.lineWidth = 2;
     g.beginPath();
-    g.arc(0, 0, r + 1.6, 0, Math.PI * 2);
+    g.arc(0, 0, r + 2.5, 0, Math.PI * 2);
     g.stroke();
-    // Body.
-    const body = g.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r);
-    body.addColorStop(0, lighten(f.def.color, 0.45));
-    body.addColorStop(0.7, f.def.color);
-    body.addColorStop(1, lighten(f.def.color, -0.35));
-    g.fillStyle = body;
+    g.strokeStyle = SIDE_COLORS[f.side];
+    g.lineCap = 'round';
     g.beginPath();
-    g.arc(0, 0, r, 0, Math.PI * 2);
-    g.fill();
-    g.shadowBlur = 0;
-    const flash = this.flash.find((x) => x.side === f.side);
-    if (flash) {
-      g.fillStyle = `rgba(255,255,255,${(flash.life / 0.12) * 0.6})`;
+    g.arc(0, 0, r + 2.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+    g.stroke();
+    g.lineCap = 'butt';
+    // Squash and stretch along the last impact.
+    const sq = this.squash[f.side]!;
+    if (sq.amt > 0.01) {
+      g.rotate(sq.angle);
+      g.scale(1 - sq.amt, 1 + sq.amt * 0.6);
+      g.rotate(-sq.angle);
+    }
+    if (t < f.invulnUntil && Math.floor(t * 14) % 2 === 0) g.globalAlpha = 0.45;
+    drawBallArt(g, f.def.id, r, this.look(f, b));
+    g.globalAlpha = 1;
+    if (this.flashHit[f.side] > 0) {
+      g.fillStyle = `rgba(255,255,255,${(this.flashHit[f.side] / 0.12) * 0.6})`;
       g.beginPath();
       g.arc(0, 0, r, 0, Math.PI * 2);
       g.fill();
     }
-    // Coconut shell: a brown rim that cracks as it wears.
-    if (f.def.id === 'coconut' && f.shell > 0) {
-      g.strokeStyle = '#5b3520';
-      g.lineWidth = 1 + (f.shell / 30) * 2;
-      g.beginPath();
-      g.arc(0, 0, r - 0.8, 0, Math.PI * 2);
-      g.stroke();
-      if (f.shell < 15) {
-        g.strokeStyle = '#f3e3c8';
-        g.lineWidth = 0.6;
-        g.beginPath();
-        g.moveTo(-r * 0.6, -r * 0.5);
-        g.lineTo(-r * 0.2, -r * 0.1);
-        g.lineTo(-r * 0.4, r * 0.3);
-        g.stroke();
-      }
-    }
-    // Emoji and HP.
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.font = `${r * 0.95}px sans-serif`;
-    g.fillText(f.def.emoji, 0, -r * 0.22);
-    g.font = `bold ${r * 0.62}px Mitr, Kanit, sans-serif`;
-    g.lineWidth = 1.2;
-    g.strokeStyle = 'rgba(20,16,40,0.8)';
-    const hp = String(Math.max(0, Math.ceil(f.hp)));
-    g.strokeText(hp, 0, r * 0.52);
-    g.fillStyle = '#fff';
-    g.fillText(hp, 0, r * 0.52);
-    // Gloss.
-    g.fillStyle = 'rgba(255,255,255,0.35)';
-    g.beginPath();
-    g.ellipse(-r * 0.38, -r * 0.5, r * 0.32, r * 0.18, -0.6, 0, Math.PI * 2);
-    g.fill();
-
-    // Chill: frosty tint; frozen: an ice cube around the ball.
     if (t < f.frozenUntil) {
-      g.fillStyle = 'rgba(190,235,255,0.55)';
-      g.strokeStyle = '#e8f8ff';
+      const grad = g.createLinearGradient(-r, -r, r, r);
+      grad.addColorStop(0, 'rgba(224,247,255,0.75)');
+      grad.addColorStop(1, 'rgba(125,211,252,0.45)');
+      g.fillStyle = grad;
+      g.strokeStyle = '#f0fbff';
       g.lineWidth = 1;
-      roundRect(g, -r - 2, -r - 2, r * 2 + 4, r * 2 + 4, 3);
+      g.beginPath();
+      g.roundRect(-r - 2.5, -r - 2.5, r * 2 + 5, r * 2 + 5, 3);
       g.fill();
       g.stroke();
-      g.strokeStyle = 'rgba(255,255,255,0.8)';
-      line(g, -r, -r * 0.4, -r * 0.4, -r);
+      g.strokeStyle = 'rgba(255,255,255,0.9)';
+      line(g, -r, -r * 0.3, -r * 0.3, -r);
+      line(g, -r * 0.6, r * 0.2, r * 0.2, -r * 0.6);
     } else if (f.chill > 0 && t < f.chillUntil) {
-      g.fillStyle = `rgba(150,220,255,${0.2 * f.chill})`;
+      g.fillStyle = `rgba(165,233,255,${0.22 * f.chill})`;
       g.beginPath();
       g.arc(0, 0, r, 0, Math.PI * 2);
       g.fill();
     }
-    // Turtle in its shell: a green dome.
-    if (t < f.hideUntil) {
-      g.fillStyle = 'rgba(40,140,80,0.85)';
-      g.strokeStyle = '#d6ffe4';
-      g.lineWidth = 1;
+    if (t < f.trappedUntil) {
+      const wob = Math.sin(this.time * 9) * 0.6;
+      const grad = g.createRadialGradient(-r * 0.4, -r * 0.4, 1, 0, 0, r * 1.5);
+      grad.addColorStop(0, 'rgba(255,255,255,0.55)');
+      grad.addColorStop(1, 'rgba(147,197,253,0.3)');
+      g.fillStyle = grad;
+      g.strokeStyle = 'rgba(224,247,255,0.95)';
+      g.lineWidth = 0.8;
       g.beginPath();
-      g.arc(0, 0, r + 1, 0, Math.PI * 2);
+      g.ellipse(0, 0, r * 1.45 + wob, r * 1.45 - wob, 0, 0, Math.PI * 2);
       g.fill();
       g.stroke();
-      g.strokeStyle = 'rgba(214,255,228,0.7)';
-      g.lineWidth = 0.7;
-      for (let i = 0; i < 6; i++) {
-        const a = (i / 6) * Math.PI * 2;
-        line(g, Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4, Math.cos(a) * r, Math.sin(a) * r);
-      }
-      g.beginPath();
-      g.arc(0, 0, r * 0.4, 0, Math.PI * 2);
-      g.stroke();
-      g.font = `bold ${r * 0.6}px Mitr, Kanit, sans-serif`;
-      g.fillStyle = '#fff';
-      g.fillText(String(Math.round(f.stored)), 0, 0);
     }
-    // Stunned rocket: little stars circling.
     if (t < f.stunUntil) {
-      g.font = `${r * 0.6}px sans-serif`;
+      g.fillStyle = THEME.gold;
       for (let i = 0; i < 3; i++) {
         const a = t * 6 + (i * Math.PI * 2) / 3;
-        g.fillText('⭐', Math.cos(a) * r * 1.1, -r - 2 + Math.sin(a) * r * 0.35);
+        star(g, Math.cos(a) * r * 1.1, -r - 2 + Math.sin(a) * r * 0.35, 1.7);
       }
     }
     g.restore();
   }
+}
+
+function easeOut(t: number) {
+  return 1 - (1 - t) * (1 - t);
+}
+
+function star(g: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.45 : r;
+    g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+  }
+  g.closePath();
+  g.fill();
 }
 
 function line(g: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number) {
@@ -467,32 +1637,4 @@ function line(g: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y
   g.moveTo(x1, y1);
   g.lineTo(x2, y2);
   g.stroke();
-}
-
-function roundRect(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
-  g.beginPath();
-  g.moveTo(x + r, y);
-  g.arcTo(x + w, y, x + w, y + h, r);
-  g.arcTo(x + w, y + h, x, y + h, r);
-  g.arcTo(x, y + h, x, y, r);
-  g.arcTo(x, y, x + w, y, r);
-  g.closePath();
-}
-
-/** Lighten (k > 0) or darken (k < 0) a #rrggbb colour. */
-function lighten(hex: string, k: number): string {
-  const n = parseInt(hex.slice(1), 16);
-  const ch = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) =>
-    Math.round(k >= 0 ? v + (255 - v) * k : v * (1 + k)),
-  );
-  return `rgb(${ch[0]},${ch[1]},${ch[2]})`;
-}
-
-/** Map a point on the canvas (CSS pixels) back to arena units, as draw() lays it out. */
-export function toArena(px: number, py: number, w: number, h: number): { x: number; y: number } {
-  const pad = 4;
-  const k = Math.min((w - pad * 2) / ARENA.W, (h - pad * 2) / ARENA.H);
-  const ox = (w - ARENA.W * k) / 2;
-  const oy = (h - ARENA.H * k) / 2;
-  return { x: (px - ox) / k, y: (py - oy) / k };
 }
