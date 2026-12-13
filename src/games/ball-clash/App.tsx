@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import type { GameAppProps } from '../_shared/react';
 import { useLatest } from '../_shared/hooks';
 import { IDLE_LOOK, drawBallArt } from './art';
-import { BALLS, ROLES, type BallId } from './balls';
+import { BALLS, BALL_IDS, ROLES, type BallId } from './balls';
 import {
   CPU,
   HEARTS,
@@ -24,7 +24,12 @@ const T = {
     turn: (n: number) => `ตาที่ ${n}`,
     turnRound: (turn: number, round: number) => `ตา ${turn} · รอบ ${round}/${ROUNDS_PER_TURN}`,
     reroll: '🎲 สุ่มใหม่',
-    rerollHint: 'สุ่มใหม่ได้ตาละ 1 ครั้ง',
+    rerollHint: 'สุ่ม 3 ลูกใหม่ได้ตาละ 1 ครั้ง',
+    free: '⭐ เลือกอิสระ',
+    freeHint: 'เลือกลูกไหนก็ได้ในเกม ตาละ 1 ครั้ง',
+    freeTitle: (name: string) => `${name} เลือกอิสระ`,
+    back: 'กลับ',
+    confirmFree: (ball: string) => `⭐ เลือก ${ball}`,
     heartLost: (name: string, left: number) => (left > 0 ? `${name} เสีย 1 หัวใจ` : `${name} หัวใจหมด ตกรอบ!`),
     nextRound: 'รอบต่อไป',
     nextTurn: 'ตาต่อไป',
@@ -69,7 +74,12 @@ const T = {
     turn: (n: number) => `Turn ${n}`,
     turnRound: (turn: number, round: number) => `Turn ${turn} · Round ${round}/${ROUNDS_PER_TURN}`,
     reroll: '🎲 Reroll',
-    rerollHint: 'One reroll per turn',
+    rerollHint: 'Draw three new balls, once per turn',
+    free: '⭐ Free pick',
+    freeHint: 'Pick any ball in the game, once per turn',
+    freeTitle: (name: string) => `${name}: free pick`,
+    back: 'Back',
+    confirmFree: (ball: string) => `⭐ Pick ${ball}`,
     heartLost: (name: string, left: number) =>
       left > 0 ? `${name} loses a heart` : `${name} is out of hearts!`,
     nextRound: 'Next round',
@@ -142,8 +152,6 @@ type Stage =
       match: [string, string];
       options: [BallId[], BallId[]];
       picks: [BallId | null, BallId | null];
-      /** Each side may reroll its three options once per turn. */
-      rerolled: [boolean, boolean];
     }
   | { kind: 'vs'; match: [string, string]; picks: [BallId, BallId] }
   | { kind: 'aim'; match: [string, string]; picks: [BallId, BallId] }
@@ -188,7 +196,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
     const options: [BallId[], BallId[]] = [draftOptions(ctx.rng), draftOptions(ctx.rng)];
     // The computer picks in secret up front: the player only sees its ball at the VS intro.
     const cpuPick = (side: 0 | 1) => (match[side] === CPU ? ctx.rng.pick(options[side]) : null);
-    return { kind: 'draft', match, options, picks: [cpuPick(0), cpuPick(1)], rerolled: [false, false] };
+    return { kind: 'draft', match, options, picks: [cpuPick(0), cpuPick(1)] };
   }
 
   const nameOf = (id: string) => (id === CPU ? t.cpu : (ctx.players.find((p) => p.id === id)?.name ?? '?'));
@@ -220,8 +228,26 @@ export function BallClash({ ctx, life }: GameAppProps) {
   // --- draft ---
   const draftSide: 0 | 1 | null = stage.kind === 'draft' ? (stage.picks[0] ? 1 : 0) : null;
 
-  const pick = (side: 0 | 1, ball: BallId) => {
+  // Once per turn each player may reroll their three options, and once take any ball (a free pick).
+  const [perks, setPerks] = useState<{ turn: number; reroll: string[]; free: string[] }>({
+    turn: 0,
+    reroll: [],
+    free: [],
+  });
+  const perkLeft = (kind: 'reroll' | 'free', id: string) =>
+    !(perks.turn === bracket.turn && perks[kind].includes(id));
+  const spendPerk = (kind: 'reroll' | 'free', id: string) =>
+    setPerks((cur) => {
+      const base = cur.turn === bracket.turn ? cur : { turn: bracket.turn, reroll: [], free: [] };
+      return { ...base, [kind]: [...base[kind], id] };
+    });
+
+  const pick = (side: 0 | 1, ball: BallId, free = false) => {
     if (stage.kind !== 'draft' || stage.picks[side] || !running) return;
+    if (free) {
+      if (!perkLeft('free', stage.match[side])) return;
+      spendPerk('free', stage.match[side]);
+    }
     const picks: [BallId | null, BallId | null] = [...stage.picks];
     picks[side] = ball;
     setFocus(null);
@@ -232,15 +258,15 @@ export function BallClash({ ctx, life }: GameAppProps) {
   };
 
   const reroll = (side: 0 | 1) => {
-    if (stage.kind !== 'draft' || stage.picks[side] || stage.rerolled[side] || !running) return;
+    if (stage.kind !== 'draft' || stage.picks[side] || !running) return;
+    if (!perkLeft('reroll', stage.match[side])) return;
+    spendPerk('reroll', stage.match[side]);
     const options: [BallId[], BallId[]] = [...stage.options];
     options[side] = draftOptions(ctx.rng, stage.options[side]);
-    const rerolled: [boolean, boolean] = [...stage.rerolled];
-    rerolled[side] = true;
     setFocus(null);
     play('gacha');
     ctx.haptics.vibrate('light');
-    setStage({ ...stage, options, rerolled });
+    setStage({ ...stage, options });
   };
 
   // --- vs intro → aim ---
@@ -521,8 +547,8 @@ export function BallClash({ ctx, life }: GameAppProps) {
     const m = nextMatch(next);
     play('select');
     if (!m) setStage({ kind: 'done', champion: next.champion! });
-    // The same pair plays on with the same balls: straight back to the VS intro.
-    else if (next.round > 1) setStage({ kind: 'vs', match: stage.match, picks: stage.picks });
+    // The same pair plays on: straight to a fresh pick, no call-up.
+    else if (next.round > 1) setStage(draftFor(stage.match));
     else setStage(openMatch(m, next, stage.match));
   };
 
@@ -650,6 +676,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
 
       {stage.kind === 'draft' && draftSide !== null && (
         <Draft
+          key={`${bracket.turn}-${bracket.round}-${draftSide}-${stage.match.join()}`}
           t={t}
           locale={ctx.locale}
           title={t.pick(nameOf(stage.match[draftSide]))}
@@ -658,9 +685,11 @@ export function BallClash({ ctx, life }: GameAppProps) {
           cpu={isCpu(stage, draftSide)}
           focus={focus && stage.options[draftSide].includes(focus) ? focus : null}
           onFocus={setFocus}
-          onPick={(id) => pick(draftSide, id)}
-          canReroll={!stage.rerolled[draftSide]}
+          onPick={(id, free) => pick(draftSide, id, free)}
+          canReroll={perkLeft('reroll', stage.match[draftSide])}
           onReroll={() => reroll(draftSide)}
+          canFree={perkLeft('free', stage.match[draftSide])}
+          freeTitle={t.freeTitle(nameOf(stage.match[draftSide]))}
           note={
             <>
               {stage.picks[0] && !isCpu(stage, 0) && (
@@ -952,6 +981,8 @@ function Draft({
   onPick,
   canReroll,
   onReroll,
+  canFree,
+  freeTitle,
   note,
 }: {
   t: Text;
@@ -962,12 +993,27 @@ function Draft({
   cpu: boolean;
   focus: BallId | null;
   onFocus(id: BallId): void;
-  onPick(id: BallId): void;
+  onPick(id: BallId, free: boolean): void;
   canReroll: boolean;
   onReroll(): void;
+  canFree: boolean;
+  freeTitle: string;
   note: ReactNode;
 }) {
-  const chosen = focus ?? null;
+  const [browsing, setBrowsing] = useState(false);
+  const [freeFocus, setFreeFocus] = useState<BallId | null>(null);
+  const chosen = browsing ? freeFocus : (focus ?? null);
+  const perkBtn = (on: boolean): CSSProperties => ({
+    ...primaryBtn,
+    flex: 1,
+    padding: '9px 10px',
+    fontSize: 14,
+    background: 'transparent',
+    color: on ? THEME.text : THEME.muted,
+    border: `1px solid ${THEME.line}`,
+    opacity: on ? 1 : 0.45,
+    whiteSpace: 'nowrap',
+  });
   return (
     <div
       style={{
@@ -991,16 +1037,17 @@ function Draft({
             animation: 'bc-up .35s ease-out both',
           }}
         >
-          {title}
+          {browsing ? freeTitle : title}
         </div>
-        <div style={{ fontSize: 12, opacity: 0.65 }}>{cpu ? '' : t.pickHint}</div>
+        <div style={{ fontSize: 12, opacity: 0.65 }}>{cpu ? '' : browsing ? t.freeHint : t.pickHint}</div>
         {note && <div style={{ fontSize: 12, opacity: 0.8 }}>{note}</div>}
       </div>
+      {browsing && <FreeGrid locale={locale} t={t} chosen={freeFocus} onFocus={setFreeFocus} />}
       <div
         style={{
           flex: 1,
           minHeight: 0,
-          display: 'grid',
+          display: browsing ? 'none' : 'grid',
           gridTemplateRows: 'repeat(3, minmax(0, 1fr))',
           gap: 8,
         }}
@@ -1082,36 +1129,157 @@ function Draft({
           );
         })}
       </div>
-      {!cpu && (
+      {!cpu && !browsing && (
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             className="bc-press"
             disabled={!canReroll}
             onClick={onReroll}
             title={t.rerollHint}
-            style={{
-              ...primaryBtn,
-              padding: '12px 14px',
-              background: 'transparent',
-              color: canReroll ? THEME.text : THEME.muted,
-              border: `1px solid ${THEME.line}`,
-              opacity: canReroll ? 1 : 0.45,
-              whiteSpace: 'nowrap',
-            }}
+            style={perkBtn(canReroll)}
           >
-            {t.reroll} {canReroll ? '×1' : '×0'}
+            {t.reroll} ×{canReroll ? 1 : 0}
           </button>
           <button
             className="bc-press"
-            disabled={!chosen}
-            onClick={() => chosen && onPick(chosen)}
-            style={{ ...primaryBtn, opacity: chosen ? 1 : 0.45, flex: 1, minWidth: 0 }}
+            disabled={!canFree}
+            onClick={() => setBrowsing(true)}
+            title={t.freeHint}
+            style={perkBtn(canFree)}
           >
-            {chosen ? t.confirm(BALLS[chosen].name[locale]) : t.tapCard}
+            {t.free} ×{canFree ? 1 : 0}
+          </button>
+        </div>
+      )}
+      {!cpu && (
+        <div style={{ display: 'flex', gap: 8 }}>
+          {browsing && (
+            <button
+              className="bc-press"
+              onClick={() => {
+                setBrowsing(false);
+                setFreeFocus(null);
+              }}
+              style={perkBtn(true)}
+            >
+              {t.back}
+            </button>
+          )}
+          <button
+            className="bc-press"
+            disabled={!chosen}
+            onClick={() => chosen && onPick(chosen, browsing)}
+            style={{ ...primaryBtn, opacity: chosen ? 1 : 0.45, flex: browsing ? 2 : 1, minWidth: 0 }}
+          >
+            {chosen
+              ? browsing
+                ? t.confirmFree(BALLS[chosen].name[locale])
+                : t.confirm(BALLS[chosen].name[locale])
+              : t.tapCard}
           </button>
         </div>
       )}
     </div>
+  );
+}
+
+/** Every ball in the game, for the once-per-turn free pick. */
+function FreeGrid({
+  t,
+  locale,
+  chosen,
+  onFocus,
+}: {
+  t: Text;
+  locale: 'th' | 'en';
+  chosen: BallId | null;
+  onFocus(id: BallId): void;
+}) {
+  const d = chosen ? BALLS[chosen] : null;
+  const s = chosen ? statOf(chosen) : null;
+  return (
+    <>
+      <div
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))',
+          alignContent: 'start',
+          gap: 6,
+          padding: 2,
+        }}
+      >
+        {BALL_IDS.map((id) => {
+          const on = id === chosen;
+          return (
+            <button
+              key={id}
+              className="bc-press"
+              onClick={() => onFocus(id)}
+              style={{
+                display: 'grid',
+                justifyItems: 'center',
+                gap: 2,
+                padding: '6px 2px',
+                borderRadius: 14,
+                border: `1px solid ${on ? THEME.gold : THEME.line}`,
+                background: on ? 'rgba(255,209,102,0.09)' : THEME.panel,
+                color: THEME.text,
+                fontFamily: THEME.font,
+                fontSize: 11,
+                cursor: 'pointer',
+              }}
+            >
+              <BallIcon id={id} size={44} />
+              <span
+                style={{
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  maxWidth: '100%',
+                }}
+              >
+                {BALLS[id].name[locale]}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {d && s && (
+        <div
+          style={{
+            borderRadius: 14,
+            padding: '8px 12px',
+            background: THEME.panel,
+            border: `1px solid ${THEME.line}`,
+            display: 'grid',
+            gap: 3,
+            fontSize: 12,
+          }}
+        >
+          <span style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <b style={{ fontSize: 15 }}>{d.name[locale]}</b>
+            <span
+              style={{
+                fontSize: 10,
+                padding: '1px 7px',
+                borderRadius: 999,
+                background: ROLES[d.role].color,
+                color: '#fff',
+              }}
+            >
+              {ROLES[d.role][locale]}
+            </span>
+          </span>
+          <span style={{ opacity: 0.85, lineHeight: 1.3 }}>{d.ability[locale]}</span>
+          <StatBar label={t.stats.hp} value={s.hp} color={THEME.hpHigh} />
+          <StatBar label={t.stats.speed} value={s.speed} color={SIDE_COLORS[1]} />
+          <StatBar label={t.stats.power} value={s.power} color={SIDE_COLORS[0]} />
+        </div>
+      )}
+    </>
   );
 }
 
