@@ -29,7 +29,15 @@ export type BallId =
   | 'ghost'
   | 'boomerang'
   | 'bee'
-  | 'durian';
+  | 'durian'
+  | 'laser'
+  | 'tornado'
+  | 'bowling'
+  | 'yinyang'
+  | 'clock'
+  | 'meteor'
+  | 'basketball'
+  | 'puffer';
 
 export type Role = 'attack' | 'tank' | 'magic' | 'ranged' | 'trick' | 'luck';
 
@@ -386,6 +394,102 @@ export const BALLS: Record<BallId, BallDef> = {
       'Covered in spikes: anyone who bumps into it gets pricked back every time.',
     ],
     { hp: 110, radius: 9.5, mass: 1.3, speed: 40, contact: 5 },
+  ),
+  laser: B(
+    'laser',
+    '🔦',
+    '#dc2626',
+    'ranged',
+    ['ลูกเลเซอร์', 'Laser Ball'],
+    [
+      'ทุก 4 วินาทียิงลำแสงเลเซอร์ 0.8 วินาที ลำแสงหมุนตามศัตรู โดนตรงไหนไหม้ตรงนั้น',
+      'Every 4 s fires a laser beam for 0.8 s that swings after the enemy and burns while it touches.',
+    ],
+    { hp: 95, radius: 9, mass: 1, speed: 46, contact: 4 },
+  ),
+  tornado: B(
+    'tornado',
+    '🌪️',
+    '#94a3b8',
+    'attack',
+    ['ลูกทอร์นาโด', 'Tornado Ball'],
+    [
+      'ทุก 3.5 วินาทีหมุนติ้ว 1.6 วินาที วิ่งเร็วขึ้นมาก ชนแรงขึ้น และเหวี่ยงศัตรูกระเด็นไปทางมั่ว ๆ',
+      'Every 3.5 s spins up for 1.6 s: much faster, hits harder, and flings the enemy any which way.',
+    ],
+    { hp: 105, radius: 9, mass: 1, speed: 48, contact: 6 },
+  ),
+  bowling: B(
+    'bowling',
+    '🎳',
+    '#3730a3',
+    'tank',
+    ['ลูกโบว์ลิ่ง', 'Bowling Ball'],
+    [
+      'หนักมาก ชนแรงตามความเร็วตอนชน ยิ่งวิ่งเร็วยิ่งแรง แตะดันลูกช่วยเร่งได้',
+      'Very heavy, and hits as hard as it is rolling. Push it with cheers to make it hit harder.',
+    ],
+    { hp: 120, radius: 10, mass: 2.1, speed: 42, contact: 10 },
+  ),
+  yinyang: B(
+    'yinyang',
+    '☯️',
+    '#e5e7eb',
+    'magic',
+    ['ลูกหยินหยาง', 'Yin-Yang Ball'],
+    [
+      'สมดุล: เลือดเกินครึ่งโดนเบาลง 20% พอเลือดต่ำกว่าครึ่งตีแรงขึ้น 50%',
+      'Balance: above half HP it takes 20% less, below half it hits 50% harder.',
+    ],
+    { hp: 105, radius: 9, mass: 1, speed: 48, contact: 7 },
+  ),
+  clock: B(
+    'clock',
+    '⏰',
+    '#fbbf24',
+    'magic',
+    ['ลูกนาฬิกา', 'Clock Ball'],
+    [
+      'ทุก 6 วินาทีย้อนเวลา เลือดกลับไปเท่ากับเมื่อ 3 วินาทีก่อน (ได้คืนสูงสุด 20)',
+      'Every 6 s rewinds time: HP goes back to what it was 3 s ago (up to 20 back).',
+    ],
+    { hp: 95, radius: 9, mass: 1, speed: 48, contact: 5 },
+  ),
+  meteor: B(
+    'meteor',
+    '☄️',
+    '#1e1b4b',
+    'ranged',
+    ['ลูกดาวตก', 'Meteor Ball'],
+    [
+      'ทุก 4 วินาทีเรียกดาวตกลงตรงที่ศัตรูกำลังจะไป 1 วินาทีต่อมาตูม 18 ถ้าหลบทันก็รอด',
+      'Every 4 s calls a meteor where the enemy is heading. A second later it lands for 18, if it is still there.',
+    ],
+    { hp: 95, radius: 9, mass: 1, speed: 46, contact: 4 },
+  ),
+  basketball: B(
+    'basketball',
+    '🏀',
+    '#f97316',
+    'attack',
+    ['ลูกบาส', 'Basketball'],
+    [
+      'ทุกครั้งที่เด้งกำแพงเร็วขึ้นและสะสมแรง (สูงสุด 5 ชั้น) ชนศัตรูแล้วปล่อยแรงทั้งหมด ชั้นละ +2.5',
+      'Every wall bounce makes it faster and stores power (up to 5). Its next hit releases it, +2.5 per bounce.',
+    ],
+    { hp: 95, radius: 9, mass: 1, speed: 50, contact: 4 },
+  ),
+  puffer: B(
+    'puffer',
+    '🐡',
+    '#fbbf24',
+    'tank',
+    ['ลูกปักเป้า', 'Pufferfish Ball'],
+    [
+      'ทุก 4 วินาทีพองตัว 2 วินาที ตัวใหญ่ขึ้นครึ่งหนึ่ง หนักขึ้น และชนแรงสองเท่า แต่ช้าลง',
+      'Every 4 s puffs up for 2 s: half again as big, heavier and hits twice as hard, but slower.',
+    ],
+    { hp: 115, radius: 9, mass: 1.1, speed: 46, contact: 6 },
   ),
 };
 

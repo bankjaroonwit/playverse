@@ -31,7 +31,9 @@ export type Sfx =
   | 'select'
   | 'whoosh-in'
   | 'zap'
-  | 'boo';
+  | 'boo'
+  | 'laser'
+  | 'rewind';
 
 let master: { c: AudioContext; out: AudioNode } | null = null;
 let noise: AudioBuffer | null = null;
@@ -293,6 +295,16 @@ const KIT: Record<Sfx, (c: AudioContext, out: AudioNode, power: number) => void>
     lfo.start(t0);
     osc.stop(t0 + 0.7);
     lfo.stop(t0 + 0.7);
+  },
+  laser(c, out) {
+    tone(c, out, { type: 'sawtooth', from: 220, to: 880, dur: 0.12, gain: 0.08, lp: 3000 });
+    tone(c, out, { type: 'square', from: 880, to: 840, dur: 0.75, gain: 0.05, lp: 2400, at: 0.1 });
+    tone(c, out, { from: 1760, to: 1700, dur: 0.75, gain: 0.05, at: 0.1 });
+  },
+  rewind(c, out) {
+    tone(c, out, { type: 'triangle', from: 1400, to: 300, dur: 0.45, gain: 0.14 });
+    hiss(c, out, { type: 'bandpass', freq: 4000, to: 600, dur: 0.45, gain: 0.2, q: 2 });
+    tone(c, out, { type: 'triangle', from: 660, dur: 0.25, gain: 0.12, at: 0.45 });
   },
   select(c, out) {
     tone(c, out, { type: 'triangle', from: 520, to: 780, dur: 0.09, gain: 0.18 });

@@ -34,6 +34,8 @@ export type HitSrc =
   | 'bubble'
   | 'clone'
   | 'boomerang'
+  | 'laser'
+  | 'meteor'
   | 'zap'
   | 'thorns'
   | 'shock'
@@ -88,6 +90,27 @@ export interface Fighter {
   nextDouble: boolean;
   /** Bee venom: loses HP until then. */
   poisonUntil: number;
+  /** Laser: beam firing until then, pointing at `laserAngle`. */
+  laserUntil: number;
+  laserAngle: number;
+  /** Tornado: spinning fast until then. */
+  spinUntil: number;
+  /** Basketball: wall bounces stored for the next hit. */
+  bounces: number;
+  /** Pufferfish: puffed up until then. */
+  puffUntil: number;
+  /** Clock: HP a few seconds ago, sampled every half second (oldest first). */
+  hpLog: number[];
+}
+
+export interface Meteor {
+  owner: 0 | 1;
+  x: number;
+  y: number;
+  /** When it lands. */
+  at: number;
+  /** When it was called. */
+  from: number;
 }
 
 export interface Projectile {
@@ -142,6 +165,13 @@ export type BattleEvent =
   | { kind: 'phase'; side: 0 | 1 }
   | { kind: 'fuse'; side: 0 | 1 }
   | { kind: 'poison'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'laser'; side: 0 | 1 }
+  | { kind: 'spin'; side: 0 | 1 }
+  | { kind: 'rewind'; x: number; y: number; side: 0 | 1; amount: number }
+  | { kind: 'meteor-call'; x: number; y: number }
+  | { kind: 'meteor'; x: number; y: number }
+  | { kind: 'puff'; side: 0 | 1 }
+  | { kind: 'swish'; x: number; y: number; side: 0 | 1; stacks: number }
   | { kind: 'sudden' }
   | { kind: 'ko'; side: 0 | 1; x: number; y: number };
 
@@ -159,6 +189,11 @@ const ABILITY_CD: Partial<Record<BallId, number>> = {
   bomb: 5,
   ghost: 4,
   boomerang: 3,
+  laser: 4,
+  tornado: 3.5,
+  clock: 6,
+  meteor: 4,
+  puffer: 4,
 };
 
 function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
@@ -203,6 +238,12 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
     phaseUntil: 0,
     nextDouble: false,
     poisonUntil: 0,
+    laserUntil: 0,
+    laserAngle: 0,
+    spinUntil: 0,
+    bounces: 0,
+    puffUntil: 0,
+    hpLog: [],
   };
 }
 
@@ -218,6 +259,8 @@ export class Battle {
   readonly f: [Fighter, Fighter];
   shots: Projectile[] = [];
   spores: Spore[] = [];
+  meteors: Meteor[] = [];
+  private logTick = 0;
   t = 0;
   launched = false;
   winner: 0 | 1 | null = null;
@@ -307,6 +350,15 @@ export class Battle {
     this.collide(a, b);
     for (const me of this.f) this.blades(me, this.foeOf(me), dt);
     this.zones(dt);
+    this.landMeteors();
+    if ((this.logTick += dt) >= 0.5) {
+      this.logTick = 0;
+      for (const f of this.f) {
+        if (f.def.id !== 'clock') continue;
+        f.hpLog.push(f.hp);
+        if (f.hpLog.length > 7) f.hpLog.shift();
+      }
+    }
     if (this.t >= SUDDEN_S) {
       if (!this.suddenAnnounced) {
         this.suddenAnnounced = true;
@@ -382,7 +434,7 @@ export class Battle {
         foe.vy += ny * k * dt;
       }
       if (d < me.r + foe.r + 22 && this.t >= foe.invulnUntil && this.t >= foe.hideUntil) {
-        const dmg = 5.5 * dt * DMG_SCALE;
+        const dmg = 4.8 * dt * DMG_SCALE;
         foe.hp -= dmg;
         me.dealt += dmg;
       }
@@ -399,6 +451,37 @@ export class Battle {
           foe.slamDmg = 8;
         }
       }
+    }
+    // Laser: the beam tracks the enemy and burns while it touches.
+    if (id === 'laser' && this.t < me.laserUntil) {
+      const want = Math.atan2(foe.y - me.y, foe.x - me.x);
+      let da = want - me.laserAngle;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      me.laserAngle += Math.max(-1.6 * dt, Math.min(1.6 * dt, da));
+      const ex = Math.cos(me.laserAngle);
+      const ey = Math.sin(me.laserAngle);
+      const along = (foe.x - me.x) * ex + (foe.y - me.y) * ey;
+      const off = Math.abs((foe.x - me.x) * ey - (foe.y - me.y) * ex);
+      if (
+        along > 0 &&
+        off < foe.r &&
+        this.t >= foe.hideUntil &&
+        this.t >= foe.phaseUntil &&
+        this.t >= foe.invulnUntil
+      ) {
+        const dmg = 8 * dt * DMG_SCALE;
+        foe.hp -= dmg;
+        me.dealt += dmg;
+      }
+    }
+    // Pufferfish deflates.
+    if (id === 'puffer' && me.puffUntil > 0 && this.t >= me.puffUntil) {
+      me.puffUntil = 0;
+      me.r = me.def.radius;
+      me.mass = me.def.mass;
+      me.contact = me.def.contact;
+      me.speed = me.def.speed;
     }
     // Slime: slowly grows back.
     if (id === 'slime' && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + 1.1 * dt);
@@ -463,6 +546,45 @@ export class Battle {
       case 'boomerang':
         this.shoot(me, foe, 'boomerang');
         break;
+      case 'laser':
+        me.laserUntil = this.t + 0.8;
+        me.laserAngle = Math.atan2(ny, nx) + this.rng.range(-0.4, 0.4);
+        this.events.push({ kind: 'laser', side: me.side });
+        break;
+      case 'tornado':
+        me.spinUntil = this.t + 1.6;
+        me.vx *= 1.6;
+        me.vy *= 1.6;
+        this.events.push({ kind: 'spin', side: me.side });
+        break;
+      case 'clock': {
+        const past = me.hpLog[0] ?? me.hp;
+        const back = Math.min(20, past - me.hp);
+        if (back > 1) {
+          me.hp += back;
+          me.hpLog = [];
+          this.events.push({ kind: 'rewind', x: me.x, y: me.y, side: me.side, amount: back });
+        } else me.cd = 1; // nothing to undo yet: check again soon
+        break;
+      }
+      case 'meteor':
+        this.meteors.push({
+          owner: me.side,
+          x: foe.x + foe.vx * 0.5,
+          y: foe.y + foe.vy * 0.5,
+          at: this.t + 1,
+          from: this.t,
+        });
+        this.events.push({ kind: 'meteor-call', x: foe.x, y: foe.y });
+        break;
+      case 'puffer':
+        me.puffUntil = this.t + 2;
+        me.r = me.def.radius * 1.5;
+        me.mass = me.def.mass * 1.6;
+        me.contact = me.def.contact * 2;
+        me.speed = me.def.speed * 0.7;
+        this.events.push({ kind: 'puff', side: me.side });
+        break;
       case 'gacha': {
         const roll = this.rng.pick(['dash', 'heal', 'freeze', 'bolt', 'blast'] as const);
         me.gacha = roll;
@@ -509,7 +631,8 @@ export class Battle {
     } else if (this.t >= me.dashUntil) {
       // Ease back to cruising speed (slower while chilled).
       if (this.t > me.chillUntil) me.chill = 0;
-      const target = me.speed * (1 - 0.22 * me.chill);
+      const target =
+        me.speed * (1 - 0.22 * me.chill) * (this.t < me.spinUntil ? 1.7 : 1) * (1 + 0.05 * me.bounces);
       const s = Math.hypot(me.vx, me.vy);
       if (s < 1) {
         const a = this.rng.range(0, Math.PI * 2);
@@ -541,6 +664,10 @@ export class Battle {
     if (!hit) return;
     this.events.push({ kind: 'wall', x: me.x, y: me.y, side: me.side, power });
     if (me.def.id === 'dagger') me.bladeSpin = Math.min(13, me.bladeSpin + 3);
+    if (me.def.id === 'basketball' && me.bounces < 5) {
+      me.bounces++;
+      this.events.push({ kind: 'swish', x: me.x, y: me.y, side: me.side, stacks: me.bounces });
+    }
     if ((me.def.id === 'rocket' || me.gacha === 'dash') && this.t < me.dashUntil) {
       me.dashUntil = 0;
       me.stunUntil = this.t + 1;
@@ -652,6 +779,23 @@ export class Battle {
         return;
       }
     }
+  }
+
+  private landMeteors() {
+    for (const m of this.meteors) {
+      if (this.t < m.at) continue;
+      m.at = Infinity;
+      this.events.push({ kind: 'meteor', x: m.x, y: m.y });
+      const foe = this.f[m.owner === 0 ? 1 : 0];
+      const d = Math.hypot(foe.x - m.x, foe.y - m.y);
+      if (d < 18 + foe.r * 0.5) {
+        this.damage(foe, 18, this.f[m.owner], { big: true, src: 'meteor' });
+        const k = (d || 1) as number;
+        foe.vx += ((foe.x - m.x) / k) * 80;
+        foe.vy += ((foe.y - m.y) / k) * 80;
+      }
+    }
+    this.meteors = this.meteors.filter((m) => m.at !== Infinity);
   }
 
   private zones(dt: number) {
@@ -774,6 +918,22 @@ export class Battle {
       me.dashUntil = 0;
       dmg = Math.max(dmg, 15);
     }
+    if (me.def.id === 'bowling') {
+      // Hits as hard as it is rolling.
+      const sp = Math.hypot(me.vx, me.vy) / me.def.speed;
+      dmg *= Math.max(0.6, Math.min(2.2, sp));
+    }
+    if (me.def.id === 'basketball' && me.bounces > 0) {
+      dmg += me.bounces * 2.5;
+      me.bounces = 0;
+    }
+    if (me.def.id === 'tornado' && this.t < me.spinUntil) {
+      dmg += 6;
+      const a = this.rng.range(0, Math.PI * 2);
+      foe.vx = Math.cos(a) * foe.speed * 2;
+      foe.vy = Math.sin(a) * foe.speed * 2;
+    }
+    if (me.def.id === 'yinyang' && me.hp < me.maxHp / 2) dmg *= 1.5;
     if (me.nextDouble) {
       me.nextDouble = false;
       dmg *= 2;
@@ -801,7 +961,11 @@ export class Battle {
       foe.stored += raw;
       return 0;
     }
-    let taken = raw * DMG_SCALE * (foe.def.id === 'slime' ? 0.8 : 1);
+    let taken =
+      raw *
+      DMG_SCALE *
+      (foe.def.id === 'slime' ? 0.8 : 1) *
+      (foe.def.id === 'yinyang' && foe.hp >= foe.maxHp / 2 ? 0.8 : 1);
     let breakShell = false;
     if (foe.shell > 0 && !opts.pierce) {
       foe.shell -= taken / 2;

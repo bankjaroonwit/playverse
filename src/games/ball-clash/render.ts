@@ -14,7 +14,22 @@ import { SIDE_COLORS, THEME } from './theme';
  */
 export { SIDE_COLORS };
 
-type PKind = 'dot' | 'spark' | 'shard' | 'smoke' | 'flame' | 'bubble' | 'glyph' | 'drop' | 'chip' | 'home';
+type PKind =
+  | 'dot'
+  | 'spark'
+  | 'shard'
+  | 'smoke'
+  | 'flame'
+  | 'bubble'
+  | 'glyph'
+  | 'drop'
+  | 'chip'
+  | 'home'
+  | 'sparkle'
+  | 'glow';
+
+/** Kinds drawn with additive blending, so overlapping light really glows. */
+const ADDITIVE = new Set<PKind>(['spark', 'flame', 'sparkle', 'glow', 'home']);
 
 interface Particle {
   kind: PKind;
@@ -191,6 +206,31 @@ export class ArenaView {
     this.marks.push({ kind: 'star', x, y, angle: rnd(0, Math.PI), size, color, life: 0.16, max: 0.16 });
   }
 
+  /** A soft bright bloom of light (drawn additively). */
+  private flash(x: number, y: number, size: number, color: string, life = 0.25) {
+    this.p({ kind: 'glow', x, y, size, color, life, drag: 0, grow: size * 1.5 });
+  }
+
+  /** Little four-point stars that twinkle as they drift. */
+  private sparkles(x: number, y: number, n: number, color: string, spread = 50) {
+    for (let i = 0; i < n; i++) {
+      const a = rnd(0, Math.PI * 2);
+      const v = rnd(0.3, 1) * spread;
+      this.p({
+        kind: 'sparkle',
+        x,
+        y,
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v,
+        size: rnd(1.4, 2.6),
+        color,
+        life: rnd(0.5, 0.9),
+        drag: 3,
+        vr: rnd(-4, 4),
+      });
+    }
+  }
+
   private squashOf(side: 0 | 1, angle: number, amt: number) {
     this.squash[side] = { amt: Math.max(this.squash[side]!.amt, amt), angle };
   }
@@ -276,6 +316,9 @@ export class ArenaView {
             rot: a,
           });
         }
+        return;
+      case 'laser':
+      case 'meteor':
         return;
       case 'shock':
         this.rings.push({
@@ -471,6 +514,8 @@ export class ArenaView {
             size: 0.9,
             life: 0.3,
           });
+          this.flash(e.x, e.y, 5 + p * 7, 'rgba(255,240,200,0.9)', 0.18);
+          if (p > 0.4) this.sparkles(e.x, e.y, 2 + Math.round(p * 3), '#fff6c2', 45);
           const [a, c] = b.f;
           const ang = Math.atan2(c.y - a.y, c.x - a.x);
           this.squashOf(0, ang, 0.18 + p * 0.25);
@@ -496,6 +541,8 @@ export class ArenaView {
         case 'crit':
           this.float(e.x, e.y - 19, 'CRIT!', THEME.gold, 6.5, { box: '#e11d48' });
           this.impactStar(e.x, e.y, 18, THEME.gold);
+          this.flash(e.x, e.y, 12, 'rgba(255,209,102,0.9)', 0.25);
+          this.sparkles(e.x, e.y, 6, THEME.gold, 70);
           this.hitStop = Math.max(this.hitStop, 0.09);
           break;
         case 'wall': {
@@ -508,6 +555,9 @@ export class ArenaView {
           break;
         }
         case 'explode':
+          this.flash(e.x, e.y, 10, 'rgba(255,255,255,1)', 0.15);
+          this.flash(e.x, e.y, 18, 'rgba(255,140,40,0.9)', 0.45);
+          this.sparkles(e.x, e.y, 8, '#ffd166', 90);
           this.rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, radius: 36, color: '#ffb347', width: 4 });
           this.p({
             kind: 'smoke',
@@ -571,6 +621,7 @@ export class ArenaView {
                 drag: 1,
               });
           }
+          this.sparkles(e.x, e.y, 4, '#86efac', 30);
           this.float(e.x, e.y - 15, `+${Math.round(e.amount)}`, '#4ade80', 6.5);
           break;
         }
@@ -858,6 +909,91 @@ export class ArenaView {
             gravity: -25,
           });
           break;
+        case 'laser': {
+          const f = b.f[e.side];
+          this.flash(f.x, f.y, 10, 'rgba(255,80,80,0.9)', 0.3);
+          break;
+        }
+        case 'spin': {
+          const f = b.f[e.side];
+          this.rings.push({ x: f.x, y: f.y, life: 0.4, max: 0.4, radius: 20, color: '#e2e8f0', width: 2 });
+          this.burst(f.x, f.y, 8, 40, {
+            kind: 'smoke',
+            color: 'rgba(226,232,240,0.4)',
+            size: 2,
+            grow: 6,
+            life: 0.5,
+          });
+          break;
+        }
+        case 'rewind':
+          this.rings.push({ x: e.x, y: e.y, life: 0.7, max: 0.7, radius: 26, color: '#93c5fd', width: 2.5 });
+          for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2;
+            this.p({
+              kind: 'home',
+              to: e.side,
+              x: e.x + Math.cos(a) * 26,
+              y: e.y + Math.sin(a) * 26,
+              vx: -Math.sin(a) * 60,
+              vy: Math.cos(a) * 60,
+              size: 1.2,
+              color: '#bfdbfe',
+              life: 0.9,
+              drag: 0.5,
+            });
+          }
+          this.float(e.x, e.y - 20, `⏪ +${Math.round(e.amount)}`, '#bfdbfe', 6.5);
+          this.screen = { color: '#bfdbfe', alpha: 0.15 };
+          break;
+        case 'meteor':
+          this.flash(e.x, e.y, 10, 'rgba(255,255,255,1)', 0.15);
+          this.flash(e.x, e.y, 20, 'rgba(129,140,248,0.9)', 0.4);
+          this.rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, radius: 24, color: '#a5b4fc', width: 3 });
+          this.burst(e.x, e.y, 14, 90, { kind: 'flame', color: '#818cf8', size: 2, life: 0.5 });
+          this.burst(e.x, e.y, 10, 70, {
+            kind: 'chip',
+            color: pick(['#4c1d95', '#1e1b4b', '#a5b4fc']),
+            size: 1.5,
+            gravity: 140,
+            life: 0.7,
+          });
+          this.sparkles(e.x, e.y, 6, '#fde047', 70);
+          this.wallCrack(e.x, e.y, 0);
+          this.shake = Math.max(this.shake, 3);
+          break;
+        case 'puff': {
+          const f = b.f[e.side];
+          this.rings.push({
+            x: f.x,
+            y: f.y,
+            life: 0.35,
+            max: 0.35,
+            radius: 22,
+            color: '#fde68a',
+            width: 2.5,
+          });
+          this.burst(f.x, f.y, 8, 40, {
+            kind: 'bubble',
+            color: '#bae6fd',
+            size: 1.4,
+            life: 0.6,
+            gravity: -25,
+          });
+          break;
+        }
+        case 'swish':
+          this.rings.push({
+            x: e.x,
+            y: e.y,
+            life: 0.3,
+            max: 0.3,
+            radius: 8 + e.stacks * 2,
+            color: '#fb923c',
+            width: 1.5,
+          });
+          this.sparkles(e.x, e.y, e.stacks, '#fdba74', 35);
+          break;
         case 'sudden':
           this.screen = { color: '#ff4d2a', alpha: 0.3 };
           break;
@@ -879,6 +1015,9 @@ export class ArenaView {
             });
           this.burst(e.x, e.y, 24, 140, { kind: 'spark', color: '#ffffff', size: 1.1, life: 0.8 });
           this.rings.push({ x: e.x, y: e.y, life: 0.8, max: 0.8, radius: 50, color: '#ffffff', width: 5 });
+          this.flash(e.x, e.y, 16, 'rgba(255,255,255,1)', 0.4);
+          this.sparkles(e.x, e.y, 14, '#ffffff', 120);
+          this.sparkles(e.x, e.y, 8, f.def.color, 90);
           this.screen = { color: '#ffffff', alpha: 0.6 };
           this.shake = 6;
           this.slowMo = 0.9;
@@ -1218,12 +1357,22 @@ export class ArenaView {
     }
 
     this.drawShots(g, b);
+    this.drawMeteors(g, b);
 
     for (const m of this.marks) if (m.kind === 'crack') this.drawMark(g, m);
 
     for (const r of this.rings) {
       const f = 1 - r.life / r.max;
       g.strokeStyle = r.color;
+      // Soft wide glow first, then the crisp ring.
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = (1 - f) * 0.25;
+      g.lineWidth = r.width * 3;
+      const gr = r.radius * (0.25 + 0.75 * easeOut(f));
+      g.beginPath();
+      g.arc(r.x, r.y, gr, 0, Math.PI * 2);
+      g.stroke();
+      g.globalCompositeOperation = 'source-over';
       g.globalAlpha = 1 - f;
       g.lineWidth = r.width * (1 - f * 0.6);
       const rad = r.radius * (0.25 + 0.75 * easeOut(f));
@@ -1242,6 +1391,7 @@ export class ArenaView {
 
     for (const f of b.f) if (f.hp > 0 || !b.over) this.drawGhosts(g, f, b);
     for (const f of b.f) if (f.hp > 0 || !b.over) this.drawFighter(g, f, b);
+    this.drawBeams(g, b);
 
     for (const m of this.marks) if (m.kind !== 'crack') this.drawMark(g, m);
     this.drawParticles(g);
@@ -1539,17 +1689,56 @@ export class ArenaView {
   private drawParticles(g: CanvasRenderingContext2D) {
     for (const p of this.parts) {
       const a = Math.max(0, Math.min(1, p.life / p.max));
+      g.globalCompositeOperation = ADDITIVE.has(p.kind) ? 'lighter' : 'source-over';
       g.globalAlpha = p.kind === 'smoke' ? a * 0.9 : a;
       g.fillStyle = p.color;
       g.strokeStyle = p.color;
       switch (p.kind) {
         case 'spark': {
           const sp = Math.hypot(p.vx, p.vy);
-          const len = Math.min(6, sp * 0.04) + 0.5;
-          g.lineWidth = p.size;
+          const len = Math.min(7, sp * 0.05) + 0.6;
+          const ex = p.x - (p.vx / (sp || 1)) * len;
+          const ey = p.y - (p.vy / (sp || 1)) * len;
           g.lineCap = 'round';
-          line(g, p.x, p.y, p.x - (p.vx / (sp || 1)) * len, p.y - (p.vy / (sp || 1)) * len);
+          g.globalAlpha = a * 0.35;
+          g.lineWidth = p.size * 3;
+          line(g, p.x, p.y, ex, ey);
+          g.globalAlpha = a;
+          g.lineWidth = p.size;
+          line(g, p.x, p.y, ex, ey);
           g.lineCap = 'butt';
+          break;
+        }
+        case 'glow': {
+          const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, Math.max(0.1, p.size));
+          gr.addColorStop(0, p.color);
+          gr.addColorStop(1, 'rgba(0,0,0,0)');
+          g.fillStyle = gr;
+          g.beginPath();
+          g.arc(p.x, p.y, Math.max(0.1, p.size), 0, Math.PI * 2);
+          g.fill();
+          break;
+        }
+        case 'sparkle': {
+          const tw = 0.6 + Math.sin((p.max - p.life) * 25 + p.rot * 3) * 0.4;
+          const s = p.size * tw;
+          g.save();
+          g.translate(p.x, p.y);
+          g.rotate(p.rot);
+          g.globalAlpha = a * 0.35;
+          g.beginPath();
+          g.arc(0, 0, s * 1.2, 0, Math.PI * 2);
+          g.fill();
+          g.globalAlpha = a;
+          g.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const ang = (i * Math.PI) / 4;
+            const rr = i % 2 ? s * 0.22 : s;
+            g.lineTo(Math.cos(ang) * rr, Math.sin(ang) * rr);
+          }
+          g.closePath();
+          g.fill();
+          g.restore();
           break;
         }
         case 'shard':
@@ -1602,6 +1791,7 @@ export class ArenaView {
           g.fill();
       }
     }
+    g.globalCompositeOperation = 'source-over';
     g.globalAlpha = 1;
   }
 
@@ -1715,22 +1905,178 @@ export class ArenaView {
       phasing: b.t < f.phaseUntil,
       // Bomb fuse: how much is left before it goes off.
       fuse: f.def.id === 'bomb' ? Math.max(0, f.cd) / 5 : 1,
+      puffed: b.t < f.puffUntil,
+      spinning: b.t < f.spinUntil,
+      stacks: f.bounces,
     };
   }
 
+  /** A tapered comet tail behind fast balls, glowing in the ball's colour. */
   private drawGhosts(g: CanvasRenderingContext2D, f: Fighter, b: Battle) {
     const speed = Math.hypot(f.vx, f.vy);
-    if (!b.launched || speed < f.speed * 1.2) return;
-    const ghosts = this.ghosts[f.side]!;
-    ghosts.forEach((p, i) => {
-      if (i === 0) return;
-      g.globalAlpha = 0.22 * (1 - i / GHOSTS);
-      g.fillStyle = f.def.color;
-      g.beginPath();
-      g.arc(p.x, p.y, f.r * (1 - i * 0.07), 0, Math.PI * 2);
-      g.fill();
+    if (!b.launched || speed < f.speed * 1.15) return;
+    const pts = this.ghosts[f.side]!;
+    if (pts.length < 3) return;
+    const strength = Math.min(1, (speed / f.speed - 1.15) * 1.2);
+    const tail = [{ x: f.x, y: f.y }, ...pts.slice(1)];
+    const left: [number, number][] = [];
+    const right: [number, number][] = [];
+    tail.forEach((p, i) => {
+      const q = tail[Math.min(tail.length - 1, i + 1)]!;
+      const o = tail[Math.max(0, i - 1)]!;
+      const dx = q.x - o.x;
+      const dy = q.y - o.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const w = f.r * 0.9 * (1 - i / tail.length);
+      left.push([p.x - (dy / d) * w, p.y + (dx / d) * w]);
+      right.push([p.x + (dy / d) * w, p.y - (dx / d) * w]);
     });
-    g.globalAlpha = 1;
+    const end = tail[tail.length - 1]!;
+    const grad = g.createLinearGradient(f.x, f.y, end.x, end.y);
+    grad.addColorStop(0, hexA(f.def.color, 0.55 * strength));
+    grad.addColorStop(1, hexA(f.def.color, 0));
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = grad;
+    g.beginPath();
+    left.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+    for (let i = right.length - 1; i >= 0; i--) g.lineTo(right[i]![0], right[i]![1]);
+    g.closePath();
+    g.fill();
+    // Bright core streak.
+    const core = g.createLinearGradient(f.x, f.y, end.x, end.y);
+    core.addColorStop(0, `rgba(255,255,255,${0.45 * strength})`);
+    core.addColorStop(1, 'rgba(255,255,255,0)');
+    g.strokeStyle = core;
+    g.lineWidth = f.r * 0.35;
+    g.lineCap = 'round';
+    g.beginPath();
+    tail.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+    g.stroke();
+    g.lineCap = 'butt';
+    g.globalCompositeOperation = 'source-over';
+  }
+
+  /** Laser beams and the tornado's spinning wind. */
+  private drawBeams(g: CanvasRenderingContext2D, b: Battle) {
+    for (const f of b.f) {
+      if (f.def.id === 'laser' && b.t < f.laserUntil) {
+        const ex = Math.cos(f.laserAngle);
+        const ey = Math.sin(f.laserAngle);
+        const tx = ex > 0 ? (ARENA.W - f.x) / ex : ex < 0 ? -f.x / ex : Infinity;
+        const ty = ey > 0 ? (ARENA.H - f.y) / ey : ey < 0 ? -f.y / ey : Infinity;
+        const len = Math.min(tx, ty);
+        const x1 = f.x + ex * f.r;
+        const y1 = f.y + ey * f.r;
+        const x2 = f.x + ex * len;
+        const y2 = f.y + ey * len;
+        const flick = 0.85 + Math.sin(this.time * 60) * 0.15;
+        g.globalCompositeOperation = 'lighter';
+        g.lineCap = 'round';
+        for (const [w, c] of [
+          [7, 'rgba(239,68,68,0.18)'],
+          [3.5, 'rgba(248,113,113,0.55)'],
+          [1.4, 'rgba(255,240,240,0.95)'],
+        ] as const) {
+          g.strokeStyle = c;
+          g.lineWidth = w * flick;
+          line(g, x1, y1, x2, y2);
+        }
+        g.lineCap = 'butt';
+        g.globalCompositeOperation = 'source-over';
+        if (Math.random() < 0.7)
+          this.p({
+            kind: 'spark',
+            x: x2,
+            y: y2,
+            vx: rnd(-50, 50),
+            vy: rnd(-50, 50),
+            size: 0.8,
+            color: '#fca5a5',
+            life: 0.25,
+          });
+        // Sparks where the beam crosses the enemy.
+        const foe = b.f[f.side === 0 ? 1 : 0];
+        const along = (foe.x - f.x) * ex + (foe.y - f.y) * ey;
+        const off = Math.abs((foe.x - f.x) * ey - (foe.y - f.y) * ex);
+        if (along > 0 && off < foe.r && Math.random() < 0.8) {
+          this.p({
+            kind: 'spark',
+            x: foe.x,
+            y: foe.y,
+            vx: rnd(-60, 60),
+            vy: rnd(-60, 60),
+            size: 0.9,
+            color: '#fecaca',
+            life: 0.3,
+          });
+          this.p({
+            kind: 'smoke',
+            x: foe.x,
+            y: foe.y,
+            vy: -10,
+            size: 1.5,
+            grow: 5,
+            color: 'rgba(80,60,70,0.4)',
+            life: 0.5,
+          });
+        }
+      }
+      if (f.def.id === 'tornado' && b.t < f.spinUntil) {
+        g.save();
+        g.translate(f.x, f.y);
+        g.globalCompositeOperation = 'lighter';
+        g.strokeStyle = 'rgba(226,232,240,0.45)';
+        g.lineCap = 'round';
+        for (let i = 0; i < 3; i++) {
+          const a0 = this.time * 12 + (i * Math.PI * 2) / 3;
+          g.lineWidth = 1.2;
+          g.beginPath();
+          g.arc(0, 0, f.r + 3 + i * 1.6, a0, a0 + 1.6);
+          g.stroke();
+        }
+        g.lineCap = 'butt';
+        g.restore();
+        g.globalCompositeOperation = 'source-over';
+      }
+    }
+  }
+
+  /** Meteor targets shrink in; the meteor streaks down onto them. */
+  private drawMeteors(g: CanvasRenderingContext2D, b: Battle) {
+    for (const m of b.meteors) {
+      const k = Math.min(1, (b.t - m.from) / (m.at - m.from));
+      g.strokeStyle = `rgba(165,180,252,${0.4 + k * 0.5})`;
+      g.lineWidth = 0.8;
+      g.setLineDash([2, 2]);
+      g.beginPath();
+      g.arc(m.x, m.y, 16 * (1.4 - k * 0.4), 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = `rgba(129,140,248,${0.12 + k * 0.2})`;
+      g.beginPath();
+      g.arc(m.x, m.y, 16 * k, 0, Math.PI * 2);
+      g.fill();
+      // The falling rock: comes in from the top-right.
+      const sx = m.x + (1 - k) * 60;
+      const sy = m.y - (1 - k) * 110;
+      g.globalCompositeOperation = 'lighter';
+      const trail = g.createLinearGradient(sx, sy, sx + 18, sy - 32);
+      trail.addColorStop(0, 'rgba(253,224,71,0.9)');
+      trail.addColorStop(1, 'rgba(129,140,248,0)');
+      g.strokeStyle = trail;
+      g.lineWidth = 4;
+      g.lineCap = 'round';
+      line(g, sx, sy, sx + 18, sy - 32);
+      g.lineCap = 'butt';
+      g.globalCompositeOperation = 'source-over';
+      g.fillStyle = '#4c1d95';
+      g.strokeStyle = THEME.ink;
+      g.lineWidth = 0.6;
+      g.beginPath();
+      g.arc(sx, sy, 3, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+    }
   }
 
   private drawFighter(g: CanvasRenderingContext2D, f: Fighter, b: Battle) {
@@ -1738,6 +2084,14 @@ export class ArenaView {
     const t = b.t;
     g.save();
     g.translate(f.x, f.y);
+    // Soft team-coloured light under the ball.
+    const under = g.createRadialGradient(0, 0, r * 0.6, 0, 0, r * 2);
+    under.addColorStop(0, hexA(SIDE_COLORS[f.side], 0.28));
+    under.addColorStop(1, hexA(SIDE_COLORS[f.side], 0));
+    g.fillStyle = under;
+    g.beginPath();
+    g.arc(0, 0, r * 2, 0, Math.PI * 2);
+    g.fill();
     g.fillStyle = 'rgba(0,0,0,0.38)';
     g.beginPath();
     g.ellipse(1.2, r * 0.95, r * 0.85, r * 0.3, 0, 0, Math.PI * 2);
@@ -1835,4 +2189,10 @@ function line(g: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y
   g.moveTo(x1, y1);
   g.lineTo(x2, y2);
   g.stroke();
+}
+
+/** #rrggbb with an alpha. */
+function hexA(hex: string, a: number): string {
+  const n = parseInt(hex.slice(1, 7), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${Math.max(0, Math.min(1, a))})`;
 }

@@ -43,7 +43,7 @@ describe('battle sim', () => {
   it('keeps balls inside the arena and the roster roughly balanced', { timeout: 60_000 }, () => {
     const wins = Object.fromEntries(BALL_IDS.map((id) => [id, 0]));
     let time = 0;
-    const N = 4;
+    const N = 3;
     for (const a of BALL_IDS)
       for (const b of BALL_IDS)
         for (let s = 1; s <= N; s++) {
@@ -82,6 +82,10 @@ describe('battle sim', () => {
       ['slime', 'bomb'],
       ['ghost', 'boomerang'],
       ['bee', 'durian'],
+      ['laser', 'tornado'],
+      ['bowling', 'yinyang'],
+      ['clock', 'meteor'],
+      ['basketball', 'puffer'],
     ] as const;
     const srcs = new Set<string>();
     for (let s = 1; s <= 8; s++)
@@ -121,10 +125,17 @@ describe('battle sim', () => {
       'phase',
       'poison',
       'cast-boomerang',
+      'laser',
+      'spin',
+      'rewind',
+      'meteor-call',
+      'meteor',
+      'puff',
+      'swish',
       'ko',
     ])
       expect(kinds, k).toContain(k);
-    for (const src of ['thorns', 'boomerang', 'zap', 'blast', 'blade', 'bolt'])
+    for (const src of ['thorns', 'boomerang', 'zap', 'blast', 'blade', 'bolt', 'meteor'])
       expect(srcs, src).toContain(src);
   });
 

@@ -386,6 +386,28 @@ export function BallClash({ ctx, life }: GameAppProps) {
         case 'poison':
           play('pop');
           break;
+        case 'laser':
+          play('laser');
+          break;
+        case 'spin':
+          play('whoosh');
+          break;
+        case 'rewind':
+          play('rewind');
+          break;
+        case 'meteor-call':
+          play('whoosh-in');
+          break;
+        case 'meteor':
+          play('explode');
+          ctx.haptics.vibrate('medium');
+          break;
+        case 'puff':
+          play('pop');
+          break;
+        case 'swish':
+          play('cheer');
+          break;
         case 'sudden':
           play('alarm');
           break;
