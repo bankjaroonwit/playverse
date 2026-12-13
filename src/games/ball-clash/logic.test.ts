@@ -99,6 +99,7 @@ describe('battle sim', () => {
       ['shark', 'raccoon'],
       ['bell', 'drum'],
       ['sprout', 'balloon'],
+      ['seer', 'crossbow'],
     ] as const;
     const srcs = new Set<string>();
     for (let s = 1; s <= 8; s++)
@@ -153,6 +154,8 @@ describe('battle sim', () => {
       'beat',
       'grow',
       'tree-hit',
+      'foresee',
+      'dodge',
       'ko',
     ])
       expect(kinds, k).toContain(k);
@@ -167,6 +170,7 @@ describe('battle sim', () => {
       'echo',
       'tree',
       'magic',
+      'counter',
     ])
       expect(srcs, src).toContain(src);
   });

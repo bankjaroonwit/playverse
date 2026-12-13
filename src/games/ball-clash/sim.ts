@@ -39,6 +39,7 @@ export type HitSrc =
   | 'echo'
   | 'tree'
   | 'magic'
+  | 'counter'
   | 'zap'
   | 'thorns'
   | 'shock'
@@ -110,6 +111,8 @@ export interface Fighter {
   steals: number;
   /** Drum: beats stored for the next hit. */
   beats: number;
+  /** Seer: sees the next attack coming and will dodge it. */
+  foresight: boolean;
 }
 
 /** Sprout's trees: round obstacles every ball bounces off. */
@@ -207,6 +210,8 @@ export type BattleEvent =
   | { kind: 'beat'; x: number; y: number; side: 0 | 1; beats: number }
   | { kind: 'grow'; x: number; y: number }
   | { kind: 'tree-hit'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'foresee'; side: 0 | 1 }
+  | { kind: 'dodge'; x: number; y: number; side: 0 | 1 }
   | { kind: 'sudden' }
   | { kind: 'ko'; side: 0 | 1; x: number; y: number };
 
@@ -232,6 +237,7 @@ const ABILITY_CD: Partial<Record<BallId, number>> = {
   magician: 5,
   drum: 2.2,
   sprout: 4,
+  seer: 5,
 };
 
 /** Balls that would rather keep their distance: a sensible push moves them away. */
@@ -302,6 +308,7 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
     masked: false,
     steals: 0,
     beats: 0,
+    foresight: false,
   };
 }
 
@@ -724,6 +731,11 @@ export class Battle {
         break;
       case 'sprout':
         this.growTree(me, foe);
+        break;
+      case 'seer':
+        if (me.foresight) break;
+        me.foresight = true;
+        this.events.push({ kind: 'foresee', side: me.side });
         break;
       case 'gacha': {
         const roll = this.rng.pick(['dash', 'heal', 'freeze', 'bolt', 'blast'] as const);
@@ -1202,6 +1214,14 @@ export class Battle {
     opts: { big?: boolean; pierce?: boolean; src?: HitSrc } = {},
   ): number {
     if (this.t < foe.invulnUntil || this.t < foe.phaseUntil) return 0;
+    // Seer saw it coming: the attack misses, and it strikes back.
+    if (foe.foresight && from && from !== foe) {
+      foe.foresight = false;
+      foe.cd = ABILITY_CD.seer!;
+      this.events.push({ kind: 'dodge', x: foe.x, y: foe.y, side: foe.side });
+      this.damage(from, 6, foe, { big: true, src: 'counter' });
+      return 0;
+    }
     if (this.t < foe.hideUntil) {
       foe.stored += raw;
       return 0;

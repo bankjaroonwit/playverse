@@ -45,7 +45,8 @@ export type BallId =
   | 'bell'
   | 'drum'
   | 'sprout'
-  | 'balloon';
+  | 'balloon'
+  | 'seer';
 
 export type Role = 'attack' | 'tank' | 'magic' | 'ranged' | 'trick' | 'luck';
 
@@ -594,6 +595,18 @@ export const BALLS: Record<BallId, BallDef> = {
       'Feather light: the harder it is bumped, the further it flies and the less it hurts. Sharp things (blades, bolts, hooks, thorns) hurt double.',
     ],
     { hp: 125, radius: 10, mass: 0.6, speed: 46, contact: 6 },
+  ),
+  seer: B(
+    'seer',
+    '👁️',
+    '#8b5cf6',
+    'magic',
+    ['ลูกเนตรทำนาย', 'Seer Ball'],
+    [
+      'ทุก 5 วินาทีตาเรืองมองเห็นอนาคต การโจมตีครั้งถัดไป (ชน กระสุน ดาวตก) หลบได้แน่นอน แล้วสวนกลับทันที 6',
+      'Every 5 s its eye sees ahead: the next attack (bump, shot or meteor) misses for sure, and it counters at once for 6.',
+    ],
+    { hp: 86, radius: 9, mass: 1, speed: 48, contact: 4.2 },
   ),
 };
 

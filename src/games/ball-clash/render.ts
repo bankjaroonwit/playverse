@@ -1,4 +1,5 @@
-import { drawBallArt } from './art';
+import { IDLE_LOOK, drawBallArt } from './art';
+import type { BallId } from './balls';
 import { ARENA, SUDDEN_S, type Battle, type BattleEvent, type Fighter } from './sim';
 import { SIDE_COLORS, THEME } from './theme';
 
@@ -148,6 +149,28 @@ export class ArenaView {
   private screen = { color: '#ffffff', alpha: 0 };
   private hitStop = 0;
   private slowMo = 0;
+  /** Anime-style overlays: converging focus lines, and black-and-white impact frames. */
+  private anime: {
+    kind: 'focus' | 'impact' | 'word';
+    x: number;
+    y: number;
+    life: number;
+    max: number;
+    seed: number;
+    /** Word: the sound written on the page, manga style. */
+    text?: string;
+    color?: string;
+  }[] = [];
+  /** Fading copies of a ball left behind by a sidestep. */
+  private afterimages: {
+    id: BallId;
+    x: number;
+    y: number;
+    r: number;
+    facing: number;
+    life: number;
+    max: number;
+  }[] = [];
   private squash: { amt: number; angle: number }[] = [
     { amt: 0, angle: 0 },
     { amt: 0, angle: 0 },
@@ -204,6 +227,11 @@ export class ArenaView {
 
   private impactStar(x: number, y: number, size: number, color: string) {
     this.marks.push({ kind: 'star', x, y, angle: rnd(0, Math.PI), size, color, life: 0.16, max: 0.16 });
+  }
+
+  /** A manga sound word slammed onto the arena. */
+  private word(x: number, y: number, text: string, color: string) {
+    this.anime.push({ kind: 'word', x, y, life: 0.75, max: 0.75, seed: Math.random() * 1000, text, color });
   }
 
   /** A soft bright bloom of light (drawn additively). */
@@ -323,6 +351,20 @@ export class ArenaView {
       case 'echo':
         this.rings.push({ x, y, life: 0.5, max: 0.5, radius: r * 2.6, color: '#fde047', width: 2 });
         this.rings.push({ x, y, life: 0.7, max: 0.7, radius: r * 3.6, color: '#fef08a', width: 1 });
+        return;
+      case 'counter':
+        this.marks.push({
+          kind: 'slash',
+          x,
+          y,
+          angle: rnd(0, Math.PI),
+          size: r * 2.6,
+          color: '#f0abfc',
+          life: 0.25,
+          max: 0.25,
+        });
+        this.flash(x, y, 9, 'rgba(232,121,249,0.9)', 0.25);
+        this.word(x + 8, y - 28, 'ฉัวะ!', '#f472b6');
         return;
       case 'tree':
         this.burst(x, y, 8, 55, {
@@ -1100,6 +1142,51 @@ export class ArenaView {
           this.float(f.x + rnd(-6, 6), f.y - 16, '♪'.repeat(e.beats), '#fecaca', 5.5);
           break;
         }
+        case 'foresee': {
+          // The eye opens: a glint, focus lines rushing in, and the screen dims for a beat.
+          const f = b.f[e.side];
+          this.anime.push({
+            kind: 'focus',
+            x: f.x,
+            y: f.y,
+            life: 0.45,
+            max: 0.45,
+            seed: Math.random() * 1000,
+          });
+          this.impactStar(f.x, f.y, 14, '#ffffff');
+          this.flash(f.x, f.y, 8, 'rgba(240,171,252,1)', 0.3);
+          this.screen = { color: '#1e0b3a', alpha: 0.35 };
+          this.word(f.x, f.y - 22, 'กิ้ง!', '#c084fc');
+          break;
+        }
+        case 'dodge': {
+          // Impact frame, a trail of afterimages and a beat of slow motion, like a sidestep in anime.
+          const f = b.f[e.side];
+          const sp = Math.hypot(f.vx, f.vy) || 1;
+          for (let i = 1; i <= 4; i++)
+            this.afterimages.push({
+              id: f.def.id,
+              x: e.x - (f.vx / sp) * i * 5 + (f.vy / sp) * i * 2.5,
+              y: e.y - (f.vy / sp) * i * 5 - (f.vx / sp) * i * 2.5,
+              r: f.r,
+              facing: Math.atan2(f.vy, f.vx),
+              life: 0.25 + i * 0.07,
+              max: 0.25 + i * 0.07,
+            });
+          this.anime.push({
+            kind: 'impact',
+            x: e.x,
+            y: e.y,
+            life: 0.32,
+            max: 0.32,
+            seed: Math.random() * 1000,
+          });
+          this.slowMo = Math.max(this.slowMo, 0.35);
+          this.shake = Math.max(this.shake, 3);
+          this.sparkles(e.x, e.y, 5, '#f5d0fe', 50);
+          this.word(e.x, e.y - 18, 'ฟึ่บ!!', '#a78bfa');
+          break;
+        }
         case 'grow':
           this.rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, radius: 14, color: '#a3e635', width: 2 });
           this.burst(e.x, e.y, 10, 40, {
@@ -1213,6 +1300,10 @@ export class ArenaView {
     this.flashHit = [Math.max(0, this.flashHit[0] - dt), Math.max(0, this.flashHit[1] - dt)];
     this.screen.alpha *= Math.exp(-6 * dt);
     this.shake *= Math.exp(-9 * dt);
+    for (const a of this.anime) a.life -= dt;
+    this.anime = this.anime.filter((a) => a.life > 0);
+    for (const a of this.afterimages) a.life -= dt;
+    this.afterimages = this.afterimages.filter((a) => a.life > 0);
   }
 
   /** Each ball's idle effects: flames, smoke, frost, spirals, bubbles, spores… */
@@ -1517,12 +1608,25 @@ export class ArenaView {
 
     if (aim) this.drawAim(g, b, aim);
 
+    for (const a of this.afterimages) {
+      g.save();
+      g.translate(a.x, a.y);
+      g.globalAlpha = (a.life / a.max) * 0.45;
+      drawBallArt(g, a.id, a.r, { ...IDLE_LOOK, t: this.time, facing: a.facing });
+      // Purple tint over the ball only (a circle, so the arena underneath stays clean).
+      g.fillStyle = 'rgba(167,139,250,0.55)';
+      g.beginPath();
+      g.arc(0, 0, a.r, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
     for (const f of b.f) if (f.hp > 0 || !b.over) this.drawGhosts(g, f, b);
     for (const f of b.f) if (f.hp > 0 || !b.over) this.drawFighter(g, f, b);
     this.drawBeams(g, b);
 
     for (const m of this.marks) if (m.kind !== 'crack') this.drawMark(g, m);
     this.drawParticles(g);
+    this.drawAnime(g);
     this.drawFloats(g);
     g.restore();
 
@@ -1611,6 +1715,138 @@ export class ArenaView {
     g.stroke();
     g.globalAlpha = 1;
     g.shadowBlur = 0;
+  }
+
+  /**
+   * Anime-style overlays. Focus lines: thin streaks rushing in towards a point.
+   * Impact frame: for a split second the arena turns black with white bursting
+   * streaks, flips to white with black streaks, then a white flash fades it back.
+   */
+  private drawAnime(g: CanvasRenderingContext2D) {
+    if (!this.anime.length) return;
+    g.save();
+    g.beginPath();
+    g.rect(0, 0, ARENA.W, ARENA.H);
+    g.clip();
+    // Impact frames first, then focus lines, then the lettering on top.
+    const order = { impact: 0, focus: 1, word: 2 } as const;
+    for (const a of [...this.anime].sort((p, q) => order[p.kind] - order[q.kind])) {
+      const k = 1 - a.life / a.max;
+      let s = a.seed;
+      const rand = () => {
+        s = (s * 9301 + 49297) % 233280;
+        return s / 233280;
+      };
+      if (a.kind === 'focus') this.focusLines(g, a.x, a.y, k, rand);
+      else if (a.kind === 'impact') this.impactFrame(g, a.x, a.y, k, rand);
+      else this.soundWord(g, a.x, a.y, k, a.text ?? '', a.color ?? '#ffffff', rand);
+    }
+    g.restore();
+  }
+
+  /** Manga focus lines (集中線): wedges thick at the edge, tapering to points around the target. */
+  private focusLines(g: CanvasRenderingContext2D, x: number, y: number, k: number, rand: () => number) {
+    const fade = 1 - k;
+    g.fillStyle = '#ffffff';
+    for (let i = 0; i < 48; i++) {
+      const ang = (i / 48) * Math.PI * 2 + rand() * 0.1;
+      const outer = 140;
+      const inner = 14 + (1 - easeOut(k)) * 50 + rand() * 22;
+      const w = (0.6 + rand() * 2.2) / outer;
+      g.globalAlpha = fade * (0.45 + rand() * 0.45);
+      g.beginPath();
+      g.moveTo(x + Math.cos(ang - w) * outer, y + Math.sin(ang - w) * outer);
+      g.lineTo(x + Math.cos(ang + w) * outer, y + Math.sin(ang + w) * outer);
+      g.lineTo(x + Math.cos(ang) * inner, y + Math.sin(ang) * inner);
+      g.closePath();
+      g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+
+  /**
+   * Manga impact frame: a solid black flash (ベタフラ) with a white starburst and streaks,
+   * one negative frame, then screentone dots that fade away.
+   */
+  private impactFrame(g: CanvasRenderingContext2D, x: number, y: number, k: number, rand: () => number) {
+    const full = () => g.fillRect(-20, -20, ARENA.W + 40, ARENA.H + 40);
+    if (k < 0.38) {
+      const negative = k >= 0.2;
+      g.fillStyle = negative ? '#ffffff' : '#000000';
+      g.globalAlpha = 0.92;
+      full();
+      g.globalAlpha = 1;
+      g.fillStyle = negative ? '#000000' : '#ffffff';
+      // Streaks bursting out from the point of impact.
+      for (let i = 0; i < 40; i++) {
+        const ang = rand() * Math.PI * 2;
+        const len = 50 + rand() * 110;
+        const w = 0.006 + rand() * 0.02;
+        g.beginPath();
+        g.moveTo(x + Math.cos(ang) * 4, y + Math.sin(ang) * 4);
+        g.lineTo(x + Math.cos(ang - w) * len, y + Math.sin(ang - w) * len);
+        g.lineTo(x + Math.cos(ang + w) * len, y + Math.sin(ang + w) * len);
+        g.closePath();
+        g.fill();
+      }
+      // A jagged starburst at the centre.
+      g.beginPath();
+      const spikes = 14;
+      for (let i = 0; i < spikes * 2; i++) {
+        const ang = (i / (spikes * 2)) * Math.PI * 2;
+        const rr = i % 2 ? 5 + rand() * 3 : 13 + rand() * 9;
+        g.lineTo(x + Math.cos(ang) * rr, y + Math.sin(ang) * rr);
+      }
+      g.closePath();
+      g.fill();
+      return;
+    }
+    // Screentone: halftone dots, biggest near the impact, shrinking as they fade.
+    const fade = 1 - (k - 0.38) / 0.62;
+    g.fillStyle = '#ffffff';
+    g.globalAlpha = 0.55 * fade;
+    for (let gy = 0; gy <= ARENA.H; gy += 4) {
+      for (let gx = (gy / 4) % 2 ? 2 : 0; gx <= ARENA.W; gx += 4) {
+        const rr = Math.max(0, 1.5 - Math.hypot(gx - x, gy - y) / 55) * fade;
+        if (rr < 0.15) continue;
+        g.beginPath();
+        g.arc(gx, gy, rr, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    g.globalAlpha = 1;
+  }
+
+  /** Manga sound lettering (描き文字): a big tilted word that slams in and shakes. */
+  private soundWord(
+    g: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    k: number,
+    text: string,
+    color: string,
+    rand: () => number,
+  ) {
+    const pop = k < 0.12 ? 0.5 + (k / 0.12) * 0.8 : 1.3 - Math.min(0.2, (k - 0.12) * 0.6);
+    const jitter = k < 0.3 ? (rand() - 0.5) * 1.5 : 0;
+    g.save();
+    g.translate(Math.min(ARENA.W - 22, Math.max(22, x)) + jitter, Math.max(14, y) + jitter);
+    g.rotate(-0.18 + rand() * 0.1);
+    g.scale(pop, pop);
+    g.globalAlpha = Math.min(1, (1 - k) * 2.5);
+    g.font = `700 13px ${THEME.font}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.strokeStyle = '#000000';
+    g.lineWidth = 4.5;
+    g.strokeText(text, 0, 0);
+    g.strokeStyle = color;
+    g.lineWidth = 2;
+    g.strokeText(text, 0, 0);
+    g.fillStyle = '#ffffff';
+    g.fillText(text, 0, 0);
+    g.restore();
   }
 
   /** Sprout's trees: they pop up, sway, and shrink away when their time is up. */
@@ -2077,6 +2313,7 @@ export class ArenaView {
       masked: f.masked,
       beats: f.beats,
       steals: f.steals,
+      foresight: f.foresight,
     };
   }
 

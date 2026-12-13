@@ -42,6 +42,8 @@ export interface BallLook {
   beats: number;
   /** Raccoon steals so far. */
   steals: number;
+  /** Seer can see the next attack coming. */
+  foresight: boolean;
 }
 
 export const IDLE_LOOK: BallLook = {
@@ -65,6 +67,7 @@ export const IDLE_LOOK: BallLook = {
   masked: false,
   beats: 0,
   steals: 0,
+  foresight: false,
 };
 
 type G = CanvasRenderingContext2D;
@@ -1745,6 +1748,50 @@ const ART: Record<BallId, (g: G, r: number, s: BallLook) => void> = {
     g.arc(0, r * 0.2, r * 0.16, 0.3, Math.PI - 0.3);
     g.stroke();
     finish(g, r, { shine: 1.3 });
+  },
+  seer(g, r, s) {
+    const on = s.foresight;
+    if (on) glow(g, r, '#a78bfa', 0.9 + Math.sin(s.t * 6) * 0.15);
+    body(g, r, '#ede9fe', '#c4b5fd', '#5b21b6');
+    // One big eye that follows where it is going; awake, its iris glows and spins runes.
+    const lx = Math.cos(s.facing) * r * 0.16;
+    const ly = Math.sin(s.facing) * r * 0.16;
+    inside(g, r, () => {
+      g.fillStyle = '#ffffff';
+      g.beginPath();
+      g.ellipse(0, 0, r * 0.78, r * 0.52, 0, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = INK;
+      g.lineWidth = r * 0.07;
+      g.stroke();
+      const iris = g.createRadialGradient(lx, ly, 0, lx, ly, r * 0.38);
+      iris.addColorStop(0, on ? '#f0abfc' : '#a78bfa');
+      iris.addColorStop(0.7, on ? '#a21caf' : '#6d28d9');
+      iris.addColorStop(1, INK);
+      g.fillStyle = iris;
+      g.beginPath();
+      g.arc(lx, ly, r * 0.36, 0, Math.PI * 2);
+      g.fill();
+      if (on) {
+        g.strokeStyle = 'rgba(253,224,255,0.9)';
+        g.lineWidth = r * 0.04;
+        for (let i = 0; i < 3; i++) {
+          const a = s.t * 3 + (i * Math.PI * 2) / 3;
+          g.beginPath();
+          g.arc(lx, ly, r * 0.24, a, a + 0.8);
+          g.stroke();
+        }
+      }
+      dot(g, lx, ly, r * (on ? 0.1 : 0.15), INK);
+      dot(g, lx - r * 0.1, ly - r * 0.1, r * 0.06, '#fff');
+      // Eyelids.
+      g.strokeStyle = INK;
+      g.lineWidth = r * 0.08;
+      g.beginPath();
+      g.ellipse(0, 0, r * 0.78, r * 0.52, 0, Math.PI * 1.08, Math.PI * 1.92);
+      g.stroke();
+    });
+    finish(g, r);
   },
 };
 

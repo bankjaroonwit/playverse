@@ -71,6 +71,7 @@ const T = {
       mask: (used: boolean) => (used ? '🎭 ใช้แล้ว' : '🎭 พร้อมสลับ'),
       steals: (n: number) => `🦝 ขโมย ${n}/5`,
       beats: (n: number) => `🥁 ${'♪'.repeat(n)}`,
+      foresight: '👁️ พร้อมหลบ',
     },
   },
   en: {
@@ -126,6 +127,7 @@ const T = {
       mask: (used: boolean) => (used ? '🎭 Used' : '🎭 Swap ready'),
       steals: (n: number) => `🦝 Stolen ${n}/5`,
       beats: (n: number) => `🥁 ${'♪'.repeat(n)}`,
+      foresight: '👁️ Foresight',
     },
   },
 } as const;
@@ -486,6 +488,13 @@ export function BallClash({ ctx, life }: GameAppProps) {
           break;
         case 'grow':
           play('pop');
+          break;
+        case 'foresee':
+          play('eye');
+          break;
+        case 'dodge':
+          play('shunpo');
+          ctx.haptics.vibrate('medium');
           break;
         case 'sudden':
           play('alarm');
@@ -1363,6 +1372,7 @@ function statusOf(t: Text, f: Fighter, b: Battle): string[] {
   if (f.def.id === 'mask') s.push(t.status.mask(f.masked));
   if (f.def.id === 'raccoon' && f.steals > 0) s.push(t.status.steals(f.steals));
   if (f.def.id === 'drum' && f.beats > 0) s.push(t.status.beats(f.beats));
+  if (f.def.id === 'seer' && f.foresight) s.push(t.status.foresight);
   return s;
 }
 

@@ -38,7 +38,9 @@ export type Sfx =
   | 'drum'
   | 'magic'
   | 'bite'
-  | 'coin';
+  | 'coin'
+  | 'eye'
+  | 'shunpo';
 
 let master: { c: AudioContext; out: AudioNode } | null = null;
 let noise: AudioBuffer | null = null;
@@ -337,6 +339,21 @@ const KIT: Record<Sfx, (c: AudioContext, out: AudioNode, power: number) => void>
   coin(c, out) {
     tone(c, out, { type: 'square', from: 988, dur: 0.07, gain: 0.07, lp: 4000 });
     tone(c, out, { type: 'square', from: 1319, dur: 0.2, gain: 0.07, lp: 4000, at: 0.07 });
+  },
+  eye(c, out) {
+    // A bright anime "kiiin": high shimmering ring over a rising sweep.
+    tone(c, out, { from: 2400, to: 2650, dur: 0.6, gain: 0.07 });
+    tone(c, out, { from: 3600, to: 3900, dur: 0.45, gain: 0.04, at: 0.02 });
+    tone(c, out, { type: 'triangle', from: 600, to: 1800, dur: 0.18, gain: 0.08 });
+    hiss(c, out, { type: 'highpass', freq: 6000, dur: 0.25, gain: 0.07 });
+  },
+  shunpo(c, out) {
+    // A sidestep "fwip": a fast noise zip and a dropping tone, then a sharp blade ring.
+    hiss(c, out, { type: 'bandpass', freq: 3000, to: 900, dur: 0.09, gain: 0.35, q: 1.5 });
+    tone(c, out, { type: 'sawtooth', from: 1400, to: 300, dur: 0.08, gain: 0.05, lp: 3000 });
+    tone(c, out, { from: 3100, dur: 0.35, gain: 0.06, at: 0.1 });
+    tone(c, out, { from: 4650, dur: 0.25, gain: 0.03, at: 0.1 });
+    tone(c, out, { from: 90, to: 45, dur: 0.25, gain: 0.25, at: 0.1 });
   },
   select(c, out) {
     tone(c, out, { type: 'triangle', from: 520, to: 780, dur: 0.09, gain: 0.18 });
