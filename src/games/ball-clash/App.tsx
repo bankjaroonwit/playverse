@@ -39,7 +39,7 @@ const T = {
     confirm: (ball: string) => `เลือก ${ball}`,
     tapCard: 'แตะการ์ดก่อน',
     cpu: 'คอม',
-    stats: { hp: 'พลังชีวิต', speed: 'ความเร็ว' },
+    stats: { speed: 'ความเร็ว' },
     vs: 'VS',
     aimHint: 'ลากนิ้วในครึ่งสนามของคุณเพื่อเล็ง แล้วกดพร้อม',
     ready: 'พร้อม!',
@@ -97,7 +97,7 @@ const T = {
     confirm: (ball: string) => `Pick ${ball}`,
     tapCard: 'Tap a card',
     cpu: 'CPU',
-    stats: { hp: 'HP', speed: 'Speed' },
+    stats: { speed: 'Speed' },
     vs: 'VS',
     aimHint: 'Drag in your half to aim, then press Ready',
     ready: 'Ready!',
@@ -1038,7 +1038,7 @@ function StatBar({ label, value, color }: { label: string; value: number; color:
 
 const statOf = (id: BallId) => {
   const d = BALLS[id];
-  return { hp: Math.min(1, d.hp / 15), speed: Math.min(1, d.speed / 62) };
+  return { speed: Math.min(1, d.speed / 62) };
 };
 
 function Draft({
@@ -1193,7 +1193,6 @@ function Draft({
                 >
                   {b.ability[locale]}
                 </span>
-                <StatBar label={t.stats.hp} value={s.hp} color={THEME.hpHigh} />
                 <StatBar label={t.stats.speed} value={s.speed} color={SIDE_COLORS[1]} />
               </span>
             </button>
@@ -1345,7 +1344,6 @@ function FreeGrid({
             </span>
           </span>
           <span style={{ opacity: 0.85, lineHeight: 1.3 }}>{d.ability[locale]}</span>
-          <StatBar label={t.stats.hp} value={s.hp} color={THEME.hpHigh} />
           <StatBar label={t.stats.speed} value={s.speed} color={SIDE_COLORS[1]} />
         </div>
       )}

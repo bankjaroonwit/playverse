@@ -1385,7 +1385,7 @@ export class ArenaView {
       this.trail[i] =
         this.trail[i] === 0
           ? f.hp
-          : Math.max(f.hp, this.trail[i] - (this.trail[i] - f.hp) * Math.min(1, 2.5 * dt) - 0.5 * dt);
+          : Math.max(f.hp, this.trail[i] - (this.trail[i] - f.hp) * Math.min(1, 2.5 * dt) - 4 * dt);
       this.squash[i]!.amt *= Math.exp(-12 * dt);
       this.ambient(f, b, sim);
     }

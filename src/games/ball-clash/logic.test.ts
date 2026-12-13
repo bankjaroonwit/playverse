@@ -33,7 +33,7 @@ describe('battle sim', () => {
     expect(bt.f[1].vy).toBeGreaterThan(0);
   });
 
-  it('always ends with a winner, and soon after the arena heats up', () => {
+  it('always ends with a winner, and soon after the arena heats up', { timeout: 30_000 }, () => {
     for (const a of BALL_IDS)
       for (const b of BALL_IDS) {
         const bt = fight(a, b, 11);

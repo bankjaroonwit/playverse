@@ -43,7 +43,8 @@ export function newBracket(rng: SeededRng, playerIds: readonly string[]): Bracke
   const ids = playerIds.length === 1 ? [playerIds[0]!, CPU] : [...playerIds];
   return startTurn(rng, {
     kind: ids.length === 2 ? 'series' : 'knockout',
-    alive: rng.shuffle(ids),
+    // Solo: the player always takes side 0, the bottom half nearest their thumb.
+    alive: playerIds.length === 1 ? ids : rng.shuffle(ids),
     hearts: Object.fromEntries(ids.map((id) => [id, HEARTS])),
     turn: 0,
     round: 1,

@@ -1,5 +1,5 @@
 import type { SeededRng } from '@/core/services';
-import { BALLS, type BallDef, type BallId } from './balls';
+import { BALLS, DAMAGE_PER_RAW, type BallDef, type BallId } from './balls';
 
 /**
  * Ball Clash battle simulation (pure apart from the seeded rng, unit-tested).
@@ -16,14 +16,16 @@ import { BALLS, type BallDef, type BallId } from './balls';
  */
 export const ARENA = { W: 100, H: 150 } as const;
 export const SUDDEN_S = 40;
-const SUDDEN_DPS = 0.25;
+const SUDDEN_DPS = 2;
 const STEP = 1 / 120;
 const BUMP_COOLDOWN = 0.3;
 /**
- * Damage numbers in this file are "raw"; what comes off the HP is raw × DMG_SCALE.
- * An ordinary bump is BUMP_RAW raw, so it deals exactly 1.
+ * Damage numbers in this file are "raw"; what comes off the HP is raw × DMG_SCALE
+ * (× the attacker's skill power for skill damage). An ordinary bump deals exactly 1;
+ * skills that power up a bump add their raw bonus on top. BUMP_RAW is the base the
+ * old bump-scaling skills (×2 and so on) measure their bonus against.
  */
-const DMG_SCALE = 0.2;
+const DMG_SCALE = DAMAGE_PER_RAW;
 const BUMP_RAW = 5;
 export const CHEER_COOLDOWN = 1.4;
 const CHEER_PUSH = 25;
@@ -304,7 +306,7 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
     power: 1,
     cd: (ABILITY_CD[id] ?? 0) * rng.range(0.6, 1),
     heat: 0,
-    shell: id === 'coconut' ? 4.7 : 0,
+    shell: id === 'coconut' ? 25 : 0,
     healed: false,
     hideUntil: 0,
     stored: 0,
@@ -320,7 +322,7 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
     bladeAngle: rng.range(0, Math.PI * 2),
     bladeSpin: 4,
     bladeReadyAt: 0,
-    lives: id === 'cat' ? 2 : 0,
+    lives: id === 'cat' ? 1 : 0,
     hatched: false,
     gacha: null,
     cheerReadyAt: 0,
@@ -458,7 +460,7 @@ export class Battle {
     me.vy += (dy / d) * CHEER_PUSH;
     me.cheerReadyAt = this.t + CHEER_COOLDOWN;
     this.events.push({ kind: 'cheer', x, y, side });
-    if (me.def.id === 'drum') this.addBeat(me, 0.5);
+    if (me.def.id === 'drum') this.addBeat(me, 0.35);
     return true;
   }
 
@@ -515,7 +517,9 @@ export class Battle {
         this.suddenAnnounced = true;
         this.events.push({ kind: 'sudden' });
       }
-      for (const me of this.f) if (this.t >= me.invulnUntil) me.hp -= SUDDEN_DPS * dt;
+      // The heat keeps rising, so even two tanks healing each other cannot stall.
+      const dps = SUDDEN_DPS + (this.t - SUDDEN_S) * 0.2;
+      for (const me of this.f) if (this.t >= me.invulnUntil) me.hp -= dps * dt;
     }
     this.checkKo();
   }
@@ -568,12 +572,12 @@ export class Battle {
     // Egg hatches into a dinosaur if it survives long enough.
     if (id === 'egg' && !me.hatched && this.t >= HATCH_S) {
       me.hatched = true;
-      me.r = 11;
+      me.r = 12.5;
       me.mass = 1.7;
       me.power = 1.8;
       me.speed *= 1.15;
-      me.maxHp += 5;
-      me.hp += 5;
+      me.maxHp += 40;
+      me.hp += 40;
       this.events.push({ kind: 'hatch', x: me.x, y: me.y, side: me.side });
     }
     // Black hole: constant pull, and a drain when close.
@@ -585,7 +589,7 @@ export class Battle {
         foe.vy += ny * k * dt;
       }
       if (d < me.r + foe.r + 22 && this.t >= foe.invulnUntil && this.t >= foe.hideUntil) {
-        const dmg = 5.2 * dt * DMG_SCALE;
+        const dmg = 5.2 * dt * DMG_SCALE * me.def.skill;
         foe.hp -= dmg;
         me.dealt += dmg;
       }
@@ -599,7 +603,7 @@ export class Battle {
         foe.vy += ny * k * dt;
         if (me.polarity === 'push' && d < 45) {
           foe.slamUntil = this.t + 0.4;
-          foe.slamDmg = 7.5;
+          foe.slamDmg = 15;
         }
       }
     }
@@ -622,7 +626,7 @@ export class Battle {
         this.t >= foe.phaseUntil &&
         this.t >= foe.invulnUntil
       ) {
-        const dmg = 8 * dt * DMG_SCALE;
+        const dmg = 8 * dt * DMG_SCALE * me.def.skill;
         foe.hp -= dmg;
         me.dealt += dmg;
       }
@@ -636,12 +640,12 @@ export class Battle {
       me.speed = me.def.speed;
     }
     // Mask: once, when nearly beaten, trade HP shares with the enemy.
-    if (id === 'mask' && !me.masked && me.hp > 0 && me.hp < me.maxHp * 0.25) {
+    if (id === 'mask' && !me.masked && me.hp > 0 && me.hp < me.maxHp * 0.2) {
       const mine = me.hp / me.maxHp;
       const theirs = foe.hp / foe.maxHp;
       if (theirs > mine) {
         me.masked = true;
-        me.hp = theirs * me.maxHp;
+        me.hp = Math.min(theirs, 0.35) * me.maxHp;
         foe.hp = Math.max(1, mine * foe.maxHp);
         this.events.push({ kind: 'mask', x: me.x, y: me.y, side: me.side });
       }
@@ -700,7 +704,7 @@ export class Battle {
       me.vy = -ey * me.speed;
     }
     // Slime: slowly grows back.
-    if (id === 'slime' && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + 0.1 * dt);
+    if (id === 'slime' && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + 0.4 * dt);
     if (!(id in ABILITY_CD)) return;
     if (this.held(me) || me.hideUntil > 0) return;
     me.cd -= dt;
@@ -775,8 +779,8 @@ export class Battle {
         break;
       case 'clock': {
         const past = me.hpLog[0] ?? me.hp;
-        const back = Math.min(2.5, past - me.hp);
-        if (back > 0.15) {
+        const back = Math.min(12, past - me.hp);
+        if (back > 1) {
           me.hp += back;
           me.hpLog = [];
           this.events.push({ kind: 'rewind', x: me.x, y: me.y, side: me.side, amount: back });
@@ -864,7 +868,7 @@ export class Battle {
         me.gacha = roll;
         this.events.push({ kind: 'gacha', side: me.side, roll });
         if (roll === 'dash') this.dash(me, nx, ny);
-        else if (roll === 'heal') this.heal(me, 1.5);
+        else if (roll === 'heal') this.heal(me, 12.5);
         else if (roll === 'bolt') this.shoot(me, foe, 'bolt');
         else if (roll === 'freeze') {
           if (d < 70 && this.t >= foe.hideUntil) {
@@ -1184,7 +1188,7 @@ export class Battle {
     // Bee venom.
     for (const f of this.f) {
       if (this.t >= f.poisonUntil || this.t < f.invulnUntil || this.t < f.hideUntil) continue;
-      const dmg = 2.4 * dt * DMG_SCALE;
+      const dmg = 2.4 * dt * DMG_SCALE * this.foeOf(f).def.skill;
       f.hp -= dmg;
       this.foeOf(f).dealt += dmg;
     }
@@ -1196,7 +1200,7 @@ export class Battle {
         (z) => this.t - z.born > 0.4 && Math.hypot(foe.x - z.x, foe.y - z.y) < z.r + foe.r * 0.5,
       );
       if (inside) {
-        const dmg = 4.5 * dt * DMG_SCALE;
+        const dmg = 4.5 * dt * DMG_SCALE * me.def.skill;
         foe.hp -= dmg;
         me.dealt += dmg;
       }
@@ -1298,7 +1302,7 @@ export class Battle {
         break;
       }
       case 'ice':
-        if (this.t < foe.frozenUntil) dmg *= 2;
+        if (this.t < foe.frozenUntil) dmg += 20;
         foe.chill = Math.min(2, foe.chill + 1);
         foe.chillUntil = this.t + 3;
         if (foe.chill >= 2 && this.t >= foe.hideUntil) {
@@ -1316,7 +1320,7 @@ export class Battle {
     if (me.def.id === 'bowling') {
       // Hits as hard as it is rolling.
       const sp = Math.hypot(me.vx, me.vy) / me.def.speed;
-      dmg *= Math.max(1, Math.min(1.8, sp));
+      dmg += 8 * Math.max(0.5, Math.min(1.8, sp));
     }
     if (me.def.id === 'basketball' && me.bounces > 0) {
       dmg += me.bounces * 2.5;
@@ -1328,7 +1332,7 @@ export class Battle {
       foe.vx = Math.cos(a) * foe.speed * 2;
       foe.vy = Math.sin(a) * foe.speed * 2;
     }
-    if (me.def.id === 'yinyang' && me.hp < me.maxHp / 2) dmg *= 1.4;
+    if (me.def.id === 'yinyang' && me.hp < me.maxHp / 2) dmg += 8;
     if (me.def.id === 'drum' && me.beats > 0) {
       dmg += me.beats * 2.5;
       me.beats = 0;
@@ -1343,20 +1347,24 @@ export class Battle {
       }
     }
     // The balloon soaks up hard knocks: the harder the bump, the less it hurts.
-    if (foe.def.id === 'balloon') dmg *= Math.max(0.4, Math.min(1, 1.15 - this.bumpRel / 110));
+    const soak = Math.max(0.4, Math.min(1, 1.15 - this.bumpRel / 110));
     if (me.nextDouble) {
       me.nextDouble = false;
       dmg *= 2;
     }
     if (dmg <= 0) return;
+    // A plain bump deals 1; whatever a skill added on top of the base bump is skill damage.
+    const bonus = (me.def.id === 'math' ? dmg : Math.max(0, dmg - BUMP_RAW) + me.def.bump) * me.def.skill;
+    let raw = (me.def.id === 'math' ? 0 : 1 / DMG_SCALE) + bonus;
+    if (foe.def.id === 'balloon') raw *= soak;
     // One in eight bumps is a critical hit (×2).
     const crit = this.rng.chance(0.125);
-    dmg *= crit ? 2 : 1;
+    raw *= crit ? 2 : 1;
     if (crit) this.events.push({ kind: 'crit', x: foe.x, y: foe.y });
-    const dealt = this.damage(foe, dmg, me, { big: dmg >= 12 || crit, pierce, src: 'bump' });
+    dmg = raw;
+    const dealt = this.damage(foe, raw, me, { big: bonus >= 6 || crit, pierce, src: 'bump' });
     if (me.def.id === 'mosquito' && dealt > 0) this.heal(me, dealt * 0.35);
-    if (me.def.id === 'bell' && dealt > 0)
-      this.echoes.push({ at: this.t + 1, target: foe.side, raw: dmg * 0.6 });
+    if (me.def.id === 'bell' && dealt > 0) this.echoes.push({ at: this.t + 1, target: foe.side, raw: 5 });
     if (me.def.id === 'raccoon' && dealt > 0 && me.steals < MAX_STEALS) {
       me.steals++;
       const power = Math.min(0.14, Math.max(0, foe.power - 0.5));
@@ -1377,6 +1385,8 @@ export class Battle {
     opts: { big?: boolean; pierce?: boolean; src?: HitSrc } = {},
   ): number {
     if (this.t < foe.invulnUntil || this.t < foe.phaseUntil) return 0;
+    // Skill damage is scaled by the attacker's skill power (bumps already did that).
+    if (from && opts.src && opts.src !== 'bump') raw *= from.def.skill;
     // Seer saw it coming: the attack misses, and it strikes back.
     if (foe.foresight && from && from !== foe) {
       foe.foresight = false;
@@ -1392,7 +1402,7 @@ export class Battle {
     let taken =
       raw *
       DMG_SCALE *
-      (foe.def.id === 'slime' ? 0.7 : 1) *
+      (foe.def.id === 'slime' ? 0.8 : 1) *
       (foe.def.id === 'yinyang' && foe.hp >= foe.maxHp / 2 ? 0.8 : 1) *
       (foe.def.id === 'balloon' && opts.src && SHARP.includes(opts.src) ? 2 : 1) *
       (this.t < foe.chargeUntil ? 1.3 : 1);
@@ -1418,7 +1428,7 @@ export class Battle {
       foe.healed = true;
       foe.shell = 0;
       this.events.push({ kind: 'shell-break', x: foe.x, y: foe.y, side: foe.side });
-      if (foe.hp > 0) this.heal(foe, 3);
+      if (foe.hp > 0) this.heal(foe, 15);
     }
     return taken;
   }
@@ -1428,7 +1438,7 @@ export class Battle {
     for (const f of this.f) {
       if (f.hp > 0 || f.lives <= 0) continue;
       f.lives--;
-      f.maxHp = Math.max(1, Math.round(f.maxHp / 2));
+      f.maxHp = Math.max(10, Math.round(f.maxHp / 2));
       f.hp = f.maxHp;
       f.invulnUntil = this.t + 1;
       this.events.push({ kind: 'revive', x: f.x, y: f.y, side: f.side, lives: f.lives });
