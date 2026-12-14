@@ -1043,6 +1043,39 @@ const ART: Record<string, ReactNode> = {
       />
     </>
   ),
+  // Minesweeper: a grid with numbers, a flag and a mine.
+  minesweeper: (
+    <>
+      <rect x="32" y="8" width="96" height="82" rx="8" fill={I} {...W} />
+      {[0, 1, 2, 3, 4].map((c) =>
+        [0, 1, 2, 3].map((r) => {
+          const x = 37 + c * 18;
+          const y = 13 + r * 19;
+          const open = (c + r) % 3 !== 0 || (c === 2 && r === 3);
+          const label = open ? ['1', '2', '', '1', '3', ''][(c * 4 + r) % 6] : '';
+          return (
+            <g key={`${c}${r}`}>
+              <rect x={x} y={y} width="16" height="17" rx="3" fill={open ? PAPER : '#b9a6fb'} />
+              {label && (
+                <Txt x={x + 8} y={y + 13} size={11} fill={label === '1' ? BLUE : label === '2' ? GREEN : RED}>
+                  {label}
+                </Txt>
+              )}
+            </g>
+          );
+        }),
+      )}
+      <path
+        d="M41 15 V27 M41 15 L49 19 L41 23"
+        stroke={RED}
+        strokeWidth={2.5}
+        fill={RED}
+        strokeLinejoin="round"
+      />
+      <circle cx="117" cy="79" r="6" fill={I} stroke={PAPER} strokeWidth={1.5} />
+      <path d="M117 70 V73 M110 79 H113 M121 79 H124 M117 85 V88" stroke={PAPER} strokeWidth={1.5} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

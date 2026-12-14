@@ -43,6 +43,7 @@ import { mixRight } from './mix-right/manifest';
 import { ballClash } from './ball-clash/manifest';
 import { wordScramble } from './word-scramble/manifest';
 import { wordSearch } from './word-search/manifest';
+import { minesweeper } from './minesweeper/manifest';
 
 /**
  * Registry source: every game's manifest. Implementations are lazy-loaded via manifest.load().
@@ -97,5 +98,6 @@ export const manifests: GameManifest[] = [
   flashNumber,
   mixRight,
   ballClash,
+  minesweeper,
   ...devManifests,
 ];
