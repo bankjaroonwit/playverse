@@ -1193,6 +1193,39 @@ const ART: Record<string, ReactNode> = {
       <circle cx="46" cy="74" r="6" fill="#ffffff" {...W} />
     </>
   ),
+  'eight-ball': (
+    <>
+      {/* A pool table corner: wood rail, green cloth, pockets */}
+      <rect x="12" y="8" width="136" height="80" rx="10" fill="#7c3d12" {...W} />
+      <rect x="22" y="17" width="116" height="62" rx="3" fill="#15803d" stroke="#0a4d24" strokeWidth={2} />
+      <circle cx="22" cy="17" r="6" fill="#111" {...W} strokeWidth={2} />
+      <circle cx="138" cy="17" r="6" fill="#111" {...W} strokeWidth={2} />
+      <circle cx="22" cy="79" r="6" fill="#111" {...W} strokeWidth={2} />
+      <circle cx="138" cy="79" r="6" fill="#111" {...W} strokeWidth={2} />
+      <circle cx="80" cy="17" r="5" fill="#111" {...W} strokeWidth={2} />
+      <circle cx="80" cy="79" r="5" fill="#111" {...W} strokeWidth={2} />
+      {/* Aim line from the cue ball to the 8, heading for the corner */}
+      <path d="M58 62 L104 38" stroke="#ffffff" strokeOpacity=".7" strokeWidth={1.4} strokeDasharray="3 3" />
+      <path d="M112 34 L132 22" stroke="#fde047" strokeWidth={1.6} strokeLinecap="round" />
+      {/* Other balls */}
+      <circle cx="40" cy="36" r="6" fill="#facc15" {...W} strokeWidth={1.8} />
+      <circle cx="98" cy="64" r="6" fill="#fff" {...W} strokeWidth={1.8} />
+      <rect x="92.5" y="61" width="11" height="6" fill="#dc2626" />
+      <circle cx="98" cy="64" r="6" fill="none" {...W} strokeWidth={1.8} />
+      <circle cx="122" cy="58" r="6" fill="#2563eb" {...W} strokeWidth={1.8} />
+      {/* The 8 */}
+      <circle cx="109" cy="35" r="7" fill="#111827" {...W} strokeWidth={2} />
+      <circle cx="109" cy="35" r="3.4" fill="#fff" />
+      <text x="109" y="37.4" textAnchor="middle" fontSize="6" fontWeight={700} fill="#111">
+        8
+      </text>
+      {/* Cue ball and the cue stick */}
+      <path d="M50 66 L14 86" stroke="#d4a373" strokeWidth={4} strokeLinecap="round" />
+      <path d="M50 66 L46 68" stroke="#3b82f6" strokeWidth={4} strokeLinecap="round" />
+      <circle cx="57" cy="62" r="6" fill="#f8fafc" {...W} strokeWidth={1.8} />
+      <circle cx="55" cy="60" r="1.6" fill="#ffffff" />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
