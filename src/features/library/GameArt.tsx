@@ -1091,6 +1091,18 @@ const ART: Record<string, ReactNode> = {
       <circle cx="85" cy="46" r="5" fill="#e2e8f0" {...W} strokeWidth={2} />
     </>
   ),
+  'mini-golf': (
+    <>
+      <path d="M22 84 L22 30 Q22 12 40 12 L138 12 L138 50 L70 50 L70 84 Z" fill="#16a34a" {...W} />
+      <path d="M30 70 L60 70" stroke="#ffffff" strokeOpacity=".15" strokeWidth={8} />
+      <rect x="84" y="56" width="40" height="26" rx="8" fill="#0ea5e9" {...W} />
+      <circle cx="118" cy="30" r="5" fill="#0f172a" />
+      <path d="M118 30 V8" stroke="#ffffff" strokeWidth={2} />
+      <path d="M118 8 L132 12 L118 16 Z" fill={PINK} {...W} strokeWidth={1.5} />
+      <path d="M46 72 Q46 40 88 32" fill="none" stroke="#ffffff" strokeWidth={2} strokeDasharray="3 4" />
+      <circle cx="46" cy="74" r="6" fill="#ffffff" {...W} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
