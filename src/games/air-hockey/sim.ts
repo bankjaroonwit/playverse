@@ -13,14 +13,14 @@ export const RINK = { W: 100, H: 160 } as const;
 export const GOAL_W = 38;
 export const PUCK_R = 4.2;
 export const PADDLE_R = 7.5;
-const PUCK_MAX = 150;
+const PUCK_MAX = 230;
 const PADDLE_MAX = 280;
-const FRICTION = 0.55;
-const WALL_BOUNCE = 0.85;
-/** How much of the puck's own speed survives a paddle hit: the rest comes from the swipe. */
-const PADDLE_BOUNCE = 0.45;
+const FRICTION = 0.35;
+const WALL_BOUNCE = 0.9;
+/** How much of the puck's own speed bounces back off a paddle (1 = a full bounce), on top of the swipe. */
+const PADDLE_BOUNCE = 1;
 export const SERVE_S = 1.2;
-export const FAST = 105;
+export const FAST = 150;
 
 export type Side = 0 | 1;
 
@@ -58,9 +58,9 @@ export interface Bumper {
 export type Difficulty = 'easy' | 'normal' | 'hard';
 
 const CPU: Record<Difficulty, { speed: number; react: number; aim: number }> = {
-  easy: { speed: 100, react: 0.28, aim: 0.5 },
-  normal: { speed: 135, react: 0.16, aim: 0.75 },
-  hard: { speed: 175, react: 0.08, aim: 0.95 },
+  easy: { speed: 120, react: 0.28, aim: 0.5 },
+  normal: { speed: 175, react: 0.16, aim: 0.75 },
+  hard: { speed: 240, react: 0.08, aim: 0.95 },
 };
 
 export class Rink {
@@ -365,7 +365,7 @@ export class Rink {
     const rvy = p.vy - pd.vy;
     const vn = rvx * nx + rvy * ny;
     if (vn < 0) {
-      // A soft bounce plus the paddle's own motion: a slow push rolls it, a fast swipe smashes it.
+      // A bounce plus the paddle's own motion: a fast swipe smashes it.
       p.vx = rvx - (1 + PADDLE_BOUNCE) * vn * nx + pd.vx;
       p.vy = rvy - (1 + PADDLE_BOUNCE) * vn * ny + pd.vy;
     }
