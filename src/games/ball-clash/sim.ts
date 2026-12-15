@@ -58,6 +58,13 @@ export type HitSrc =
   | 'slam'
   | 'blast'
   | 'hazard'
+  | 'dice'
+  | 'snipe'
+  | 'quill'
+  | 'tail'
+  | 'cracker'
+  | 'seed'
+  | 'curse'
   | 'self';
 
 export type GachaRoll = 'dash' | 'heal' | 'freeze' | 'bolt' | 'blast';
@@ -146,6 +153,24 @@ export interface Fighter {
   jumpY: number;
   /** Arena mushroom: runs faster until then. */
   hasteUntil: number;
+  /** Dice: the face it rolled for its next hit (0 = none). */
+  face: number;
+  /** Coin: how its latest flip landed. */
+  coin: 'heads' | 'tails' | null;
+  /** Sniper: aiming until then (the aim locks at aimLockAt), at (aimX, aimY). */
+  aimUntil: number;
+  aimLockAt: number;
+  aimX: number;
+  aimY: number;
+  /** Hedgehog: when it can bristle again. */
+  quillReadyAt: number;
+  /** Snake: its body, newest point first (x, y, x, y, …), how many points long, and the bite cooldown. */
+  trail: number[];
+  segs: number;
+  tailReadyAt: number;
+  trailTick: number;
+  /** Watermelon: it has burst. */
+  split: boolean;
 }
 
 /** Sprout's trees: round obstacles every ball bounces off. */
@@ -177,7 +202,7 @@ export interface Meteor {
 }
 
 export interface Projectile {
-  kind: 'hook' | 'bolt' | 'bubble' | 'clone' | 'boomerang' | 'web';
+  kind: 'hook' | 'bolt' | 'bubble' | 'clone' | 'boomerang' | 'web' | 'quill' | 'seed';
   owner: 0 | 1;
   x: number;
   y: number;
@@ -257,6 +282,19 @@ export type BattleEvent =
   | { kind: 'jump'; side: 0 | 1 }
   | { kind: 'stomp'; x: number; y: number; side: 0 | 1; hit: boolean }
   | { kind: 'dodge'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'dice'; side: 0 | 1; face: number }
+  | { kind: 'dice-hit'; x: number; y: number; side: 0 | 1; face: number }
+  | { kind: 'flip'; x: number; y: number; side: 0 | 1; heads: boolean }
+  | { kind: 'aim'; side: 0 | 1 }
+  | { kind: 'snipe'; x1: number; y1: number; x2: number; y2: number; side: 0 | 1; hit: boolean }
+  | { kind: 'quills'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'tail-bite'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'cracker-drop'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'cracker'; x: number; y: number; hit: boolean }
+  | { kind: 'split'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'shell-block'; x: number; y: number; side: 0 | 1 }
+  | { kind: 'curse'; x: number; y: number; side: 0 | 1; dmg: number }
+  | { kind: 'portal'; x1: number; y1: number; x2: number; y2: number; side: 0 | 1 }
   | { kind: 'sudden' }
   | { kind: 'hazard'; hazard: HazardKind; x: number; y: number }
   | { kind: 'hazard-end'; hazard: HazardKind }
@@ -295,7 +333,49 @@ const ABILITY_CD: Partial<Record<BallId, number>> = {
   spider: 5,
   octopus: 5,
   kangaroo: 4.5,
+  dice: 3,
+  sniper: 5,
+  firecracker: 1,
+  snail: 1,
+  portal: 5,
 };
+
+/** Sniper: how long it aims (the aim locks this long before the shot), and how wide the shot is. */
+export const AIM_S = 1.5;
+const AIM_LOCK_S = 0.35;
+/** Snake: body points at the start and at most; how far apart they are sampled. */
+const SNAKE_START = 16;
+const SNAKE_MAX = 36;
+const TRAIL_TICK = 0.05;
+/** Snake body thickness. */
+export const SNAKE_BODY_R = 4.6;
+/** Firecracker: fuse time and blast size. */
+export const CRACKER_FUSE = 0.9;
+export const CRACKER_R = 18;
+/** Snail slime: size and how long it lasts. */
+export const SLIME_R = 9;
+const SLIME_S = 6;
+/** Voodoo: the share of its pain the attacker feels too. */
+const VOODOO_SHARE = 0.5;
+
+export interface Cracker {
+  owner: 0 | 1;
+  x: number;
+  y: number;
+  /** Where it was thrown from. */
+  fromX: number;
+  fromY: number;
+  /** When it was thrown, and when it pops. */
+  from: number;
+  at: number;
+}
+
+export interface Slime {
+  x: number;
+  y: number;
+  born: number;
+  until: number;
+}
 
 /** Kangaroo: how long a leap takes, and how wide the stomp is. */
 export const JUMP_S = 0.8;
@@ -388,6 +468,18 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
     jumpX: 0,
     jumpY: 0,
     hasteUntil: 0,
+    face: 0,
+    coin: null,
+    aimUntil: 0,
+    aimLockAt: 0,
+    aimX: 0,
+    aimY: 0,
+    quillReadyAt: 0,
+    trail: [],
+    segs: SNAKE_START,
+    tailReadyAt: 0,
+    trailTick: 0,
+    split: false,
   };
 }
 
@@ -456,6 +548,8 @@ export class Battle {
   spores: Spore[] = [];
   meteors: Meteor[] = [];
   trees: Tree[] = [];
+  crackers: Cracker[] = [];
+  slimes: Slime[] = [];
   private echoes: Echo[] = [];
   /** Velocities just before the latest bump (for the shark's from-behind check). */
   private preVel: [[number, number], [number, number]] = [
@@ -597,6 +691,7 @@ export class Battle {
     this.zones(dt);
     if (this.hazards.length) this.runHazards();
     this.landStrikes();
+    this.landCrackers();
     this.landMeteors();
     this.ringEchoes();
     if ((this.logTick += dt) >= 0.5) {
@@ -839,6 +934,39 @@ export class Battle {
       this.events.push({ kind: 'web-snap', x: foe.x, y: foe.y, side: foe.side });
       this.damage(foe, 8, me, { src: 'web' });
     }
+    // Sniper: the sight follows the enemy, locks just before the shot, then fires.
+    if (id === 'sniper' && me.aimUntil > 0) {
+      if (this.t < me.aimLockAt) {
+        me.aimX = foe.x;
+        me.aimY = foe.y;
+      }
+      if (this.t >= me.aimUntil) this.snipe(me, foe);
+    }
+    // Snake: lay down its body as it goes, and bite whoever touches it.
+    if (id === 'snake') this.slither(me, foe, dt);
+    // Watermelon: once, when it drops below half, it bursts and sprays seeds.
+    if (id === 'watermelon' && !me.split && me.hp > 0 && me.hp < me.maxHp * 0.5) {
+      me.split = true;
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + this.rng.range(-0.1, 0.1);
+        this.shots.push({
+          kind: 'seed',
+          owner: me.side,
+          x: me.x + Math.cos(a) * me.r,
+          y: me.y + Math.sin(a) * me.r,
+          vx: Math.cos(a) * 130,
+          vy: Math.sin(a) * 130,
+          r: 1.4,
+          until: this.t + 1.2,
+          bounces: 1,
+          hits: 0,
+        });
+      }
+      me.r = 9.5;
+      me.mass = 1;
+      me.speed *= 1.3;
+      this.events.push({ kind: 'split', x: me.x, y: me.y, side: me.side });
+    }
     // Slime: slowly grows back.
     if (id === 'slime' && me.hp > 0) me.hp = Math.min(me.maxHp, me.hp + 0.4 * dt);
     if (!(id in ABILITY_CD)) return;
@@ -997,6 +1125,57 @@ export class Battle {
       case 'spider':
         this.shoot(me, foe, 'web');
         break;
+      case 'dice':
+        me.face = this.rng.int(1, 6);
+        this.events.push({ kind: 'dice', side: me.side, face: me.face });
+        break;
+      case 'sniper':
+        me.aimUntil = this.t + AIM_S;
+        me.aimLockAt = me.aimUntil - AIM_LOCK_S;
+        me.aimX = foe.x;
+        me.aimY = foe.y;
+        this.events.push({ kind: 'aim', side: me.side });
+        break;
+      case 'firecracker': {
+        // Tossed ahead of the enemy, where it is about to be.
+        const x = Math.max(6, Math.min(ARENA.W - 6, foe.x + foe.vx * 0.6 + this.rng.range(-8, 8)));
+        const y = Math.max(6, Math.min(ARENA.H - 6, foe.y + foe.vy * 0.6 + this.rng.range(-8, 8)));
+        this.crackers.push({
+          owner: me.side,
+          x,
+          y,
+          fromX: me.x,
+          fromY: me.y,
+          from: this.t,
+          at: this.t + CRACKER_FUSE,
+        });
+        if (this.crackers.length > 8) this.crackers.shift();
+        this.events.push({ kind: 'cracker-drop', x: me.x, y: me.y, side: me.side });
+        break;
+      }
+      case 'snail':
+        this.slimes.push({ x: me.x, y: me.y, born: this.t, until: this.t + SLIME_S });
+        if (this.slimes.length > 12) this.slimes.shift();
+        break;
+      case 'portal': {
+        if (d < me.r + foe.r + 20) {
+          me.cd = 0.5; // already close: try again soon
+          break;
+        }
+        // Step through to just behind the enemy, then charge it.
+        const fs = Math.hypot(foe.vx, foe.vy) || 1;
+        const back = foe.r + me.r + 12;
+        const x2 = Math.max(me.r, Math.min(ARENA.W - me.r, foe.x - (foe.vx / fs) * back));
+        const y2 = Math.max(me.r, Math.min(ARENA.H - me.r, foe.y - (foe.vy / fs) * back));
+        this.events.push({ kind: 'portal', x1: me.x, y1: me.y, x2, y2, side: me.side });
+        me.x = x2;
+        me.y = y2;
+        const to = this.dirTo(me, foe);
+        me.vx = to.nx * me.speed * 2;
+        me.vy = to.ny * me.speed * 2;
+        me.dashUntil = this.t + 0.7;
+        break;
+      }
       case 'octopus':
         if (d > 60 || this.t < foe.hideUntil || this.t < foe.phaseUntil) {
           me.cd = 0.4; // too far: try again soon
@@ -1165,7 +1344,8 @@ export class Battle {
         (1 + 0.05 * me.bounces) *
         (me.def.id === 'shark' && this.fleeing(me) ? 1.5 : 1) *
         (me.stance ? 0.75 : 1) *
-        (this.t < me.hasteUntil ? 1.6 : 1);
+        (this.t < me.hasteUntil ? 1.6 : 1) *
+        (this.t < me.aimUntil ? 0.35 : 1);
       const s = Math.hypot(me.vx, me.vy);
       if (s < 1) {
         const a = this.rng.range(0, Math.PI * 2);
@@ -1288,6 +1468,12 @@ export class Battle {
       if (this.t < foe.hideUntil) {
         foe.stored += 3;
         continue; // bounced off the turtle's shell
+      }
+      if (s.kind === 'quill' || s.kind === 'seed') {
+        this.damage(foe, s.kind === 'quill' ? 2.6 : 3.2, owner, { src: s.kind });
+        foe.vx += s.vx * 0.12;
+        foe.vy += s.vy * 0.12;
+        continue;
       }
       if (s.kind === 'web') {
         foe.webUntil = this.t + 3;
@@ -1442,6 +1628,94 @@ export class Battle {
     this.strikes = this.strikes.filter((s) => s.at !== Infinity);
   }
 
+  /** Sniper fires along the locked line: a straight shot to the far wall. */
+  private snipe(me: Fighter, foe: Fighter) {
+    me.aimUntil = 0;
+    const { nx, ny } = this.dirTo(me, { x: me.aimX, y: me.aimY });
+    // Where the shot meets the arena edge.
+    const tx = nx > 0 ? (ARENA.W - me.x) / nx : nx < 0 ? -me.x / nx : Infinity;
+    const ty = ny > 0 ? (ARENA.H - me.y) / ny : ny < 0 ? -me.y / ny : Infinity;
+    let len = Math.min(tx, ty);
+    const along = (foe.x - me.x) * nx + (foe.y - me.y) * ny;
+    const off = Math.abs((foe.x - me.x) * ny - (foe.y - me.y) * nx);
+    const dodged =
+      this.t < foe.hideUntil ||
+      this.t < foe.phaseUntil ||
+      this.t < foe.jumpUntil ||
+      this.t < foe.barrierUntil;
+    const hit = along > 0 && off < foe.r + 1.5 && !dodged;
+    if (hit) {
+      len = along;
+      this.damage(foe, 16, me, { big: true, src: 'snipe' });
+      foe.vx += nx * 120;
+      foe.vy += ny * 120;
+      foe.dashUntil = 0;
+    }
+    this.events.push({
+      kind: 'snipe',
+      x1: me.x,
+      y1: me.y,
+      x2: me.x + nx * len,
+      y2: me.y + ny * len,
+      side: me.side,
+      hit,
+    });
+    // Kick-back.
+    me.vx = -nx * me.speed;
+    me.vy = -ny * me.speed;
+  }
+
+  /** Snake: records its body as it moves; the enemy touching the body gets bitten and slowed. */
+  private slither(me: Fighter, foe: Fighter, dt: number) {
+    if ((me.trailTick += dt) >= TRAIL_TICK) {
+      me.trailTick = 0;
+      me.trail.unshift(me.x, me.y);
+      if (me.trail.length > me.segs * 2) me.trail.length = me.segs * 2;
+    }
+    if (
+      this.t < me.tailReadyAt ||
+      this.t < foe.phaseUntil ||
+      this.t < foe.jumpUntil ||
+      this.t < foe.hideUntil
+    )
+      return;
+    // The first few points are the head (a normal bump does that).
+    for (let i = 6; i + 1 < me.trail.length; i += 2) {
+      const x = me.trail[i]!;
+      const y = me.trail[i + 1]!;
+      const d = Math.hypot(foe.x - x, foe.y - y);
+      if (d >= foe.r + SNAKE_BODY_R) continue;
+      me.tailReadyAt = this.t + 0.5;
+      this.damage(foe, 3, me, { src: 'tail' });
+      foe.chill = Math.min(2, foe.chill + 1);
+      foe.chillUntil = this.t + 2;
+      const k = d || 1;
+      foe.vx += ((foe.x - x) / k) * 50;
+      foe.vy += ((foe.y - y) / k) * 50;
+      this.events.push({ kind: 'tail-bite', x, y, side: foe.side });
+      return;
+    }
+  }
+
+  /** Firecrackers pop when their fuse burns out, knocking back anyone close. */
+  private landCrackers() {
+    for (const c of this.crackers) {
+      if (this.t < c.at) continue;
+      c.at = Infinity;
+      const foe = this.f[c.owner === 0 ? 1 : 0];
+      const d = Math.hypot(foe.x - c.x, foe.y - c.y);
+      const hit = d < CRACKER_R + foe.r * 0.5 && this.t >= foe.jumpUntil && this.t >= foe.barrierUntil;
+      if (hit) {
+        this.damage(foe, 5, this.f[c.owner], { src: 'cracker' });
+        const k = d || 1;
+        foe.vx += ((foe.x - c.x) / k) * 90;
+        foe.vy += ((foe.y - c.y) / k) * 90;
+      }
+      this.events.push({ kind: 'cracker', x: c.x, y: c.y, hit });
+    }
+    this.crackers = this.crackers.filter((c) => c.at !== Infinity);
+  }
+
   private landMeteors() {
     for (const m of this.meteors) {
       if (this.t < m.at) continue;
@@ -1461,6 +1735,21 @@ export class Battle {
 
   private zones(dt: number) {
     this.spores = this.spores.filter((z) => this.t < z.until);
+    this.slimes = this.slimes.filter((z) => this.t < z.until);
+    // Snail slime: sticky, it slows down the enemy rolling through it.
+    for (const me of this.f) {
+      if (me.def.id !== 'snail') continue;
+      const foe = this.foeOf(me);
+      if (this.t < foe.jumpUntil || this.t < foe.phaseUntil) continue;
+      if (
+        this.slimes.some(
+          (z) => this.t - z.born > 0.3 && Math.hypot(foe.x - z.x, foe.y - z.y) < SLIME_R + foe.r * 0.4,
+        )
+      ) {
+        foe.chill = Math.max(foe.chill, 1.6);
+        foe.chillUntil = Math.max(foe.chillUntil, this.t + 0.4);
+      }
+    }
     // Bee venom.
     for (const f of this.f) {
       if (this.t >= f.poisonUntil || this.t < f.invulnUntil || this.t < f.hideUntil) continue;
@@ -1589,6 +1878,21 @@ export class Battle {
         }
         break;
     }
+    if (me.def.id === 'dice' && me.face > 0) {
+      // A one hurts the roller; anything else hits harder the higher it rolled.
+      if (me.face === 1) this.damage(me, 3, null, { src: 'self' });
+      else dmg += me.face * 1.6;
+      this.events.push({ kind: 'dice-hit', x: foe.x, y: foe.y, side: me.side, face: me.face });
+      me.face = 0;
+    }
+    if (me.def.id === 'coin') {
+      const heads = this.rng.chance(0.5);
+      me.coin = heads ? 'heads' : 'tails';
+      if (heads) dmg += 7;
+      else this.heal(foe, 2);
+      this.events.push({ kind: 'flip', x: me.x, y: me.y - me.r - 4, side: me.side, heads });
+    }
+    if (me.def.id === 'snake') me.segs = Math.min(SNAKE_MAX, me.segs + 3);
     if (this.t < me.dashUntil) {
       me.dashUntil = 0;
       dmg = Math.max(dmg, 15);
@@ -1688,8 +1992,50 @@ export class Battle {
       taken /= 2;
       breakShell = foe.shell <= 0 && !foe.healed;
     }
+    // Snail: hits from behind land on its shell.
+    if (foe.def.id === 'snail' && from && from !== foe) {
+      const sp = Math.hypot(foe.vx, foe.vy);
+      if (sp > 1 && ((from.x - foe.x) * foe.vx + (from.y - foe.y) * foe.vy) / sp < -foe.r * 0.2) {
+        taken *= 0.4;
+        this.events.push({ kind: 'shell-block', x: foe.x, y: foe.y, side: foe.side });
+      }
+    }
     foe.hp -= taken;
     if (from) from.dealt += taken;
+    // Hedgehog: a knock makes it bristle and shoot quills all round.
+    if (foe.def.id === 'hedgehog' && opts.src === 'bump' && this.t >= foe.quillReadyAt && foe.hp > 0) {
+      foe.quillReadyAt = this.t + 1.2;
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2 + this.rng.range(-0.15, 0.15);
+        this.shots.push({
+          kind: 'quill',
+          owner: foe.side,
+          x: foe.x + Math.cos(a) * foe.r,
+          y: foe.y + Math.sin(a) * foe.r,
+          vx: Math.cos(a) * 120,
+          vy: Math.sin(a) * 120,
+          r: 1.3,
+          until: this.t + 0.8,
+          bounces: 0,
+          hits: 0,
+        });
+      }
+      this.events.push({ kind: 'quills', x: foe.x, y: foe.y, side: foe.side });
+    }
+    // Voodoo doll: whoever hurts it feels part of it too.
+    if (
+      foe.def.id === 'voodoo' &&
+      from &&
+      from !== foe &&
+      taken > 0 &&
+      this.t >= from.invulnUntil &&
+      this.t >= from.phaseUntil
+    ) {
+      const back = taken * VOODOO_SHARE;
+      from.hp -= back;
+      foe.dealt += back;
+      this.events.push({ kind: 'curse', x: from.x, y: from.y, side: from.side, dmg: back });
+    }
     this.events.push({
       kind: 'hit',
       x: foe.x,

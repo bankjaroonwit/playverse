@@ -53,6 +53,14 @@ export interface BallLook {
   shielded: boolean;
   /** Kangaroo leap, 0 (on the ground) to 1 (landing). */
   jump: number;
+  /** Dice: the face waiting for the next hit (0 = none yet). */
+  face: number;
+  /** Coin: the latest flip. */
+  coin: 'heads' | 'tails' | null;
+  /** Sniper aim, 0 (not aiming) to 1 (about to fire). */
+  aiming: number;
+  /** Watermelon has burst open. */
+  split: boolean;
 }
 
 export const IDLE_LOOK: BallLook = {
@@ -81,6 +89,10 @@ export const IDLE_LOOK: BallLook = {
   charging: 0,
   shielded: false,
   jump: 0,
+  face: 6,
+  coin: 'heads',
+  aiming: 0,
+  split: false,
 };
 
 type G = CanvasRenderingContext2D;
@@ -2040,6 +2052,346 @@ const ART: Record<BallId, (g: G, r: number, s: BallLook) => void> = {
       dot(g, r * 0.05, r * 0.33, r * 0.03, INK);
     });
     eyes(g, r, s.facing, false, -0.15);
+    finish(g, r);
+  },
+  dice(g, r, s) {
+    // A rounded white die face showing what it rolled.
+    if (s.face >= 5) glow(g, r, '#fde047', 0.6);
+    if (s.face === 1) glow(g, r, '#ef4444', 0.6);
+    body(g, r, '#ffffff', '#e2e8f0', '#94a3b8');
+    inside(g, r, () => {
+      g.strokeStyle = 'rgba(100,116,139,0.35)';
+      g.lineWidth = r * 0.06;
+      g.beginPath();
+      g.roundRect(-r * 0.62, -r * 0.62, r * 1.24, r * 1.24, r * 0.28);
+      g.stroke();
+    });
+    const face = s.face || 1 + (Math.floor(s.t * 8) % 6);
+    const P: Record<number, [number, number][]> = {
+      1: [[0, 0]],
+      2: [
+        [-1, -1],
+        [1, 1],
+      ],
+      3: [
+        [-1, -1],
+        [0, 0],
+        [1, 1],
+      ],
+      4: [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ],
+      5: [
+        [-1, -1],
+        [1, -1],
+        [0, 0],
+        [-1, 1],
+        [1, 1],
+      ],
+      6: [
+        [-1, -1],
+        [1, -1],
+        [-1, 0],
+        [1, 0],
+        [-1, 1],
+        [1, 1],
+      ],
+    };
+    const pip = face === 1 ? '#dc2626' : INK;
+    for (const [x, y] of P[face] ?? [])
+      dot(g, x * r * 0.36, y * r * 0.36, r * (face === 1 ? 0.2 : 0.13), s.face ? pip : 'rgba(29,21,55,0.35)');
+    finish(g, r);
+  },
+  coin(g, r, s) {
+    glow(g, r, '#facc15', 0.5);
+    body(g, r, '#fef9c3', '#eab308', '#854d0e');
+    g.strokeStyle = 'rgba(133,77,14,0.7)';
+    g.lineWidth = r * 0.07;
+    circle(g, 0, 0, r * 0.74);
+    g.stroke();
+    // Heads: a crown. Tails: a moon.
+    if (s.coin === 'tails')
+      icon(g, r, '#fde68a', () => {
+        g.arc(0, 0, r * 0.4, Math.PI * 0.25, Math.PI * 1.75);
+        g.arc(r * 0.16, 0, r * 0.3, Math.PI * 1.6, Math.PI * 0.4, true);
+        g.closePath();
+      });
+    else
+      icon(g, r, '#fde68a', () => {
+        g.moveTo(-r * 0.42, r * 0.25);
+        g.lineTo(-r * 0.42, -r * 0.25);
+        g.lineTo(-r * 0.2, 0);
+        g.lineTo(0, -r * 0.35);
+        g.lineTo(r * 0.2, 0);
+        g.lineTo(r * 0.42, -r * 0.25);
+        g.lineTo(r * 0.42, r * 0.25);
+        g.closePath();
+      });
+    finish(g, r, { shine: 1.3 });
+  },
+  sniper(g, r, s) {
+    if (s.aiming > 0) glow(g, r, '#ef4444', 0.4 + s.aiming);
+    body(g, r, '#86efac', '#166534', '#052e16');
+    // Camo blotches.
+    inside(g, r, () => {
+      for (const [x, y, k] of [
+        [-0.5, 0.4, 0.3],
+        [0.55, -0.35, 0.25],
+        [0.3, 0.6, 0.22],
+      ])
+        dot(g, r * x!, r * y!, r * k!, 'rgba(20,83,45,0.8)');
+    });
+    // The scope: crosshair in a lens that turns red while aiming.
+    const lens = s.aiming > 0 ? `rgba(239,68,68,${0.5 + s.aiming * 0.5})` : '#bae6fd';
+    icon(g, r, lens, () => circle(g, 0, 0, r * 0.42), 0.08);
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.06;
+    for (const [x1, y1, x2, y2] of [
+      [-0.42, 0, -0.12, 0],
+      [0.12, 0, 0.42, 0],
+      [0, -0.42, 0, -0.12],
+      [0, 0.12, 0, 0.42],
+    ]) {
+      g.beginPath();
+      g.moveTo(r * x1!, r * y1!);
+      g.lineTo(r * x2!, r * y2!);
+      g.stroke();
+    }
+    dot(g, 0, 0, r * 0.05, s.aiming > 0 ? '#fff' : '#ef4444');
+    finish(g, r);
+  },
+  hedgehog(g, r, s) {
+    // Quills all round the back half, standing up straight after a knock.
+    const back = s.facing + Math.PI;
+    g.fillStyle = '#d97706';
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.05;
+    for (let i = 0; i < 11; i++) {
+      const a = back + (i - 5) * 0.27;
+      const len = r * (1.45 + (i % 2) * 0.12);
+      g.beginPath();
+      g.moveTo(Math.cos(a - 0.12) * r * 0.85, Math.sin(a - 0.12) * r * 0.85);
+      g.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+      g.lineTo(Math.cos(a + 0.12) * r * 0.85, Math.sin(a + 0.12) * r * 0.85);
+      g.closePath();
+      g.fill();
+      g.stroke();
+    }
+    body(g, r, '#fde68a', '#b45309', '#451a03');
+    inside(g, r, () => {
+      // Light face patch towards where it is going.
+      g.fillStyle = '#fef3c7';
+      g.beginPath();
+      g.ellipse(
+        Math.cos(s.facing) * r * 0.25,
+        Math.sin(s.facing) * r * 0.25,
+        r * 0.62,
+        r * 0.55,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      g.fill();
+    });
+    eyes(g, r, s.facing, false, -0.08);
+    dot(g, Math.cos(s.facing) * r * 0.62, Math.sin(s.facing) * r * 0.62 + r * 0.1, r * 0.1, INK);
+    finish(g, r);
+  },
+  snake(g, r, s) {
+    body(g, r, '#bbf7d0', '#16a34a', '#14532d');
+    inside(g, r, () => {
+      // Diamond scales.
+      g.fillStyle = 'rgba(20,83,45,0.45)';
+      for (let i = -2; i <= 2; i++)
+        for (let j = -2; j <= 2; j++) {
+          const x = i * r * 0.42 + (j % 2 ? r * 0.21 : 0);
+          const y = j * r * 0.36;
+          g.beginPath();
+          g.moveTo(x, y - r * 0.12);
+          g.lineTo(x + r * 0.1, y);
+          g.lineTo(x, y + r * 0.12);
+          g.lineTo(x - r * 0.1, y);
+          g.closePath();
+          g.fill();
+        }
+    });
+    eyes(g, r, s.facing, true, -0.1);
+    // Flicking forked tongue.
+    if (Math.sin(s.t * 9) > 0) {
+      const a = s.facing;
+      g.strokeStyle = '#dc2626';
+      g.lineWidth = r * 0.07;
+      g.lineCap = 'round';
+      const bx = Math.cos(a) * r * 0.9;
+      const by = Math.sin(a) * r * 0.9;
+      const tx = Math.cos(a) * r * 1.35;
+      const ty = Math.sin(a) * r * 1.35;
+      g.beginPath();
+      g.moveTo(bx, by);
+      g.lineTo(tx, ty);
+      g.lineTo(tx + Math.cos(a + 0.5) * r * 0.2, ty + Math.sin(a + 0.5) * r * 0.2);
+      g.moveTo(tx, ty);
+      g.lineTo(tx + Math.cos(a - 0.5) * r * 0.2, ty + Math.sin(a - 0.5) * r * 0.2);
+      g.stroke();
+      g.lineCap = 'butt';
+    }
+    finish(g, r);
+  },
+  firecracker(g, r, s) {
+    body(g, r, '#fca5a5', '#dc2626', '#7f1d1d');
+    // Gold bands round the cracker.
+    inside(g, r, () => {
+      g.fillStyle = '#facc15';
+      g.fillRect(-r, -r * 0.5, r * 2, r * 0.14);
+      g.fillRect(-r, r * 0.36, r * 2, r * 0.14);
+    });
+    icon(
+      g,
+      r,
+      '#fde68a',
+      () => {
+        g.rect(-r * 0.2, -r * 0.2, r * 0.4, r * 0.4);
+      },
+      0.05,
+    );
+    // Fuse on top with a crackling spark.
+    g.strokeStyle = '#78350f';
+    g.lineWidth = r * 0.09;
+    g.beginPath();
+    g.moveTo(0, -r * 0.95);
+    g.quadraticCurveTo(r * 0.3, -r * 1.25, r * 0.15, -r * 1.45);
+    g.stroke();
+    const flick = 0.7 + Math.sin(s.t * 30) * 0.3;
+    starPath(g, r * 0.15, -r * 1.45, r * 0.28 * flick, 0.4, 6);
+    g.fillStyle = '#fde047';
+    g.fill();
+    finish(g, r);
+  },
+  watermelon(g, r, s) {
+    if (s.split) {
+      // Burst open: red flesh, black seeds.
+      body(g, r, '#fecaca', '#ef4444', '#991b1b');
+      for (const [x, y] of [
+        [-0.35, -0.2],
+        [0.3, -0.3],
+        [0, 0.15],
+        [-0.3, 0.42],
+        [0.38, 0.35],
+      ]) {
+        g.fillStyle = INK;
+        g.beginPath();
+        g.ellipse(r * x!, r * y!, r * 0.07, r * 0.12, 0.4, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.strokeStyle = '#16a34a';
+      g.lineWidth = r * 0.16;
+      circle(g, 0, 0, r * 0.9);
+      g.stroke();
+      finish(g, r);
+      return;
+    }
+    body(g, r, '#86efac', '#16a34a', '#14532d');
+    inside(g, r, () => {
+      g.strokeStyle = '#14532d';
+      g.lineWidth = r * 0.16;
+      for (let i = -2; i <= 2; i++) {
+        g.beginPath();
+        g.moveTo(i * r * 0.42, -r);
+        g.bezierCurveTo(i * r * 0.42 + r * 0.18, -r * 0.3, i * r * 0.42 - r * 0.18, r * 0.3, i * r * 0.42, r);
+        g.stroke();
+      }
+    });
+    finish(g, r);
+  },
+  snail(g, r, s) {
+    body(g, r, '#fde68a', '#ca8a04', '#713f12');
+    // Spiral shell.
+    g.strokeStyle = '#713f12';
+    g.lineWidth = r * 0.1;
+    g.lineCap = 'round';
+    g.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const a = i * 0.36 + s.t * 0.4;
+      const rr = r * 0.06 + i * r * 0.017;
+      if (i === 0) g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      else g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+    }
+    g.stroke();
+    g.lineCap = 'butt';
+    // Eye stalks poking out the front.
+    for (const sx of [-1, 1]) {
+      const a = s.facing + sx * 0.35;
+      const x = Math.cos(a) * r * 1.3;
+      const y = Math.sin(a) * r * 1.3;
+      g.strokeStyle = '#a3a3a3';
+      g.lineWidth = r * 0.08;
+      g.beginPath();
+      g.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8);
+      g.lineTo(x, y);
+      g.stroke();
+      dot(g, x, y, r * 0.13, '#fff');
+      dot(g, x, y, r * 0.06, INK);
+    }
+    finish(g, r);
+  },
+  voodoo(g, r, s) {
+    glow(g, r, '#a855f7', 0.35 + Math.sin(s.t * 3) * 0.15);
+    body(g, r, '#e7c9a9', '#c08457', '#6b3f1d');
+    // Stitches, button eyes, and a pin stuck in.
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.05;
+    g.beginPath();
+    g.moveTo(-r * 0.7, r * 0.35);
+    g.lineTo(r * 0.7, r * 0.35);
+    g.stroke();
+    for (let i = -3; i <= 3; i++) {
+      g.beginPath();
+      g.moveTo(i * r * 0.2, r * 0.25);
+      g.lineTo(i * r * 0.2, r * 0.45);
+      g.stroke();
+    }
+    for (const sx of [-1, 1]) {
+      icon(g, r, '#1f2937', () => circle(g, sx * r * 0.3, -r * 0.15, r * 0.17), 0.04);
+      g.strokeStyle = '#9ca3af';
+      g.lineWidth = r * 0.04;
+      g.beginPath();
+      g.moveTo(sx * r * 0.3 - r * 0.08, -r * 0.23);
+      g.lineTo(sx * r * 0.3 + r * 0.08, -r * 0.07);
+      g.moveTo(sx * r * 0.3 + r * 0.08, -r * 0.23);
+      g.lineTo(sx * r * 0.3 - r * 0.08, -r * 0.07);
+      g.stroke();
+    }
+    g.strokeStyle = '#d1d5db';
+    g.lineWidth = r * 0.06;
+    g.beginPath();
+    g.moveTo(r * 0.2, -r * 0.55);
+    g.lineTo(r * 0.85, -r * 1.15);
+    g.stroke();
+    dot(g, r * 0.88, -r * 1.18, r * 0.12, '#ef4444');
+    finish(g, r, { shine: 0.6 });
+  },
+  portal(g, r, s) {
+    glow(g, r, '#8b5cf6', 0.8);
+    body(g, r, '#c4b5fd', '#6d28d9', '#1e1b4b');
+    // A swirl turning inwards.
+    inside(g, r, () => {
+      for (let k = 0; k < 3; k++) {
+        g.strokeStyle = k % 2 ? 'rgba(196,181,253,0.8)' : 'rgba(240,171,252,0.7)';
+        g.lineWidth = r * 0.1;
+        g.beginPath();
+        for (let i = 0; i <= 30; i++) {
+          const a = -s.t * 4 + k * 2.1 + i * 0.22;
+          const rr = r * 0.9 * (1 - i / 32);
+          if (i === 0) g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+          else g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+        }
+        g.stroke();
+      }
+      dot(g, 0, 0, r * 0.18, '#0b0420');
+    });
     finish(g, r);
   },
 };

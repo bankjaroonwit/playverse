@@ -9,6 +9,10 @@ import {
   WEB_LEASH,
   MUSHROOM_R,
   STRIKE_R,
+  AIM_S,
+  CRACKER_R,
+  SLIME_R,
+  SNAKE_BODY_R,
   VORTEX_R,
   type Battle,
   type BattleEvent,
@@ -195,6 +199,17 @@ export class ArenaView {
     life: number;
     max: number;
   }[] = [];
+  /** Sniper shots (a bright tracer) and portals opening, drawn for a moment. */
+  private tracers: {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    life: number;
+    max: number;
+    hit: boolean;
+  }[] = [];
+  private gates: { x: number; y: number; life: number; max: number; color: string }[] = [];
   /** Lightning bolts from the arena troublemaker, drawn for a moment as they land. */
   private zaps: { x: number; y: number; life: number; max: number; seed: number }[] = [];
   /** Fading copies of a ball left behind by a sidestep. */
@@ -874,7 +889,15 @@ export class ArenaView {
           this.shake = 3;
           break;
         case 'pop':
-          if (e.what === 'bubble')
+          if (e.what === 'quill' || e.what === 'seed')
+            this.burst(e.x, e.y, 4, 40, {
+              kind: 'chip',
+              color: e.what === 'quill' ? '#78350f' : '#1f2937',
+              size: 0.9,
+              gravity: 80,
+              life: 0.35,
+            });
+          else if (e.what === 'bubble')
             this.burst(e.x, e.y, 8, 40, {
               kind: 'drop',
               color: '#bdefff',
@@ -1438,6 +1461,190 @@ export class ArenaView {
         case 'sudden':
           this.screen = { color: '#ff4d2a', alpha: 0.3 };
           break;
+        case 'dice': {
+          const f = b.f[e.side];
+          const c = e.face === 1 ? '#ef4444' : e.face >= 5 ? '#fde047' : '#ffffff';
+          this.float(f.x, f.y - f.r - 6, `🎲 ${e.face}`, c, e.face >= 5 ? 8 : 6.5);
+          this.sparkles(f.x, f.y, e.face >= 5 ? 8 : 3, c, 40);
+          if (e.face === 6) this.word(f.x, f.y - 22, 'หก!!', '#fde047');
+          break;
+        }
+        case 'dice-hit':
+          if (e.face === 1) {
+            const f = b.f[e.side];
+            this.burst(f.x, f.y, 8, 50, {
+              kind: 'smoke',
+              color: 'rgba(120,120,140,0.6)',
+              size: 2,
+              grow: 4,
+              life: 0.5,
+            });
+            this.word(f.x, f.y - 20, 'ซวย!', '#f87171');
+          } else {
+            this.impactStar(e.x, e.y, 6 + e.face * 2.5, '#fde047');
+            this.sparkles(e.x, e.y, e.face, '#fde047', 60);
+            if (e.face >= 5) this.word(e.x, e.y - 20, `x${e.face}!`, '#fde047');
+          }
+          break;
+        case 'flip':
+          if (e.heads) {
+            this.float(e.x, e.y, '👑 หัว!', '#fde047', 6.5);
+            this.sparkles(e.x, e.y + 6, 6, '#fde047', 50);
+            this.flash(e.x, e.y + 6, 10, 'rgba(253,224,71,0.9)', 0.25);
+          } else this.float(e.x, e.y, '🌙 ก้อย', '#cbd5e1', 6);
+          for (let i = 0; i < 3; i++)
+            this.p({
+              kind: 'sparkle',
+              x: e.x,
+              y: e.y + 4,
+              vx: rnd(-20, 20),
+              vy: rnd(-60, -30),
+              gravity: 120,
+              size: 1.4,
+              color: '#facc15',
+              life: 0.6,
+            });
+          break;
+        case 'aim': {
+          const f = b.f[e.side];
+          this.word(f.x, f.y - 20, 'เล็ง…', '#f87171');
+          break;
+        }
+        case 'snipe':
+          this.tracers.push({ x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, life: 0.35, max: 0.35, hit: e.hit });
+          this.flash(e.x1, e.y1, 10, 'rgba(255,240,200,1)', 0.15);
+          this.burst(e.x1, e.y1, 6, 50, {
+            kind: 'smoke',
+            color: 'rgba(200,200,210,0.5)',
+            size: 1.6,
+            grow: 4,
+            life: 0.5,
+          });
+          if (e.hit) {
+            this.flash(e.x2, e.y2, 16, 'rgba(255,80,80,0.95)', 0.3);
+            this.burst(e.x2, e.y2, 14, 110, { kind: 'spark', color: '#fecaca', size: 1, life: 0.4 });
+            this.anime.push({
+              kind: 'impact',
+              x: e.x2,
+              y: e.y2,
+              life: 0.25,
+              max: 0.25,
+              seed: Math.random() * 1000,
+            });
+            this.word(e.x2, e.y2 - 20, 'เป้ง!!', '#f87171');
+            this.hitStop = Math.max(this.hitStop, 0.1);
+          } else {
+            this.burst(e.x2, e.y2, 6, 50, {
+              kind: 'chip',
+              color: '#94a3b8',
+              size: 1,
+              gravity: 100,
+              life: 0.4,
+            });
+            this.word(e.x2, e.y2 - 14, 'วืด', '#cbd5e1');
+          }
+          break;
+        case 'quills':
+          this.rings.push({ x: e.x, y: e.y, life: 0.35, max: 0.35, radius: 22, color: '#fbbf24', width: 2 });
+          this.word(e.x, e.y - 20, 'ฟึ่บ!', '#fbbf24');
+          break;
+        case 'tail-bite':
+          this.burst(e.x, e.y, 8, 50, { kind: 'spark', color: '#86efac', size: 0.9, life: 0.35 });
+          this.flash(e.x, e.y, 9, 'rgba(134,239,172,0.85)', 0.2);
+          this.word(e.x, e.y - 16, 'ฉก!', '#4ade80');
+          break;
+        case 'cracker-drop':
+          this.burst(e.x, e.y, 3, 20, { kind: 'spark', color: '#fde047', size: 0.8, life: 0.3 });
+          break;
+        case 'cracker':
+          this.flash(e.x, e.y, 12, 'rgba(255,255,255,1)', 0.12);
+          this.flash(e.x, e.y, 20, 'rgba(251,146,60,0.85)', 0.3);
+          this.rings.push({
+            x: e.x,
+            y: e.y,
+            life: 0.4,
+            max: 0.4,
+            radius: CRACKER_R * 1.8,
+            color: '#fb923c',
+            width: 2.5,
+          });
+          this.burst(e.x, e.y, 14, 100, {
+            kind: 'spark',
+            color: pick(['#fde047', '#f87171', '#fb923c']),
+            size: 1,
+            life: 0.4,
+          });
+          this.burst(e.x, e.y, 8, 60, {
+            kind: 'chip',
+            color: pick(['#dc2626', '#facc15']),
+            size: 1.3,
+            gravity: 120,
+            life: 0.7,
+          });
+          this.burst(e.x, e.y, 4, 30, {
+            kind: 'smoke',
+            color: 'rgba(120,113,108,0.55)',
+            size: 2.5,
+            grow: 5,
+            life: 0.8,
+            drag: 2,
+          });
+          this.word(e.x, e.y - 16, e.hit ? 'ปัง!!' : 'ปุ!', e.hit ? '#fb923c' : '#fdba74');
+          break;
+        case 'split':
+          this.flash(e.x, e.y, 22, 'rgba(248,113,113,0.95)', 0.35);
+          this.rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, radius: 40, color: '#f87171', width: 3 });
+          this.burst(e.x, e.y, 18, 120, {
+            kind: 'drop',
+            color: pick(['#ef4444', '#fca5a5']),
+            size: 1.6,
+            gravity: 140,
+            life: 0.7,
+          });
+          this.burst(e.x, e.y, 10, 90, {
+            kind: 'chip',
+            color: pick(['#16a34a', '#14532d']),
+            size: 2,
+            gravity: 160,
+            life: 0.8,
+          });
+          this.anime.push({
+            kind: 'impact',
+            x: e.x,
+            y: e.y,
+            life: 0.3,
+            max: 0.3,
+            seed: Math.random() * 1000,
+          });
+          this.word(e.x, e.y - 22, 'โพละ!!', '#f87171');
+          break;
+        case 'shell-block':
+          this.sparkles(e.x, e.y, 3, '#fde68a', 30);
+          this.float(e.x, e.y - 14, '🐚 กันได้', '#fde68a', 5.5);
+          break;
+        case 'curse':
+          this.flash(e.x, e.y, 10, 'rgba(168,85,247,0.85)', 0.25);
+          this.burst(e.x, e.y, 5, 40, {
+            kind: 'smoke',
+            color: 'rgba(88,28,135,0.6)',
+            size: 2,
+            grow: 4,
+            life: 0.6,
+            drag: 2,
+          });
+          if (e.dmg >= 2) this.float(e.x, e.y - 16, `📌 -${num(e.dmg)}`, '#c084fc', 6);
+          break;
+        case 'portal':
+          for (const [x, y] of [
+            [e.x1, e.y1],
+            [e.x2, e.y2],
+          ] as const) {
+            this.gates.push({ x, y, life: 0.6, max: 0.6, color: '#a78bfa' });
+            this.sparkles(x, y, 8, '#c4b5fd', 50);
+            this.flash(x, y, 16, 'rgba(167,139,250,0.9)', 0.3);
+          }
+          this.word(e.x2, e.y2 - 22, 'วาร์ป!', '#c4b5fd');
+          break;
         case 'hazard': {
           const c = HAZARD_COLOR[e.hazard];
           this.screen = { color: c, alpha: 0.28 };
@@ -1538,6 +1745,10 @@ export class ArenaView {
     const sim = dt * this.timeScale();
     for (const z of this.zaps) z.life -= dt;
     this.zaps = this.zaps.filter((z) => z.life > 0);
+    for (const z of this.tracers) z.life -= dt;
+    this.tracers = this.tracers.filter((z) => z.life > 0);
+    for (const z of this.gates) z.life -= dt;
+    this.gates = this.gates.filter((z) => z.life > 0);
     for (const f of b.f)
       if (b.t < f.hasteUntil && Math.random() < 0.6)
         this.p({
@@ -1846,6 +2057,7 @@ export class ArenaView {
 
     this.drawArena(g, b, aim !== null);
     this.drawSpores(g, b);
+    this.drawGround(g, b);
     this.drawTrees(g, b);
 
     // Black hole pull radius.
@@ -1880,6 +2092,7 @@ export class ArenaView {
 
     this.drawHazards(g, b);
     this.drawShots(g, b);
+    this.drawSights(g, b);
     this.drawMeteors(g, b);
 
     for (const m of this.marks) if (m.kind === 'crack') this.drawMark(g, m);
@@ -2361,6 +2574,164 @@ export class ArenaView {
     }
   }
 
+  /** On the floor: snail slime, firecrackers with lit fuses, the snake's body. */
+  private drawGround(g: CanvasRenderingContext2D, b: Battle) {
+    for (const z of b.slimes) {
+      const age = b.t - z.born;
+      const a = Math.min(1, age / 0.3) * Math.min(1, (z.until - b.t) / 1);
+      const grad = g.createRadialGradient(z.x, z.y, 0, z.x, z.y, SLIME_R);
+      grad.addColorStop(0, `rgba(190,242,100,${0.35 * a})`);
+      grad.addColorStop(0.7, `rgba(163,230,53,${0.22 * a})`);
+      grad.addColorStop(1, 'rgba(163,230,53,0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(z.x, z.y, SLIME_R, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = `rgba(255,255,255,${0.35 * a})`;
+      g.beginPath();
+      g.arc(z.x - 2, z.y - 2, 1, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (const c of b.crackers) {
+      const k = Math.min(1, (b.t - c.from) / (c.at - c.from));
+      // Still flying in: an arc from the thrower.
+      const fly = Math.min(1, (b.t - c.from) / 0.3);
+      if (fly < 1) {
+        const x = c.fromX + (c.x - c.fromX) * fly;
+        const y = c.fromY + (c.y - c.fromY) * fly - Math.sin(fly * Math.PI) * 12;
+        g.fillStyle = '#dc2626';
+        g.beginPath();
+        g.arc(x, y, 1.6, 0, Math.PI * 2);
+        g.fill();
+        this.p({
+          kind: 'spark',
+          x,
+          y,
+          vx: rnd(-10, 10),
+          vy: rnd(-10, 10),
+          size: 0.6,
+          color: '#fde047',
+          life: 0.2,
+        });
+        continue;
+      }
+      // Warning ring that fills as the fuse burns.
+      g.strokeStyle = `rgba(251,146,60,${0.25 + k * 0.45})`;
+      g.lineWidth = 0.6;
+      g.setLineDash([1.5, 1.5]);
+      g.beginPath();
+      g.arc(c.x, c.y, CRACKER_R, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      g.save();
+      g.translate(c.x, c.y);
+      g.rotate(0.5);
+      g.fillStyle = '#dc2626';
+      g.strokeStyle = THEME.ink;
+      g.lineWidth = 0.4;
+      g.fillRect(-1.2, -2.6, 2.4, 5.2);
+      g.strokeRect(-1.2, -2.6, 2.4, 5.2);
+      g.fillStyle = '#facc15';
+      g.fillRect(-1.2, -0.4, 2.4, 0.8);
+      // The fuse burns down to the cracker.
+      const fl = 2.5 * (1 - k);
+      g.strokeStyle = '#78350f';
+      g.lineWidth = 0.4;
+      line(g, 0, -2.6, 0, -2.6 - fl);
+      g.restore();
+      if (Math.random() < 0.6) {
+        const fx = c.x + Math.sin(0.5) * (2.6 + 2.5 * (1 - k));
+        const fy = c.y - Math.cos(0.5) * (2.6 + 2.5 * (1 - k));
+        this.p({
+          kind: 'spark',
+          x: fx,
+          y: fy,
+          vx: rnd(-25, 25),
+          vy: rnd(-30, 5),
+          size: 0.6,
+          color: '#fde047',
+          life: 0.2,
+        });
+      }
+    }
+    for (const f of b.f) {
+      if (f.def.id !== 'snake' || f.trail.length < 4) continue;
+      // Body from tail to head, getting thicker towards the head.
+      const n = f.trail.length / 2;
+      for (let i = n - 1; i >= 1; i--) {
+        const x = f.trail[i * 2]!;
+        const y = f.trail[i * 2 + 1]!;
+        const k = 1 - i / n;
+        const rr = SNAKE_BODY_R * (0.55 + 0.45 * k);
+        g.fillStyle = i % 3 === 0 ? '#14532d' : '#16a34a';
+        g.strokeStyle = THEME.ink;
+        g.lineWidth = 0.35;
+        g.beginPath();
+        g.arc(x, y, rr, 0, Math.PI * 2);
+        g.fill();
+        g.stroke();
+        if (i % 3 === 1) {
+          g.fillStyle = '#facc15';
+          g.beginPath();
+          g.arc(x, y, rr * 0.35, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    }
+  }
+
+  /** Sniper laser sights, shot tracers and portal rings. */
+  private drawSights(g: CanvasRenderingContext2D, b: Battle) {
+    for (const f of b.f) {
+      if (f.def.id !== 'sniper' || f.aimUntil <= b.t) continue;
+      const locked = b.t >= f.aimLockAt;
+      const dx = f.aimX - f.x;
+      const dy = f.aimY - f.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const ex = f.x + (dx / d) * 200;
+      const ey = f.y + (dy / d) * 200;
+      const blink = locked ? Math.floor(b.t * 30) % 2 === 0 : true;
+      g.strokeStyle = locked ? `rgba(255,60,60,${blink ? 1 : 0.55})` : 'rgba(255,80,80,0.6)';
+      g.lineWidth = locked ? 1.3 : 0.7;
+      line(g, f.x, f.y, ex, ey);
+      // Red dot on the target.
+      g.globalCompositeOperation = 'lighter';
+      const dot = g.createRadialGradient(f.aimX, f.aimY, 0, f.aimX, f.aimY, 4);
+      dot.addColorStop(0, 'rgba(255,60,60,1)');
+      dot.addColorStop(1, 'rgba(255,60,60,0)');
+      g.fillStyle = dot;
+      g.beginPath();
+      g.arc(f.aimX, f.aimY, 4, 0, Math.PI * 2);
+      g.fill();
+      g.globalCompositeOperation = 'source-over';
+    }
+    for (const z of this.tracers) {
+      const a = z.life / z.max;
+      g.globalCompositeOperation = 'lighter';
+      g.strokeStyle = `rgba(255,200,120,${0.5 * a})`;
+      g.lineWidth = 3.5 * a;
+      line(g, z.x1, z.y1, z.x2, z.y2);
+      g.strokeStyle = `rgba(255,255,255,${a})`;
+      g.lineWidth = 1;
+      line(g, z.x1, z.y1, z.x2, z.y2);
+      g.globalCompositeOperation = 'source-over';
+    }
+    for (const p of this.gates) {
+      const k = p.life / p.max;
+      g.save();
+      g.translate(p.x, p.y);
+      g.rotate(this.time * 6);
+      for (let i = 0; i < 3; i++) {
+        g.strokeStyle = hexA(p.color, k * (0.9 - i * 0.25));
+        g.lineWidth = 1.4 - i * 0.3;
+        g.beginPath();
+        g.ellipse(0, 0, 13 * (1 - i * 0.22), 13 * (1 - i * 0.22) * 0.85, i, 0.3, Math.PI * 2 - 0.3);
+        g.stroke();
+      }
+      g.restore();
+    }
+  }
+
   private drawShots(g: CanvasRenderingContext2D, b: Battle) {
     for (const s of b.shots) {
       const owner = b.f[s.owner];
@@ -2420,6 +2791,33 @@ export class ArenaView {
         g.quadraticCurveTo(-4.3, 0.4, -4, -1);
         g.fill();
         g.stroke();
+        g.restore();
+      } else if (s.kind === 'quill' || s.kind === 'seed') {
+        const a = Math.atan2(s.vy, s.vx);
+        g.save();
+        g.translate(s.x, s.y);
+        g.rotate(a);
+        if (s.kind === 'quill') {
+          g.strokeStyle = 'rgba(251,191,36,0.35)';
+          g.lineWidth = 1.2;
+          line(g, -7, 0, -2, 0);
+          g.fillStyle = '#78350f';
+          g.beginPath();
+          g.moveTo(3, 0);
+          g.lineTo(-3, -0.7);
+          g.lineTo(-3, 0.7);
+          g.closePath();
+          g.fill();
+        } else {
+          g.fillStyle = '#111827';
+          g.beginPath();
+          g.ellipse(0, 0, 1.6, 1, 0, 0, Math.PI * 2);
+          g.fill();
+          g.fillStyle = 'rgba(255,255,255,0.5)';
+          g.beginPath();
+          g.arc(0.4, -0.3, 0.35, 0, Math.PI * 2);
+          g.fill();
+        }
         g.restore();
       } else if (s.kind === 'bubble') {
         const wob = Math.sin(this.time * 6 + s.x) * 0.5;
@@ -2766,6 +3164,10 @@ export class ArenaView {
       charging: f.chargeUntil > b.t ? 1 - (f.chargeUntil - b.t) / WAVE_CHARGE : 0,
       shielded: b.t < f.barrierUntil,
       jump: f.jumpUntil > b.t ? 1 - (f.jumpUntil - b.t) / JUMP_S : 0,
+      face: f.face,
+      coin: f.coin,
+      aiming: f.aimUntil > b.t ? 1 - (f.aimUntil - b.t) / AIM_S : 0,
+      split: f.split,
     };
   }
 

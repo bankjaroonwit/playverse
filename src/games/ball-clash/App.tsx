@@ -88,6 +88,10 @@ const T = {
       silenced: '🤐 ใบ้',
       airborne: '🦘 ลอยอยู่',
       hasty: '🍄 วิ่งเร็ว',
+      face: (n: number) => `🎲 ${n}`,
+      aiming: '🎯 เล็งอยู่',
+      body: (n: number) => `🐍 ยาว ${n}`,
+      burst: '🍉 แตกแล้ว',
     },
     hazard: {
       vortex: 'หลุมดำโผล่!',
@@ -158,6 +162,10 @@ const T = {
       silenced: '🤐 Silenced',
       airborne: '🦘 Airborne',
       hasty: '🍄 Speedy',
+      face: (n: number) => `🎲 ${n}`,
+      aiming: '🎯 Aiming',
+      body: (n: number) => `🐍 Length ${n}`,
+      burst: '🍉 Burst',
     },
     hazard: {
       vortex: 'VORTEX!',
@@ -577,6 +585,50 @@ export function BallClash({ ctx, life }: GameAppProps) {
           break;
         case 'sudden':
           play('alarm');
+          break;
+        case 'dice':
+          play('gacha');
+          break;
+        case 'dice-hit':
+          if (e.face === 1) play('boo');
+          else if (e.face >= 5) play('crit');
+          break;
+        case 'flip':
+          play('coin');
+          break;
+        case 'aim':
+          play('beep');
+          break;
+        case 'snipe':
+          play('blast');
+          if (e.hit) {
+            play('impact', 1);
+            ctx.haptics.vibrate('medium');
+          }
+          break;
+        case 'quills':
+          play('shing');
+          break;
+        case 'tail-bite':
+          play('bite');
+          break;
+        case 'cracker':
+          play('pop');
+          play('impact', e.hit ? 0.9 : 0.4);
+          break;
+        case 'split':
+          play('splat');
+          play('explode');
+          ctx.haptics.vibrate('medium');
+          break;
+        case 'shell-block':
+          play('wall');
+          break;
+        case 'curse':
+          play('magic');
+          break;
+        case 'portal':
+          play('shunpo');
           break;
         case 'hazard':
           play('magic');
@@ -1475,6 +1527,10 @@ function statusOf(t: Text, f: Fighter, b: Battle): string[] {
   if (now < f.silenceUntil) s.push(t.status.silenced);
   if (now < f.jumpUntil) s.push(t.status.airborne);
   if (now < f.hasteUntil) s.push(t.status.hasty);
+  if (f.def.id === 'dice' && f.face > 0) s.push(t.status.face(f.face));
+  if (now < f.aimUntil) s.push(t.status.aiming);
+  if (f.def.id === 'snake') s.push(t.status.body(f.segs));
+  if (f.split) s.push(t.status.burst);
   return s;
 }
 

@@ -58,7 +58,17 @@ export type BallId =
   | 'barrier'
   | 'spider'
   | 'octopus'
-  | 'kangaroo';
+  | 'kangaroo'
+  | 'dice'
+  | 'coin'
+  | 'sniper'
+  | 'hedgehog'
+  | 'snake'
+  | 'firecracker'
+  | 'watermelon'
+  | 'snail'
+  | 'voodoo'
+  | 'portal';
 
 export type Role = 'attack' | 'tank' | 'magic' | 'ranged' | 'trick' | 'luck';
 
@@ -719,6 +729,123 @@ export const BALLS: Record<BallId, BallDef> = {
       'Every 4.5 s leaps across the arena (nothing can touch it in the air) and stomps down where the enemy is, for {12}.',
     ],
     { radius: 10.3, mass: 1.1, speed: 48, skill: 0.64 },
+  ),
+  dice: B(
+    'dice',
+    '🎲',
+    '#f8fafc',
+    'luck',
+    ['ลูกเต๋า', 'Dice Ball'],
+    [
+      'ทุก 3 วินาทีทอยเต๋า ชนครั้งต่อไปแรงตามแต้ม (6 แต้ม +{9.6}) แต่ถ้าออก 1 เจ็บเอง',
+      'Rolls a die every 3 s. Its next hit lands as hard as the roll (a six adds {9.6}), but a one hurts itself.',
+    ],
+    { radius: 10.3, mass: 1, speed: 50, skill: 1.35 },
+  ),
+  coin: B(
+    'coin',
+    '🪙',
+    '#eab308',
+    'luck',
+    ['ลูกเหรียญ', 'Coin Ball'],
+    [
+      'ชนทีไรโยนเหรียญ ออกหัวชนแรงขึ้น {7} ออกก้อยศัตรูได้เลือดคืนนิดหน่อย',
+      'Flips a coin on every hit: heads adds {7}, tails gives the enemy a little HP back.',
+    ],
+    { radius: 10.3, mass: 1, speed: 52, skill: 1.75 },
+  ),
+  sniper: B(
+    'sniper',
+    '🎯',
+    '#166534',
+    'ranged',
+    ['ลูกสไนเปอร์', 'Sniper Ball'],
+    [
+      'ทุก 5 วินาทีหยุดเล็ง เลเซอร์จุดแดงตามศัตรู แล้วล็อกเป้ายิงนัดเดียวแรง {16} หลบออกจากเส้นทันก็รอด',
+      'Every 5 s it stops to aim: a red laser follows the enemy, locks, then fires one {16} shot. Step off the line in time to dodge it.',
+    ],
+    { radius: 10.3, mass: 1, speed: 48, skill: 0.77 },
+  ),
+  hedgehog: B(
+    'hedgehog',
+    '🦔',
+    '#92400e',
+    'ranged',
+    ['ลูกเม่น', 'Hedgehog Ball'],
+    [
+      'โดนชนทีไรขนตั้ง ยิงหนาม 8 ทิศรอบตัว ดอกละ {2.6}',
+      'Every knock makes it bristle and shoot quills in 8 directions, {2.6} each.',
+    ],
+    { radius: 10.3, mass: 1, speed: 48, skill: 1.81 },
+  ),
+  snake: B(
+    'snake',
+    '🐍',
+    '#16a34a',
+    'trick',
+    ['ลูกงู', 'Snake Ball'],
+    [
+      'ลากตัวยาวตามหลัง ศัตรูชนลำตัวโดนกัด {3} และช้าลง ชนโดนศัตรูทีไรตัวยาวขึ้น',
+      'Drags a long body behind it. Touching the body gets the enemy bitten for {3} and slowed. Every hit makes the body longer.',
+    ],
+    { radius: 10, mass: 1, speed: 52, skill: 2.43 },
+  ),
+  firecracker: B(
+    'firecracker',
+    '🧨',
+    '#dc2626',
+    'trick',
+    ['ลูกประทัด', 'Firecracker Ball'],
+    [
+      'ทุกวินาทีโยนประทัดไปดักทางศัตรู ชนวนไหม้แป๊บเดียวแล้วดังปัง ใครอยู่ใกล้โดน {5} กระเด็น หลบทันก็รอด',
+      'Every second it tosses a firecracker ahead of the enemy. Moments later it bangs: {5} and a knock-back, unless the enemy got clear.',
+    ],
+    { radius: 10.3, mass: 1, speed: 50, skill: 0.65 },
+  ),
+  watermelon: B(
+    'watermelon',
+    '🍉',
+    '#15803d',
+    'tank',
+    ['ลูกแตงโม', 'Watermelon Ball'],
+    [
+      'ตัวใหญ่หนัก พอเลือดต่ำกว่าครึ่งแตกโพละ เมล็ดพุ่งรอบตัว 12 เม็ด เม็ดละ {3.2} แล้วตัวเล็กลงแต่เร็วขึ้น',
+      'Big and heavy. Below half HP it bursts, spraying 12 seeds ({3.2} each), then rolls on smaller and faster.',
+    ],
+    { radius: 12.2, mass: 1.5, speed: 42, skill: 1.78, bump: 2 },
+  ),
+  snail: B(
+    'snail',
+    '🐌',
+    '#a16207',
+    'tank',
+    ['ลูกหอยทาก', 'Snail Ball'],
+    [
+      'ช้า แต่กระดองรับดาเมจจากด้านหลังไว้ 60% และทิ้งเมือกเหนียวไว้ตามทาง ศัตรูกลิ้งผ่านช้าลง',
+      'Slow, but its shell takes 60% off hits from behind, and it leaves sticky slime that slows the enemy down.',
+    ],
+    { radius: 10.3, mass: 1.4, speed: 38, skill: 1.09, bump: 3 },
+  ),
+  voodoo: B(
+    'voodoo',
+    '🧸',
+    '#c08457',
+    'magic',
+    ['ลูกตุ๊กตาวูดู', 'Voodoo Ball'],
+    ['คำสาปสะท้อน: เจ็บเท่าไร คนทำเจ็บตามครึ่งหนึ่ง', 'Cursed: whoever hurts it takes half of that damage too.'],
+    { radius: 10.3, mass: 1, speed: 48, skill: 1.31, bump: 2 },
+  ),
+  portal: B(
+    'portal',
+    '🌀',
+    '#6d28d9',
+    'magic',
+    ['ลูกประตูมิติ', 'Portal Ball'],
+    [
+      'ทุก 5 วินาทีเปิดประตูมิติ วาร์ปไปโผล่ข้างหลังศัตรูแล้วพุ่งชน แรงขึ้น {10}',
+      'Every 5 s opens a portal, steps out right behind the enemy and charges it for {10} extra.',
+    ],
+    { radius: 10.3, mass: 1, speed: 48, skill: 1.01 },
   ),
 };
 

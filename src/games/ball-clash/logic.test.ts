@@ -49,7 +49,7 @@ describe('battle sim', () => {
     expect([x.winner, x.t, x.f[0].hp]).toEqual([y.winner, y.t, y.f[0].hp]);
   });
 
-  it('keeps balls inside the arena and the roster roughly balanced', { timeout: 60_000 }, () => {
+  it('keeps balls inside the arena and the roster roughly balanced', { timeout: 240_000 }, () => {
     const wins = Object.fromEntries(BALL_IDS.map((id) => [id, 0]));
     let time = 0;
     const N = 3;
@@ -105,6 +105,12 @@ describe('battle sim', () => {
       ['barrier', 'crossbow'],
       ['spider', 'octopus'],
       ['kangaroo', 'slime'],
+      ['dice', 'coin'],
+      ['sniper', 'hedgehog'],
+      ['snake', 'firecracker'],
+      ['watermelon', 'snail'],
+      ['voodoo', 'portal'],
+      ['snail', 'portal'],
     ] as const;
     const srcs = new Set<string>();
     for (let s = 1; s <= 8; s++)
@@ -173,6 +179,19 @@ describe('battle sim', () => {
       'ink',
       'jump',
       'stomp',
+      'dice',
+      'dice-hit',
+      'flip',
+      'aim',
+      'snipe',
+      'quills',
+      'tail-bite',
+      'cracker-drop',
+      'cracker',
+      'split',
+      'shell-block',
+      'curse',
+      'portal',
       'ko',
     ])
       expect(kinds, k).toContain(k);
@@ -194,6 +213,11 @@ describe('battle sim', () => {
       'web',
       'ink',
       'stomp',
+      'snipe',
+      'quill',
+      'tail',
+      'cracker',
+      'seed',
     ])
       expect(srcs, src).toContain(src);
   });
