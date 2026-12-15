@@ -14,10 +14,19 @@ import {
   recordWin,
   type Bracket,
 } from './bracket';
-import { ArenaView, toArena, type AimState } from './render';
+import { ArenaView, HAZARD_COLOR, toArena, type AimState } from './render';
 import { sfx, type Sfx } from './sfx';
 import { SIDE_COLORS, THEME } from './theme';
-import { ARENA, Battle, CHEER_COOLDOWN, HATCH_S, SUDDEN_S, type BattleEvent, type Fighter } from './sim';
+import {
+  ARENA,
+  Battle,
+  CHEER_COOLDOWN,
+  HATCH_S,
+  HAZARD_KINDS,
+  SUDDEN_S,
+  type BattleEvent,
+  type Fighter,
+} from './sim';
 
 const T = {
   th: {
@@ -78,7 +87,15 @@ const T = {
       webbed: '🕸️ ติดใย',
       silenced: '🤐 ใบ้',
       airborne: '🦘 ลอยอยู่',
+      hasty: '🍄 วิ่งเร็ว',
     },
+    hazard: {
+      vortex: 'หลุมดำโผล่!',
+      lightning: 'พายุฟ้าผ่า!',
+      ice: 'พื้นน้ำแข็ง!',
+      mushroom: 'เห็ดวิเศษ!',
+    },
+    boon: { heal: '❤️ +15', haste: '💨 เร็วขึ้น!', shield: '✨ อมตะ!' },
   },
   en: {
     turn: (n: number) => `Turn ${n}`,
@@ -140,7 +157,15 @@ const T = {
       webbed: '🕸️ Webbed',
       silenced: '🤐 Silenced',
       airborne: '🦘 Airborne',
+      hasty: '🍄 Speedy',
     },
+    hazard: {
+      vortex: 'VORTEX!',
+      lightning: 'LIGHTNING!',
+      ice: 'ICE RINK!',
+      mushroom: 'MAGIC MUSHROOM!',
+    },
+    boon: { heal: '❤️ +15', haste: '💨 Speed up!', shield: '✨ Invincible!' },
   },
 } as const;
 type Text = (typeof T)[keyof typeof T];
@@ -295,7 +320,8 @@ export function BallClash({ ctx, life }: GameAppProps) {
     sfx(ctx.audio, 'whoosh-in');
     const slam = ctx.timer.after(500, () => sfx(ctx.audio, 'impact', 1));
     const toAim = ctx.timer.after(VS_MS, () => {
-      const b = new Battle(stage.picks[0], stage.picks[1], ctx.rng);
+      const hazards = HAZARD_KINDS.filter((k) => ctx.modifiers.includes(k));
+      const b = new Battle(stage.picks[0], stage.picks[1], ctx.rng, hazards);
       battle.current = b;
       view.current = new ArenaView();
       koScheduled.current = false;
@@ -551,6 +577,25 @@ export function BallClash({ ctx, life }: GameAppProps) {
           break;
         case 'sudden':
           play('alarm');
+          break;
+        case 'hazard':
+          play('magic');
+          play('alarm');
+          view.current?.announce(t.hazard[e.hazard], HAZARD_COLOR[e.hazard]);
+          ctx.haptics.vibrate('medium');
+          break;
+        case 'strike-call':
+          play('beep');
+          break;
+        case 'strike':
+          play('zap');
+          play('impact', e.hit ? 1 : 0.5);
+          if (e.hit) ctx.haptics.vibrate('heavy');
+          break;
+        case 'boon':
+          play(e.boon === 'heal' ? 'heal' : e.boon === 'shield' ? 'shield' : 'whoosh');
+          view.current?.label(e.x, e.y, t.boon[e.boon], '#ffffff');
+          ctx.haptics.vibrate('light');
           break;
         case 'ko':
           play('ko');
@@ -1429,6 +1474,7 @@ function statusOf(t: Text, f: Fighter, b: Battle): string[] {
   if (now < f.webUntil) s.push(t.status.webbed);
   if (now < f.silenceUntil) s.push(t.status.silenced);
   if (now < f.jumpUntil) s.push(t.status.airborne);
+  if (now < f.hasteUntil) s.push(t.status.hasty);
   return s;
 }
 

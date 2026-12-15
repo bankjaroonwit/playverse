@@ -4,7 +4,10 @@ import {
   BOARDS,
   chord,
   emptyBoard,
+  hiddenMine,
+  MORE_MINES,
   neighbors,
+  randomClosed,
   reveal,
   safeLeft,
   showMines,
@@ -77,5 +80,32 @@ describe('minesweeper board', () => {
     expect(soloPoints(10, false, 30)).toBe(100);
     expect(soloPoints(10, true, 30)).toBe(100 + 850);
     expect(soloPoints(10, true, 999)).toBe(100 + 200);
+  });
+});
+
+describe('troublemakers', () => {
+  it('"more mines" adds 40% more, and the first tap is still safe', () => {
+    for (const size of ['small', 'medium', 'large'] as const) {
+      const b = emptyBoard(size, true);
+      expect(b.mines).toBe(Math.round(BOARDS[size].mines * MORE_MINES));
+      const { board, boom } = reveal(createRng(9), b, 0);
+      expect(boom).toBeNull();
+      expect(mineCount(board)).toBe(b.mines);
+    }
+  });
+
+  it('"itchy finger" only picks closed, unflagged cells; "lucky clover" only hidden mines', () => {
+    let b = reveal(createRng(2), emptyBoard('small'), 30).board;
+    const firstMine = b.cells.findIndex((c) => c.mine);
+    b = toggleFlag(b, firstMine);
+    for (let s = 1; s <= 40; s++) {
+      const i = randomClosed(createRng(s), b)!;
+      expect(b.cells[i]!.open || b.cells[i]!.flag).toBe(false);
+      const m = hiddenMine(createRng(s), b)!;
+      expect(b.cells[m]!.mine).toBe(true);
+      expect(m).not.toBe(firstMine);
+    }
+    const allFlagged = b.cells.reduce((acc, c, i) => (c.mine && !c.flag ? toggleFlag(acc, i) : acc), b);
+    expect(hiddenMine(createRng(1), allFlagged)).toBeNull();
   });
 });

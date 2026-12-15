@@ -11,7 +11,7 @@ import {
   nextMatch,
   recordWin,
 } from './bracket';
-import { Battle, SUDDEN_S } from './sim';
+import { ARENA, Battle, HAZARD_KINDS, SUDDEN_S, type BattleEvent } from './sim';
 
 const fight = (a: (typeof BALL_IDS)[number], b: (typeof BALL_IDS)[number], seed: number) => {
   const bt = new Battle(a, b, createRng(seed));
@@ -206,6 +206,68 @@ describe('battle sim', () => {
     expect(bt.cheer(0, bt.f[0].x + 50, bt.f[0].y)).toBe(true);
     expect(bt.f[0].vx).toBeGreaterThan(before);
     expect(bt.cheer(0, 0, 0)).toBe(false);
+  });
+});
+
+describe('arena troublemakers', () => {
+  it('take turns while picked, do their thing, keep balls inside and still let fights end', () => {
+    const seen = new Set<string>();
+    const did = { strike: 0, boon: 0 };
+    let pulled = false;
+    for (let seed = 1; seed <= 12; seed++) {
+      const bt = new Battle(
+        BALL_IDS[seed % BALL_IDS.length]!,
+        BALL_IDS[(seed * 7) % BALL_IDS.length]!,
+        createRng(seed),
+        HAZARD_KINDS,
+      );
+      bt.launch(bt.autoAim(0), bt.autoAim(1));
+      while (!bt.over && bt.t < 300) {
+        const before = bt.f.map((f) => Math.hypot(f.x - (bt.hazard?.x ?? 0), f.y - (bt.hazard?.y ?? 0)));
+        bt.update(16);
+        const events: BattleEvent[] = bt.drain();
+        for (const e of events) {
+          if (e.kind === 'hazard') seen.add(e.hazard);
+          if (e.kind === 'strike') did.strike++;
+          if (e.kind === 'boon') did.boon++;
+        }
+        if (bt.hazard?.kind === 'vortex')
+          pulled ||= bt.f.some(
+            (f, i) => Math.hypot(f.x - bt.hazard!.x, f.y - bt.hazard!.y) < before[i]! - 0.3,
+          );
+        for (const f of bt.f) {
+          expect(f.x).toBeGreaterThanOrEqual(f.r - 0.01);
+          expect(f.x).toBeLessThanOrEqual(ARENA.W - f.r + 0.01);
+          expect(f.y).toBeGreaterThanOrEqual(f.r - 0.01);
+          expect(f.y).toBeLessThanOrEqual(ARENA.H - f.r + 0.01);
+        }
+        // None start once the arena heats up.
+        if (bt.t > SUDDEN_S && bt.hazard) expect(bt.hazard.from).toBeLessThan(SUDDEN_S);
+      }
+      expect(bt.over).toBe(true);
+    }
+    expect([...seen].sort()).toEqual([...HAZARD_KINDS].sort());
+    expect(did.strike).toBeGreaterThan(0);
+    expect(did.boon).toBeGreaterThan(0);
+    expect(pulled).toBe(true);
+  });
+
+  it('a single picked one keeps coming back, and none come when none are picked', () => {
+    const one = new Battle('chili', 'brick', createRng(4), ['ice']);
+    const none = new Battle('chili', 'brick', createRng(4));
+    for (const bt of [one, none]) bt.launch(0.5, 2);
+    let ices = 0;
+    let any = 0;
+    while (one.t < 36 && !one.over) {
+      one.update(16);
+      ices += one.drain().filter((e) => e.kind === 'hazard').length;
+    }
+    while (none.t < 36 && !none.over) {
+      none.update(16);
+      any += none.drain().filter((e) => e.kind === 'hazard').length;
+    }
+    expect(ices).toBeGreaterThanOrEqual(2);
+    expect(any).toBe(0);
   });
 });
 

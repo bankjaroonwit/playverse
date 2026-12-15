@@ -7,10 +7,22 @@ import {
   WAVE_CHARGE,
   WAVE_HALF_WIDTH,
   WEB_LEASH,
+  MUSHROOM_R,
+  STRIKE_R,
+  VORTEX_R,
   type Battle,
   type BattleEvent,
   type Fighter,
+  type HazardKind,
 } from './sim';
+
+/** Each arena troublemaker's colour (flash, glow, words). */
+export const HAZARD_COLOR: Record<HazardKind, string> = {
+  vortex: '#a855f7',
+  lightning: '#facc15',
+  ice: '#7dd3fc',
+  mushroom: '#f87171',
+};
 import { SIDE_COLORS, THEME } from './theme';
 
 /**
@@ -183,6 +195,8 @@ export class ArenaView {
     life: number;
     max: number;
   }[] = [];
+  /** Lightning bolts from the arena troublemaker, drawn for a moment as they land. */
+  private zaps: { x: number; y: number; life: number; max: number; seed: number }[] = [];
   /** Fading copies of a ball left behind by a sidestep. */
   private afterimages: {
     id: BallId;
@@ -249,6 +263,16 @@ export class ArenaView {
 
   private impactStar(x: number, y: number, size: number, color: string) {
     this.marks.push({ kind: 'star', x, y, angle: rnd(0, Math.PI), size, color, life: 0.16, max: 0.16 });
+  }
+
+  /** A big word for a troublemaker showing up, in the middle of the arena. */
+  announce(text: string, color: string) {
+    this.word(ARENA.W / 2, ARENA.H / 2, text, color);
+  }
+
+  /** A short line of text floating up from a spot (e.g. what a mushroom gave). */
+  label(x: number, y: number, text: string, color: string) {
+    this.float(x, y - 8, text, color, 6.5);
   }
 
   /** A manga sound word slammed onto the arena. */
@@ -1414,6 +1438,66 @@ export class ArenaView {
         case 'sudden':
           this.screen = { color: '#ff4d2a', alpha: 0.3 };
           break;
+        case 'hazard': {
+          const c = HAZARD_COLOR[e.hazard];
+          this.screen = { color: c, alpha: 0.28 };
+          this.flash(e.x, e.y, 22, hexA(c, 0.9), 0.45);
+          this.rings.push({ x: e.x, y: e.y, life: 0.6, max: 0.6, radius: 34, color: c, width: 3 });
+          this.rings.push({ x: e.x, y: e.y, life: 0.9, max: 0.9, radius: 52, color: '#ffffff', width: 1.5 });
+          this.sparkles(e.x, e.y, 10, c, 70);
+          if (e.hazard === 'ice')
+            for (let i = 0; i < 26; i++)
+              this.p({
+                kind: 'sparkle',
+                x: rnd(0, ARENA.W),
+                y: rnd(0, ARENA.H),
+                vx: 0,
+                vy: rnd(-8, 8),
+                size: rnd(1, 2.2),
+                color: pick(['#e0f2fe', '#7dd3fc', '#ffffff']),
+                life: rnd(0.6, 1.4),
+              });
+          break;
+        }
+        case 'hazard-end':
+          this.screen = { color: HAZARD_COLOR[e.hazard], alpha: 0.1 };
+          break;
+        case 'strike-call':
+          this.sparkles(e.x, e.y, 4, '#fde047', 30);
+          break;
+        case 'strike': {
+          this.zaps.push({ x: e.x, y: e.y, life: 0.35, max: 0.35, seed: Math.random() * 1000 });
+          this.flash(e.x, e.y, 14, 'rgba(255,255,255,1)', 0.2);
+          this.flash(e.x, e.y, 26, 'rgba(250,204,21,0.85)', 0.45);
+          this.rings.push({
+            x: e.x,
+            y: e.y,
+            life: 0.45,
+            max: 0.45,
+            radius: STRIKE_R * 2.2,
+            color: '#fde047',
+            width: 3,
+          });
+          this.burst(e.x, e.y, 16, 110, { kind: 'spark', color: '#fef08a', size: 1.1, life: 0.45 });
+          this.burst(e.x, e.y, 6, 40, { kind: 'smoke', color: '#57534e', size: 3, life: 0.8, drag: 2 });
+          this.screen = { color: '#fef9c3', alpha: e.hit ? 0.45 : 0.25 };
+          if (e.hit) this.hitStop = Math.max(this.hitStop, 0.08);
+          break;
+        }
+        case 'boon': {
+          const c = e.boon === 'heal' ? '#4ade80' : e.boon === 'haste' ? '#fb923c' : '#fde047';
+          this.flash(e.x, e.y, 18, hexA(c, 0.9), 0.4);
+          this.rings.push({ x: e.x, y: e.y, life: 0.6, max: 0.6, radius: 28, color: c, width: 3 });
+          this.burst(e.x, e.y, 10, 60, {
+            kind: 'chip',
+            color: pick(['#ef4444', '#ffffff', '#fca5a5']),
+            size: 1.6,
+            gravity: 80,
+            life: 0.7,
+          });
+          this.sparkles(e.x, e.y, 10, c, 80);
+          break;
+        }
         case 'ko': {
           const f = b.f[e.side];
           for (let i = 0; i < 16; i++)
@@ -1452,6 +1536,20 @@ export class ArenaView {
     this.hitStop = Math.max(0, this.hitStop - dt);
     this.slowMo = Math.max(0, this.slowMo - dt);
     const sim = dt * this.timeScale();
+    for (const z of this.zaps) z.life -= dt;
+    this.zaps = this.zaps.filter((z) => z.life > 0);
+    for (const f of b.f)
+      if (b.t < f.hasteUntil && Math.random() < 0.6)
+        this.p({
+          kind: 'flame',
+          x: f.x - (f.vx / (Math.hypot(f.vx, f.vy) || 1)) * f.r,
+          y: f.y - (f.vy / (Math.hypot(f.vx, f.vy) || 1)) * f.r,
+          vx: -f.vx * 0.2 + rnd(-10, 10),
+          vy: -f.vy * 0.2 + rnd(-10, 10),
+          size: rnd(1.2, 2.2),
+          color: pick(['#fb923c', '#fde047']),
+          life: 0.35,
+        });
     for (const f of b.f) {
       const i = f.side;
       this.trail[i] =
@@ -1780,6 +1878,7 @@ export class ArenaView {
       g.setLineDash([]);
     }
 
+    this.drawHazards(g, b);
     this.drawShots(g, b);
     this.drawMeteors(g, b);
 
@@ -2797,6 +2896,164 @@ export class ArenaView {
         g.restore();
         g.globalCompositeOperation = 'source-over';
       }
+    }
+  }
+
+  /** The arena troublemaker that is on: vortex, storm targets and bolts, ice, mushroom. */
+  private drawHazards(g: CanvasRenderingContext2D, b: Battle) {
+    if (!b.hazard && !b.strikes.length && !this.zaps.length) return;
+    // Everything stays inside the arena.
+    g.save();
+    g.beginPath();
+    g.roundRect(0, 0, ARENA.W, ARENA.H, 7);
+    g.clip();
+    this.drawHazardsInside(g, b);
+    g.restore();
+  }
+
+  private drawHazardsInside(g: CanvasRenderingContext2D, b: Battle) {
+    const h = b.hazard;
+    if (h) {
+      const fade = Math.min(1, (b.t - h.from) / 0.4, (h.until - b.t) / 0.4);
+      const k = Math.max(0, fade);
+      if (h.kind === 'vortex') {
+        const glow = g.createRadialGradient(h.x, h.y, 0, h.x, h.y, VORTEX_R);
+        glow.addColorStop(0, `rgba(10,5,25,${0.85 * k})`);
+        glow.addColorStop(0.25, `rgba(124,58,237,${0.45 * k})`);
+        glow.addColorStop(1, 'rgba(124,58,237,0)');
+        g.fillStyle = glow;
+        g.beginPath();
+        g.arc(h.x, h.y, VORTEX_R, 0, Math.PI * 2);
+        g.fill();
+        // Spiral arms turning in.
+        g.globalCompositeOperation = 'lighter';
+        g.lineCap = 'round';
+        for (let arm = 0; arm < 4; arm++) {
+          g.strokeStyle = `rgba(196,181,253,${0.55 * k})`;
+          g.lineWidth = 1.2;
+          g.beginPath();
+          for (let i = 0; i <= 24; i++) {
+            const u = i / 24;
+            const a = arm * (Math.PI / 2) + u * 4 - b.t * 3;
+            const rr = 3 + u * (VORTEX_R - 6);
+            const px = h.x + Math.cos(a) * rr;
+            const py = h.y + Math.sin(a) * rr;
+            if (i === 0) g.moveTo(px, py);
+            else g.lineTo(px, py);
+          }
+          g.stroke();
+        }
+        g.lineCap = 'butt';
+        g.globalCompositeOperation = 'source-over';
+        if (Math.random() < 0.5) {
+          const a = rnd(0, Math.PI * 2);
+          const rr = VORTEX_R * rnd(0.7, 1);
+          this.p({
+            kind: 'sparkle',
+            x: h.x + Math.cos(a) * rr,
+            y: h.y + Math.sin(a) * rr,
+            vx: -Math.cos(a) * 40 - Math.sin(a) * 25,
+            vy: -Math.sin(a) * 40 + Math.cos(a) * 25,
+            size: rnd(0.8, 1.6),
+            color: pick(['#c4b5fd', '#f0abfc']),
+            life: 0.6,
+            drag: 0,
+          });
+        }
+      } else if (h.kind === 'ice') {
+        g.fillStyle = `rgba(186,230,253,${0.22 * k})`;
+        g.beginPath();
+        g.roundRect(0, 0, ARENA.W, ARENA.H, 7);
+        g.fill();
+        // Frosty sheen lines.
+        g.strokeStyle = `rgba(255,255,255,${0.18 * k})`;
+        g.lineWidth = 0.6;
+        for (let i = 0; i < 7; i++) {
+          const y0 = ((i * 23 + b.t * 6) % (ARENA.H + 40)) - 20;
+          line(g, 0, y0, ARENA.W, y0 - 26);
+        }
+      } else if (h.kind === 'lightning') {
+        g.fillStyle = `rgba(15,10,40,${0.3 * k})`;
+        g.beginPath();
+        g.roundRect(0, 0, ARENA.W, ARENA.H, 7);
+        g.fill();
+      } else if (h.kind === 'mushroom' && b.mushroom) {
+        const m = b.mushroom;
+        const bob = Math.sin(b.t * 6) * 1;
+        const s = MUSHROOM_R * Math.min(1, (b.t - h.from) / 0.3);
+        g.globalCompositeOperation = 'lighter';
+        const halo = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, s * 3.2);
+        halo.addColorStop(0, 'rgba(253,224,71,0.55)');
+        halo.addColorStop(1, 'rgba(253,224,71,0)');
+        g.fillStyle = halo;
+        g.beginPath();
+        g.arc(m.x, m.y, s * 3.2, 0, Math.PI * 2);
+        g.fill();
+        g.globalCompositeOperation = 'source-over';
+        g.save();
+        g.translate(m.x, m.y + bob);
+        g.strokeStyle = THEME.ink;
+        g.lineWidth = 0.6;
+        g.fillStyle = '#fef3c7';
+        g.beginPath();
+        g.roundRect(-s * 0.35, -s * 0.1, s * 0.7, s * 0.9, s * 0.2);
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#ef4444';
+        g.beginPath();
+        g.ellipse(0, -s * 0.15, s, s * 0.7, 0, Math.PI, 0);
+        g.closePath();
+        g.fill();
+        g.stroke();
+        g.fillStyle = '#ffffff';
+        for (const [dx, dy, rr] of [
+          [-0.45, -0.45, 0.18],
+          [0.15, -0.65, 0.16],
+          [0.55, -0.35, 0.14],
+        ] as const) {
+          g.beginPath();
+          g.arc(dx * s, dy * s, rr * s, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.restore();
+      }
+    }
+    // Lightning targets: a warning ring that fills up, then the bolt.
+    for (const st of b.strikes) {
+      const k = Math.min(1, (b.t - st.from) / (st.at - st.from));
+      const blink = Math.floor(b.t * (6 + k * 14)) % 2 === 0;
+      g.strokeStyle = `rgba(250,204,21,${blink ? 0.95 : 0.5})`;
+      g.lineWidth = 0.9;
+      g.setLineDash([2, 1.6]);
+      g.beginPath();
+      g.arc(st.x, st.y, STRIKE_R, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      g.fillStyle = `rgba(250,204,21,${0.1 + k * 0.25})`;
+      g.beginPath();
+      g.arc(st.x, st.y, STRIKE_R * k, 0, Math.PI * 2);
+      g.fill();
+    }
+    for (const z of this.zaps) {
+      const a = z.life / z.max;
+      g.globalCompositeOperation = 'lighter';
+      for (const [w, c] of [
+        [4, `rgba(250,204,21,${0.5 * a})`],
+        [1.4, `rgba(255,255,255,${a})`],
+      ] as const) {
+        g.strokeStyle = c;
+        g.lineWidth = w;
+        g.lineJoin = 'round';
+        g.beginPath();
+        g.moveTo(z.x + Math.sin(z.seed) * 10, -4);
+        for (let i = 1; i <= 7; i++) {
+          const u = i / 7;
+          const jag = i === 7 ? 0 : Math.sin(z.seed * (i + 1) * 3.7) * 7 * (1 - u * 0.5);
+          g.lineTo(z.x + jag + Math.sin(z.seed) * 10 * (1 - u), -4 + (z.y + 4) * u);
+        }
+        g.stroke();
+      }
+      g.globalCompositeOperation = 'source-over';
     }
   }
 

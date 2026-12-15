@@ -105,8 +105,8 @@ export class Rink {
     /** Which side the computer plays, if any. */
     readonly cpu: Side | null = null,
     readonly difficulty: Difficulty = 'normal',
-    /** Whether troublemakers show up. */
-    readonly chaosOn = false,
+    /** The troublemakers picked for this match (the "ตัวป่วน" modifiers); empty = none. */
+    readonly chaosKinds: readonly ChaosKind[] = [],
   ) {
     this.puck.y = RINK.H * (rng.chance(0.5) ? 0.6 : 0.4);
     this.events.push({ kind: 'serve', side: this.puck.y > RINK.H / 2 ? 0 : 1 });
@@ -153,7 +153,7 @@ export class Rink {
 
   private step(dt: number) {
     this.t += dt;
-    if (this.chaosOn) this.runChaos();
+    if (this.chaosKinds.length) this.runChaos();
     if (this.cpu !== null) this.thinkCpu(this.cpu, dt);
     for (const side of [0, 1] as const) this.movePaddle(side, dt);
     if (this.serving) {
@@ -230,8 +230,9 @@ export class Rink {
       this.nextChaosAt = this.t + this.rng.range(5, 9);
     }
     if (this.chaos || this.t < this.nextChaosAt) return;
-    const pool = CHAOS_KINDS.filter((c) => c !== this.lastChaos);
-    const kind = pool[Math.floor(this.rng.range(0, pool.length))] ?? 'bumpers';
+    const others = this.chaosKinds.filter((c) => c !== this.lastChaos);
+    const pool = others.length ? others : this.chaosKinds;
+    const kind = pool[Math.floor(this.rng.range(0, pool.length))] ?? pool[0]!;
     this.lastChaos = kind;
     this.chaos = { kind, until: this.t + CHAOS_S, startedAt: this.t };
     if (kind === 'wind') this.wind = (this.rng.chance(0.5) ? 1 : -1) * 70;

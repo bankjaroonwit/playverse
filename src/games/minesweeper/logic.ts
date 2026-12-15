@@ -32,12 +32,15 @@ export interface Board {
   placed: boolean;
 }
 
-export function emptyBoard(size: Size): Board {
+/** "More mines" troublemaker: this many times the usual mines. */
+export const MORE_MINES = 1.4;
+
+export function emptyBoard(size: Size, moreMines = false): Board {
   const { rows, cols, mines } = BOARDS[size];
   return {
     rows,
     cols,
-    mines,
+    mines: moreMines ? Math.round(mines * MORE_MINES) : mines,
     cells: Array.from({ length: rows * cols }, () => ({ mine: false, n: 0, open: false, flag: false })),
     placed: false,
   };
@@ -130,6 +133,18 @@ export function toggleFlag(b: Board, i: number): Board {
 /** Safe cells still closed: 0 means the board is cleared. */
 export function safeLeft(b: Board): number {
   return b.cells.filter((c) => !c.mine && !c.open).length;
+}
+
+/** A random closed cell that is not flagged (for the "itchy finger" troublemaker), or null. */
+export function randomClosed(rng: SeededRng, b: Board): number | null {
+  const closed = b.cells.flatMap((c, i) => (!c.open && !c.flag ? [i] : []));
+  return closed.length ? rng.pick(closed) : null;
+}
+
+/** A mine nobody has flagged yet (for the "lucky clover" troublemaker), or null. */
+export function hiddenMine(rng: SeededRng, b: Board): number | null {
+  const mines = b.cells.flatMap((c, i) => (c.mine && !c.flag && !c.open ? [i] : []));
+  return mines.length ? rng.pick(mines) : null;
 }
 
 export function flagsPlaced(b: Board): number {

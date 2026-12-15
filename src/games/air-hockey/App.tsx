@@ -3,7 +3,7 @@ import { resultFromScores } from '@/core/score';
 import type { GameAppProps } from '../_shared/react';
 import { DISPLAY, SOFT, Title, center } from '../_shared/ui';
 import { RinkView, toRink } from './render';
-import { FAST, RINK, Rink, type Difficulty, type RinkEvent, type Side } from './sim';
+import { CHAOS_KINDS, FAST, RINK, Rink, type Difficulty, type RinkEvent, type Side } from './sim';
 
 const TEXT = {
   th: {
@@ -55,7 +55,7 @@ export function AirHockey({ ctx, life }: GameAppProps) {
   const running = life.phase === 'running';
   const target = Number(ctx.settings.goals ?? '5');
   const difficulty = (ctx.settings.difficulty ?? 'normal') as Difficulty;
-  const chaosOn = (ctx.settings.chaos ?? 'on') === 'on';
+  const chaosKinds = CHAOS_KINDS.filter((k) => ctx.modifiers.includes(k));
 
   const p0 = ctx.players[0]!;
   const p1 = solo ? null : (ctx.players[1] ?? null);
@@ -105,7 +105,7 @@ export function AirHockey({ ctx, life }: GameAppProps) {
   useEffect(() => {
     if (!running) return;
     if (!rink.current) {
-      rink.current = new Rink(ctx.rng, solo ? 1 : null, difficulty, chaosOn);
+      rink.current = new Rink(ctx.rng, solo ? 1 : null, difficulty, chaosKinds);
       view.current = new RinkView(colors);
     }
     return ctx.onFrame((dt) => {

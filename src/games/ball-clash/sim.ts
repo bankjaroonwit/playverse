@@ -57,6 +57,7 @@ export type HitSrc =
   | 'shock'
   | 'slam'
   | 'blast'
+  | 'hazard'
   | 'self';
 
 export type GachaRoll = 'dash' | 'heal' | 'freeze' | 'bolt' | 'blast';
@@ -143,6 +144,8 @@ export interface Fighter {
   jumpUntil: number;
   jumpX: number;
   jumpY: number;
+  /** Arena mushroom: runs faster until then. */
+  hasteUntil: number;
 }
 
 /** Sprout's trees: round obstacles every ball bounces off. */
@@ -255,6 +258,11 @@ export type BattleEvent =
   | { kind: 'stomp'; x: number; y: number; side: 0 | 1; hit: boolean }
   | { kind: 'dodge'; x: number; y: number; side: 0 | 1 }
   | { kind: 'sudden' }
+  | { kind: 'hazard'; hazard: HazardKind; x: number; y: number }
+  | { kind: 'hazard-end'; hazard: HazardKind }
+  | { kind: 'strike-call'; x: number; y: number }
+  | { kind: 'strike'; x: number; y: number; hit: boolean }
+  | { kind: 'boon'; x: number; y: number; side: 0 | 1; boon: Boon }
   | { kind: 'ko'; side: 0 | 1; x: number; y: number };
 
 const ABILITY_CD: Partial<Record<BallId, number>> = {
@@ -379,6 +387,7 @@ function makeFighter(id: BallId, side: 0 | 1, rng: SeededRng): Fighter {
     jumpUntil: 0,
     jumpX: 0,
     jumpY: 0,
+    hasteUntil: 0,
   };
 }
 
@@ -408,6 +417,39 @@ export function bladeSegments(f: Fighter): { x1: number; y1: number; x2: number;
   });
 }
 
+/**
+ * Arena troublemakers (the game's "ตัวป่วน" modifiers). The ones picked before the game
+ * take turns: one at a time for HAZARD_S seconds, with a short gap, and none once the
+ * arena heats up (that is chaos enough).
+ */
+export type HazardKind = 'vortex' | 'lightning' | 'ice' | 'mushroom';
+export const HAZARD_KINDS: readonly HazardKind[] = ['vortex', 'lightning', 'ice', 'mushroom'];
+export const HAZARD_S = 5;
+const HAZARD_FIRST_S = 6;
+/** Vortex: how far it pulls, and how hard at its heart. */
+export const VORTEX_R = 46;
+const VORTEX_PULL = 110;
+/** Lightning: strike size, warning time, and the gap between strikes. */
+export const STRIKE_R = 13;
+export const STRIKE_WARN = 1.1;
+const STRIKE_EVERY = 1.5;
+const STRIKE_RAW = 7;
+/** Ice: how quickly a ball eases back to its cruising speed (normally 1.4). */
+const ICE_GRIP = 0.12;
+/** Mushroom: what touching it gives. */
+export type Boon = 'heal' | 'haste' | 'shield';
+const BOONS: readonly Boon[] = ['heal', 'haste', 'shield'];
+export const MUSHROOM_R = 4;
+
+export interface Strike {
+  x: number;
+  y: number;
+  /** When it lands. */
+  at: number;
+  /** When it was called. */
+  from: number;
+}
+
 export class Battle {
   readonly f: [Fighter, Fighter];
   shots: Projectile[] = [];
@@ -430,11 +472,22 @@ export class Battle {
   private acc = 0;
   private suddenAnnounced = false;
   private events: BattleEvent[] = [];
+  /** The arena troublemaker that is on now, if any. */
+  hazard: { kind: HazardKind; x: number; y: number; from: number; until: number } | null = null;
+  strikes: Strike[] = [];
+  /** Mushroom: where it sits, while nobody has eaten it. */
+  mushroom: { x: number; y: number } | null = null;
+  private nextHazardAt = HAZARD_FIRST_S;
+  private lastHazard: HazardKind | null = null;
+  private nextStrikeAt = 0;
+  private strikeTarget: 0 | 1 = 0;
 
   constructor(
     a: BallId,
     b: BallId,
     private readonly rng: SeededRng,
+    /** Arena troublemakers picked for this game (none by default). */
+    readonly hazards: readonly HazardKind[] = [],
   ) {
     this.f = [makeFighter(a, 0, rng), makeFighter(b, 1, rng)];
   }
@@ -542,6 +595,8 @@ export class Battle {
     this.collide(a, b);
     for (const me of this.f) this.blades(me, this.foeOf(me), dt);
     this.zones(dt);
+    if (this.hazards.length) this.runHazards();
+    this.landStrikes();
     this.landMeteors();
     this.ringEchoes();
     if ((this.logTick += dt) >= 0.5) {
@@ -1109,14 +1164,16 @@ export class Battle {
         (this.t < me.spinUntil ? 1.7 : 1) *
         (1 + 0.05 * me.bounces) *
         (me.def.id === 'shark' && this.fleeing(me) ? 1.5 : 1) *
-        (me.stance ? 0.75 : 1);
+        (me.stance ? 0.75 : 1) *
+        (this.t < me.hasteUntil ? 1.6 : 1);
       const s = Math.hypot(me.vx, me.vy);
       if (s < 1) {
         const a = this.rng.range(0, Math.PI * 2);
         me.vx = Math.cos(a) * target;
         me.vy = Math.sin(a) * target;
       } else {
-        const ns = s + (target - s) * Math.min(1, 1.4 * dt);
+        const grip = this.hazard?.kind === 'ice' ? ICE_GRIP : 1.4;
+        const ns = s + (target - s) * Math.min(1, grip * dt);
         me.vx *= ns / s;
         me.vy *= ns / s;
       }
@@ -1295,6 +1352,94 @@ export class Battle {
     const { nx, ny } = this.dirTo(foe, me);
     this.events.push({ kind: 'blade', x: foe.x + nx * foe.r, y: foe.y + ny * foe.r });
     this.damage(foe, puffed ? 1 : 3.5, me, { src: 'thorns' });
+  }
+
+  /** Start, run and stop the arena troublemakers. */
+  private runHazards() {
+    const h = this.hazard;
+    if (h && this.t >= h.until) {
+      this.events.push({ kind: 'hazard-end', hazard: h.kind });
+      this.hazard = null;
+      this.mushroom = null;
+      this.nextHazardAt = this.t + this.rng.range(4, 7);
+    }
+    if (!this.hazard && this.t >= this.nextHazardAt && this.t < SUDDEN_S - 2) {
+      const others = this.hazards.filter((k) => k !== this.lastHazard);
+      const pool = others.length ? others : this.hazards;
+      const kind = pool[Math.floor(this.rng.range(0, pool.length))] ?? pool[0]!;
+      this.lastHazard = kind;
+      // Somewhere in the middle, away from both balls (so a mushroom is a race, not a gift).
+      let x = ARENA.W / 2;
+      let y = ARENA.H / 2;
+      for (let i = 0; i < 12; i++) {
+        x = this.rng.range(26, ARENA.W - 26);
+        y = this.rng.range(40, ARENA.H - 40);
+        if (this.f.every((f) => Math.hypot(f.x - x, f.y - y) > f.r + 30)) break;
+      }
+      this.hazard = { kind, x, y, from: this.t, until: this.t + HAZARD_S };
+      if (kind === 'mushroom') this.mushroom = { x, y };
+      this.nextStrikeAt = this.t + 0.3;
+      this.strikeTarget = this.rng.chance(0.5) ? 0 : 1;
+      this.events.push({ kind: 'hazard', hazard: kind, x, y });
+    }
+    const now = this.hazard;
+    if (!now) return;
+    const free = (f: Fighter) => this.t >= f.jumpUntil && this.t >= f.phaseUntil;
+    if (now.kind === 'vortex') {
+      // Pull in and swirl around, stronger near the middle.
+      const k = Math.min(1, (this.t - now.from) / 0.6) * Math.min(1, (now.until - this.t) / 0.4);
+      for (const f of this.f) {
+        if (!free(f)) continue;
+        const dx = now.x - f.x;
+        const dy = now.y - f.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (d > VORTEX_R) continue;
+        const pull = VORTEX_PULL * (1 - d / VORTEX_R) * k * STEP;
+        f.vx += (dx / d) * pull - (dy / d) * pull * 0.5;
+        f.vy += (dy / d) * pull + (dx / d) * pull * 0.5;
+      }
+    } else if (now.kind === 'lightning' && this.t >= this.nextStrikeAt && now.until - this.t > STRIKE_WARN) {
+      // Aim at where a ball is heading, taking turns between the two.
+      const f = this.f[this.strikeTarget];
+      this.strikeTarget = this.strikeTarget === 0 ? 1 : 0;
+      const x = Math.max(8, Math.min(ARENA.W - 8, f.x + f.vx * 0.55 + this.rng.range(-5, 5)));
+      const y = Math.max(8, Math.min(ARENA.H - 8, f.y + f.vy * 0.55 + this.rng.range(-5, 5)));
+      this.strikes.push({ x, y, from: this.t, at: this.t + STRIKE_WARN });
+      this.events.push({ kind: 'strike-call', x, y });
+      this.nextStrikeAt = this.t + STRIKE_EVERY;
+    } else if (now.kind === 'mushroom' && this.mushroom) {
+      const m = this.mushroom;
+      const eater = this.f.find((f) => free(f) && Math.hypot(f.x - m.x, f.y - m.y) < f.r + MUSHROOM_R);
+      if (eater) {
+        const boon = BOONS[Math.floor(this.rng.range(0, BOONS.length))] ?? 'heal';
+        if (boon === 'heal') this.heal(eater, 15);
+        if (boon === 'haste') eater.hasteUntil = this.t + 3;
+        if (boon === 'shield') eater.invulnUntil = Math.max(eater.invulnUntil, this.t + 2.5);
+        this.events.push({ kind: 'boon', x: m.x, y: m.y, side: eater.side, boon });
+        this.mushroom = null;
+        now.until = Math.min(now.until, this.t + 0.3);
+      }
+    }
+  }
+
+  /** Lightning lands where it warned: whoever is still inside gets zapped and knocked away. */
+  private landStrikes() {
+    for (const s of this.strikes) {
+      if (this.t < s.at) continue;
+      s.at = Infinity;
+      let hit = false;
+      for (const f of this.f) {
+        const d = Math.hypot(f.x - s.x, f.y - s.y);
+        if (d > STRIKE_R + f.r * 0.5 || this.t < f.jumpUntil || this.t < f.barrierUntil) continue;
+        hit = this.damage(f, STRIKE_RAW, null, { big: true, src: 'hazard' }) > 0 || hit;
+        f.stunUntil = Math.max(f.stunUntil, this.t + 0.35);
+        const k = d || 1;
+        f.vx += ((f.x - s.x) / k) * 70;
+        f.vy += ((f.y - s.y) / k) * 70;
+      }
+      this.events.push({ kind: 'strike', x: s.x, y: s.y, hit });
+    }
+    this.strikes = this.strikes.filter((s) => s.at !== Infinity);
   }
 
   private landMeteors() {

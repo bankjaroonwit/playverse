@@ -20,6 +20,40 @@ export const ballClash: GameManifest = {
   engine: 'dom',
   assets: { locales: ['th', 'en'] },
   hudScores: false,
+  modifiers: [
+    {
+      id: 'vortex',
+      name: { th: 'หลุมดำกลางสนาม', en: 'Vortex' },
+      description: {
+        th: 'หลุมดำโผล่มาดูดลูกบอลทั้งสองลูกให้หมุนวนเข้าหา',
+        en: 'A vortex opens and drags both balls into a spin.',
+      },
+    },
+    {
+      id: 'lightning',
+      name: { th: 'พายุฟ้าผ่า', en: 'Lightning storm' },
+      description: {
+        th: 'วงเตือนสีเหลืองขึ้นก่อน แล้วฟ้าผ่าลงใส่ใครที่ยังอยู่ในวง',
+        en: 'Yellow rings warn where lightning strikes next. Get out in time!',
+      },
+    },
+    {
+      id: 'ice',
+      name: { th: 'พื้นน้ำแข็ง', en: 'Ice rink' },
+      description: {
+        th: 'สนามกลายเป็นน้ำแข็ง ลูกที่โดนชนไถลไปไกลไม่ยอมช้าลง',
+        en: 'The floor freezes: knocked balls skid and keep their speed.',
+      },
+    },
+    {
+      id: 'mushroom',
+      name: { th: 'เห็ดวิเศษ', en: 'Magic mushroom' },
+      description: {
+        th: 'เห็ดโผล่กลางสนาม ลูกไหนกลิ้งไปเก็บได้ก่อนได้ฟื้นเลือด วิ่งเร็ว หรืออมตะชั่วครู่',
+        en: 'A mushroom pops up: first ball there gets healed, sped up or made invincible.',
+      },
+    },
+  ],
   sessionLengthSec: [60, 600],
   load: () => import('./index'),
 };

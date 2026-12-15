@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { resultFromScores } from '@/core/score';
 import type { GameAppProps } from '../_shared/react';
 import { DISPLAY, SOFT, Title, center } from '../_shared/ui';
-import { COURSES, HOLES } from './holes';
+import { HOLES, pickCourse } from './holes';
 import { CHAOS_COLOR, GolfView, toField } from './render';
 import { CHAOS_KINDS, Course, scoreName, type ChaosKind, type GolfEvent } from './sim';
 
@@ -17,6 +17,7 @@ const TEXT = {
     timeUp: 'หมดเวลา!',
     pickUp: 'เก็บลูก',
     wins: (name: string) => `${name} ชนะ!`,
+    tie: 'เสมอกัน!',
     strokes: (n: number) => `${n} ไม้`,
     names: { ace: 'โฮลอินวัน!!', eagle: 'อีเกิล!', birdie: 'เบอร์ดี้!', par: 'พาร์', bogey: 'โบกี้' },
     chaos: {
@@ -42,6 +43,7 @@ const TEXT = {
     timeUp: 'Time up!',
     pickUp: 'Picked up',
     wins: (name: string) => `${name} wins!`,
+    tie: 'It’s a tie!',
     strokes: (n: number) => `${n} strokes`,
     names: { ace: 'HOLE IN ONE!!', eagle: 'Eagle!', birdie: 'Birdie!', par: 'Par', bogey: 'Bogey' },
     chaos: {
@@ -83,8 +85,9 @@ export function MiniGolf({ ctx, life }: GameAppProps) {
   const t = TEXT[ctx.locale];
   const started = life.phase !== 'ready';
   const running = life.phase === 'running';
-  const holes = COURSES[ctx.settings.holes ?? '6'] ?? COURSES['6']!;
-  const chaosOn = (ctx.settings.chaos ?? 'on') === 'on';
+  // Which holes this game plays: picked once, from the seeded rng (same course for a daily challenge).
+  const [holes] = useState(() => pickCourse(ctx.rng, ctx.settings.holes ?? '6'));
+  const chaosKinds = CHAOS_KINDS.filter((k) => ctx.modifiers.includes(k));
   const players = ctx.players;
   const ids = players.map((p) => p.id);
   const colorOf = new Map(players.map((p) => [p.id, p.color.hex]));
@@ -115,6 +118,7 @@ export function MiniGolf({ ctx, life }: GameAppProps) {
   const [holeScores, setHoleScores] = useState<Record<string, number>>({});
   const [turnBanner, setTurnBanner] = useState(0);
   const [winner, setWinner] = useState<string | null>(null);
+  const [tied, setTied] = useState(false);
 
   const go = (p: Phase) => {
     phaseRef.current = p;
@@ -147,9 +151,9 @@ export function MiniGolf({ ctx, life }: GameAppProps) {
     clock.current = 0;
     // Maybe a troublemaker takes over this stroke.
     let kind: ChaosKind | null = null;
-    if (chaosOn && ctx.rng.chance(0.4)) {
-      const pool = CHAOS_KINDS.filter((k) => k !== lastChaos.current);
-      kind = ctx.rng.pick(pool);
+    if (chaosKinds.length && ctx.rng.chance(0.4)) {
+      const others = chaosKinds.filter((k) => k !== lastChaos.current);
+      kind = ctx.rng.pick(others.length ? others : chaosKinds);
       lastChaos.current = kind;
     }
     c.setChaos(kind);
@@ -173,6 +177,8 @@ export function MiniGolf({ ctx, life }: GameAppProps) {
     if (!b.holed && b.strokes >= maxStrokes(c.hole.par)) {
       view.current?.word(b.x, b.y - 8, t.pickUp, '#e5e7eb', 7, 1);
       ctx.audio.play('miss');
+      // Off the course, so it no longer blocks everyone else.
+      c.pickUp(id);
     }
     if (ids.every((p) => done(c, p))) return endHole();
     // Next player who still has a ball out.
@@ -208,6 +214,7 @@ export function MiniGolf({ ctx, life }: GameAppProps) {
     const tot = totalsRef.current;
     const win = [...ids].sort((a, b) => tot[a]! - tot[b]!)[0]!;
     setWinner(win);
+    setTied(ids.length > 1 && ids.filter((id) => tot[id] === tot[win]).length > 1);
     view.current?.rain(colorOf.get(win) ?? '#ffc93c');
     ctx.audio.play('win');
     ctx.haptics.vibrate('success');
@@ -379,7 +386,11 @@ export function MiniGolf({ ctx, life }: GameAppProps) {
   } as const;
 
   return (
-    <div style={{ position: 'absolute', inset: 0, background: '#0b3d24', overflow: 'hidden' }}>
+    // Its cards and banners tell what happened, so they animate under reduced motion too.
+    <div
+      data-full-motion
+      style={{ position: 'absolute', inset: 0, background: '#0b3d24', overflow: 'hidden' }}
+    >
       <style>{CSS}</style>
       <canvas
         ref={canvasRef}
@@ -521,7 +532,7 @@ export function MiniGolf({ ctx, life }: GameAppProps) {
           }}
         >
           <div style={{ fontSize: 30 }}>
-            🏆 {ids.length > 1 ? t.wins(nameOf(winner)) : t.strokes(totals[winner]!)}
+            🏆 {tied ? t.tie : ids.length > 1 ? t.wins(nameOf(winner)) : t.strokes(totals[winner]!)}
           </div>
         </div>
       )}

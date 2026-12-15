@@ -24,6 +24,8 @@ export const SPINNER_LEN = 11;
 const SPINNER_SPEED = 2.2;
 export const PORTAL_R = 4.5;
 const STOP = 2.5;
+/** This long after a shot, the pads switch off and balls slow down harder. */
+const LONG_ROLL_S = 10;
 
 /** Troublemakers: one may take over a single stroke. */
 export type ChaosKind = 'spinner' | 'wind' | 'ice' | 'bigCup' | 'tinyCup' | 'portals';
@@ -47,6 +49,8 @@ export interface Ball {
   /** Course time it went into the water, while it waits to come back. */
   drownedAt: number | null;
   warpReadyAt: number;
+  /** Set when another ball knocked it off its spot: the water then sends it back there, free. */
+  knocked: boolean;
 }
 
 export type GolfEvent =
@@ -88,6 +92,8 @@ export class Course {
   private events: GolfEvent[] = [];
   private lastWallAt = new Map<string, number>();
   private lastBoostAt = -1;
+  /** Course time of the latest shot. */
+  private shotAt = 0;
 
   constructor(
     readonly holeIndex: number,
@@ -115,6 +121,7 @@ export class Course {
       fromY: h.tee[1],
       drownedAt: null,
       warpReadyAt: 0,
+      knocked: false,
     }));
   }
 
@@ -162,16 +169,49 @@ export class Course {
     const b = this.ball(id);
     if (b.placed) return;
     b.placed = true;
-    const [tx, ty] = this.hole.tee;
-    for (const dx of [0, 7, -7, 14, -14, 21, -21]) {
-      if (this.free(tx + dx, ty, b) && this.insideish(tx + dx, ty)) {
-        b.x = tx + dx;
-        b.y = ty;
-        break;
-      }
+    const [x, y] = this.nearestSpot(this.hole.tee[0], this.hole.tee[1], b);
+    b.x = x;
+    b.y = y;
+    b.fromX = x;
+    b.fromY = y;
+  }
+
+  /** Take a ball off the course (picked up after too many strokes): it no longer gets in the way. */
+  pickUp(id: string) {
+    const b = this.ball(id);
+    b.placed = false;
+    b.vx = 0;
+    b.vy = 0;
+    b.drownedAt = null;
+  }
+
+  /**
+   * The closest good resting spot to (x, y): on the course, off the walls, out of the water
+   * and the cup, and not on another ball. Searches outward in rings.
+   */
+  private nearestSpot(x: number, y: number, self: Ball): [number, number] {
+    for (let r = 0; r <= 45; r += 3) {
+      const n = r === 0 ? 1 : Math.ceil((2 * Math.PI * r) / 3);
+      const ring = Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2;
+        return [x + Math.cos(a) * r, y + Math.sin(a) * r] as const;
+      });
+      // Sideways first (lined up on the tee), then further round the ring.
+      ring.sort((p, q) => Math.abs(p[1] - y) - Math.abs(q[1] - y));
+      for (const [px, py] of ring) if (this.goodSpot(px, py, self)) return [px, py];
     }
-    b.fromX = b.x;
-    b.fromY = b.y;
+    return [x, y];
+  }
+
+  private goodSpot(x: number, y: number, self: Ball) {
+    const h = this.hole;
+    return (
+      this.onCourse(x, y) &&
+      this.insideish(x, y) &&
+      this.free(x, y, self) &&
+      !h.water?.some((r) => inRect(r, x, y)) &&
+      Math.hypot(x - h.cup[0], y - h.cup[1]) > CUP_R + BALL_R * 2
+    );
   }
 
   private free(x: number, y: number, self: Ball) {
@@ -195,7 +235,9 @@ export class Course {
     b.fromY = b.y;
     b.vx = px * k;
     b.vy = py * k;
+    b.knocked = false;
     b.strokes++;
+    this.shotAt = this.t;
     this.events.push({ kind: 'shot', id, x: b.x, y: b.y, power: len });
   }
 
@@ -232,8 +274,17 @@ export class Course {
         continue;
       }
       let sp = Math.hypot(b.vx, b.vy);
-      const boost = h.boosts?.find((r) => inRect(r, b.x, b.y));
-      if (sp === 0 && !boost) continue;
+      // Long after the shot (ice plus a speed pad, or balls knocking each other, can go on
+      // for ever) the pads switch off and everything slows down hard, so every turn ends.
+      const tired = Math.max(0, this.t - this.shotAt - LONG_ROLL_S);
+      const boost = tired > 0 ? undefined : h.boosts?.find((r) => inRect(r, b.x, b.y));
+      if (sp === 0 && !boost) {
+        // A resting ball nudged onto the cup (or under a cup that just grew) drops in;
+        // one nudged into the water sinks.
+        this.cup(b);
+        if (!b.holed) this.hazards(b);
+        continue;
+      }
       // Pads, wind, then rolling friction (sand slows a lot, ice hardly at all).
       if (boost) {
         b.vx += boost.dx * BOOST * dt;
@@ -248,7 +299,7 @@ export class Course {
         b.vy += this.wind.y * dt;
       }
       const sand = h.sand?.some((r) => inRect(r, b.x, b.y));
-      const grip = this.chaos === 'ice' ? ICE : sand ? SAND : 1;
+      const grip = (this.chaos === 'ice' ? ICE : sand ? SAND : 1) * (1 + tired * 2);
       sp = Math.hypot(b.vx, b.vy);
       const slowed = Math.max(0, sp * Math.exp(-DRAG * grip * dt) - ROLL * grip * dt);
       if (sp > 0) {
@@ -393,7 +444,8 @@ export class Course {
       b.drownedAt = this.t;
       b.vx = 0;
       b.vy = 0;
-      b.strokes++;
+      // Your own shot into the water costs a stroke; being knocked in by someone else does not.
+      if (!b.knocked) b.strokes++;
       this.events.push({ kind: 'splash', id: b.id, x: b.x, y: b.y });
       return;
     }
@@ -413,17 +465,14 @@ export class Course {
 
   private respawn(b: Ball) {
     b.drownedAt = null;
-    b.x = b.fromX;
-    b.y = b.fromY;
     b.vx = 0;
     b.vy = 0;
-    // Somebody parked on the spot: shuffle sideways.
-    for (const dx of [0, 6, -6, 12, -12]) {
-      if (this.free(b.x + dx, b.y, b) && this.insideish(b.x + dx, b.y)) {
-        b.x += dx;
-        break;
-      }
-    }
+    // Back where it came from, or the nearest dry free spot if somebody parked there.
+    const [x, y] = this.nearestSpot(b.fromX, b.fromY, b);
+    b.x = x;
+    b.y = y;
+    b.fromX = x;
+    b.fromY = y;
     this.events.push({ kind: 'respawn', id: b.id, x: b.x, y: b.y });
   }
 
@@ -442,6 +491,13 @@ export class Course {
     b.y += ny * push;
     const vn = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
     if (vn >= 0) return;
+    // A ball sitting still gets knocked: remember where it sat (for the water rule).
+    for (const o of [a, b])
+      if (o.vx === 0 && o.vy === 0) {
+        o.fromX = o.x;
+        o.fromY = o.y;
+        o.knocked = true;
+      }
     const j = -vn * 0.95;
     a.vx -= j * nx;
     a.vy -= j * ny;

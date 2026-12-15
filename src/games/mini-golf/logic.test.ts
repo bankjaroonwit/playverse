@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createRng } from '@/core/services';
-import { HOLES } from './holes';
-import { BALL_R, CHAOS_KINDS, Course, FIELD, inRect, scoreName, type GolfEvent } from './sim';
+import { COURSE_LENGTHS, HOLES, pickCourse } from './holes';
+import { BALL_R, CHAOS_KINDS, Course, FIELD, SPINNER_LEN, inRect, scoreName, type GolfEvent } from './sim';
 
 /** Roll until everything stops (or give up). */
 function settle(c: Course, max = 20) {
@@ -27,7 +27,55 @@ function tryShot(hole: number, x: number, y: number, a: number, p: number) {
 }
 
 describe('mini golf course', () => {
-  it('every hole can be played out by a greedy golfer', () => {
+  it('every hole is laid out cleanly: tee, cup and troublemaker spots on open turf', () => {
+    const near = (p: readonly [number, number], q: readonly [number, number], d: number) =>
+      Math.hypot(p[0] - q[0], p[1] - q[1]) < d;
+    for (const [i, hole] of HOLES.entries()) {
+      const c = new Course(i, ['a'], createRng(1));
+      const at = `hole ${i + 1}`;
+      for (const [name, p] of [
+        ['tee', hole.tee],
+        ['cup', hole.cup],
+        ['spinner', hole.spots[0]],
+        ['portal A', hole.spots[1]],
+        ['portal B', hole.spots[2]],
+      ] as const) {
+        expect(c.onCourse(p[0], p[1]), `${at} ${name} off the course`).toBe(true);
+        expect(clearOfWalls(c, p[0], p[1]), `${at} ${name} on a wall`).toBe(true);
+        expect(hole.water?.some((r) => inRect(r, p[0], p[1])) ?? false, `${at} ${name} in water`).toBe(false);
+        expect(hole.boosts?.some((r) => inRect(r, p[0], p[1])) ?? false, `${at} ${name} on a pad`).toBe(
+          false,
+        );
+        for (const bp of hole.bumpers ?? [])
+          expect(near(p, [bp.x, bp.y], bp.r + 4), `${at} ${name} on a bumper`).toBe(false);
+        if (hole.windmill && name !== 'cup')
+          expect(
+            near(p, [hole.windmill.x, hole.windmill.y], hole.windmill.len + 3),
+            `${at} ${name} under the windmill`,
+          ).toBe(false);
+      }
+      // The spinner never sweeps over the tee or the cup.
+      expect(near(hole.spots[0], hole.tee, SPINNER_LEN + 4), `${at} spinner on the tee`).toBe(false);
+      expect(near(hole.spots[0], hole.cup, SPINNER_LEN + 5), `${at} spinner on the cup`).toBe(false);
+      // Up to six balls fit on the tee, all on the course.
+      const six = new Course(i, ['a', 'b', 'c', 'd', 'e', 'f'], createRng(1));
+      for (const id of 'abcdef') six.place(id);
+      for (const b of six.balls) expect(six.onCourse(b.x, b.y), `${at} tee spot off the course`).toBe(true);
+    }
+  });
+
+  it('a course picks the asked number of different holes, the same for the same seed', () => {
+    for (const n of COURSE_LENGTHS) {
+      const a = pickCourse(createRng(5), n);
+      expect(a).toHaveLength(Number(n));
+      expect(new Set(a).size).toBe(a.length);
+      expect(pickCourse(createRng(5), n)).toEqual(a);
+    }
+    expect(pickCourse(createRng(1), '18')).toHaveLength(HOLES.length);
+    expect(pickCourse(createRng(1), '6')).not.toEqual(pickCourse(createRng(2), '6'));
+  });
+
+  it('every hole can be played out by a greedy golfer', { timeout: 60_000 }, () => {
     for (let h = 0; h < HOLES.length; h++) {
       const c = new Course(h, ['a'], createRng(1));
       c.place('a');
@@ -155,3 +203,12 @@ describe('mini golf course', () => {
     expect(scoreName(6, 3)).toBe('over');
   });
 });
+
+function clearOfWalls(c: Course, x: number, y: number) {
+  return c.segs.every((s) => {
+    const ex = s.bx - s.ax;
+    const ey = s.by - s.ay;
+    const t = Math.max(0, Math.min(1, ((x - s.ax) * ex + (y - s.ay) * ey) / (ex * ex + ey * ey || 1)));
+    return Math.hypot(x - (s.ax + ex * t), y - (s.ay + ey * t)) > BALL_R + 1.5;
+  });
+}

@@ -31,6 +31,37 @@ export const minesweeper: GameManifest = {
       default: 'small',
     },
   ],
+  modifiers: [
+    {
+      id: 'moreMines',
+      name: { th: 'ระเบิดเพิ่ม', en: 'More mines' },
+      description: { th: 'ระเบิดมากขึ้นอีก 40%', en: '40% more mines on the board.' },
+    },
+    {
+      id: 'fog',
+      name: { th: 'หมอกลง', en: 'Fog' },
+      description: {
+        th: 'ตัวเลขที่เปิดแล้วจะโดนหมอกบังหลัง 4 วินาที แตะช่องนั้นเพื่อเป่าหมอกออก',
+        en: 'Numbers fade into fog after 4 s. Tap one to blow the fog away.',
+      },
+    },
+    {
+      id: 'itchy',
+      name: { th: 'มือลั่น', en: 'Itchy finger' },
+      description: {
+        th: 'คิดนานเกิน 8 วินาที นิ้วลั่นเปิดช่องสุ่มให้เอง',
+        en: 'Think longer than 8 s and a random cell opens by itself.',
+      },
+    },
+    {
+      id: 'lucky',
+      name: { th: 'ใบโคลเวอร์', en: 'Lucky clover' },
+      description: {
+        th: 'เปิดช่องได้บางครั้งจะเจอระเบิดให้ 1 ลูก ปักธงให้ฟรี',
+        en: 'Sometimes a move finds a mine for you and flags it.',
+      },
+    },
+  ],
   sessionLengthSec: [60, 600],
   load: () => import('./index'),
 };

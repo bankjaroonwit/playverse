@@ -9,6 +9,8 @@ import {
   chord,
   emptyBoard,
   flagsPlaced,
+  hiddenMine,
+  randomClosed,
   reveal,
   safeLeft,
   showMines,
@@ -29,6 +31,12 @@ const RIPPLE_MS = 38;
 const GAP = 2;
 const PAD = 6;
 const CHAIN_MS = 90;
+/** Fog troublemaker: an opened number hides this long after it was last seen. */
+const FOG_MS = 4000;
+/** Itchy-finger troublemaker: think longer than this and a random cell opens. */
+const ITCHY_MS = 8000;
+/** Lucky-clover troublemaker: chance a move finds a mine for you. */
+const LUCKY_CHANCE = 0.2;
 
 const CSS = `
 @keyframes ms-open { 0% { transform: scale(.35) rotateX(85deg); filter: brightness(1.8) } 60% { transform: scale(1.1) } 100% { transform: none; filter: none } }
@@ -42,10 +50,14 @@ const CSS = `
 @keyframes ms-float { 0% { transform: translate(-50%, -30%) scale(.6); opacity: 0 } 20% { transform: translate(-50%, -60%) scale(1.15); opacity: 1 } 100% { transform: translate(-50%, -190%) scale(1); opacity: 0 } }
 @keyframes ms-confetti { from { transform: translate(0, -30px) rotate(0deg); opacity: 1 } to { transform: translate(var(--dx), var(--fall)) rotate(var(--r)); opacity: .85 } }
 @keyframes ms-flash { from { opacity: .75 } to { opacity: 0 } }
+@keyframes ms-unfog { 0% { transform: scale(.8); filter: blur(3px) brightness(1.6) } 60% { transform: scale(1.12); filter: none } 100% { transform: none } }
+@keyframes ms-lucky { 0% { transform: scale(.2) rotate(-90deg); filter: brightness(2.2) drop-shadow(0 0 10px #4ade80) } 60% { transform: scale(1.35) rotate(10deg) } 100% { transform: none; filter: none } }
+@keyframes ms-itchy { from { transform: scaleX(1) } to { transform: scaleX(0) } }
+@keyframes ms-itchy-warn { 0%, 100% { background: #ffd23f } 50% { background: #ff4d6d } }
 @keyframes ms-glow { 0%, 100% { box-shadow: 0 4px 0 #231942 } 50% { box-shadow: 0 4px 0 #231942, 0 0 34px 8px #ffd23faa } }
 `;
 
-type Fx = { name: 'open' | 'flag' | 'mine' | 'shine'; delay: number };
+type Fx = { name: 'open' | 'flag' | 'mine' | 'shine' | 'unfog' | 'lucky'; delay: number };
 type Burst =
   | { id: number; kind: 'boom'; x: number; y: number }
   | { id: number; kind: 'float'; x: number; y: number; text: string; color: string }
@@ -66,8 +78,14 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
   const size = (ctx.settings.size ?? 'small') as Size;
   const started = life.phase !== 'ready';
   const running = life.phase === 'running';
+  const mods = {
+    more: ctx.modifiers.includes('moreMines'),
+    fog: ctx.modifiers.includes('fog'),
+    itchy: ctx.modifiers.includes('itchy'),
+    lucky: ctx.modifiers.includes('lucky'),
+  };
 
-  const [board, setBoard] = useState<Board>(() => emptyBoard(size));
+  const [board, setBoard] = useState<Board>(() => emptyBoard(size, mods.more));
   const [flagMode, setFlagMode] = useState(false);
   const [boom, setBoom] = useState<number | null>(null);
   const [banner, setBanner] = useState('');
@@ -82,6 +100,13 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
   const [fx, setFx] = useState<Record<number, Fx>>({});
   const [bursts, setBursts] = useState<Burst[]>([]);
   const [shake, setShake] = useState(0);
+  // Fog: when each opened cell was last seen; the clock the fog is judged by.
+  const [seenAt, setSeenAt] = useState<Record<number, number>>({});
+  const [now, setNow] = useState(0);
+  // Itchy finger: moves made so far (restarts the countdown bar).
+  const [moves, setMoves] = useState(0);
+  const moveAt = useRef(0);
+  const itchyRef = useRef<() => void>(() => {});
   const burstId = useRef(0);
   const boardRef = useRef(board);
   const totalsRef = useRef(totals);
@@ -118,8 +143,12 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
       acc += dt;
       if (acc < 250 || startedAt.current === null || ended.current) return;
       acc = 0;
-      setSeconds(Math.floor((ctx.timer.now() - startedAt.current) / 1000));
+      const at = ctx.timer.now();
+      setSeconds(Math.floor((at - startedAt.current) / 1000));
+      setNow(at);
+      if (mods.itchy && at - moveAt.current >= ITCHY_MS) itchyRef.current();
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- itchyRef is always current
   }, [running, ctx]);
 
   const say = (text: string, ms = 1300) => {
@@ -153,11 +182,44 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
   /** Ripple newly opened cells out from the tapped one. */
   const rippleOpen = (before: Board, after: Board, from: number) => {
     const cells: Record<number, Fx> = {};
+    const seen: Record<number, number> = {};
+    const at = ctx.timer.now();
     after.cells.forEach((c, i) => {
-      if (c.open && !before.cells[i]!.open && !c.mine)
+      if (c.open && !before.cells[i]!.open && !c.mine) {
         cells[i] = { name: 'open', delay: ringDist(after, from, i) * RIPPLE_MS };
+        seen[i] = at + cells[i].delay;
+      }
     });
     animate(cells);
+    if (mods.fog) setSeenAt((cur) => ({ ...cur, ...seen }));
+  };
+
+  /** Fog: an opened number nobody has looked at for a while. */
+  const fogged = (i: number) => {
+    const c = board.cells[i]!;
+    const seen = seenAt[i];
+    return mods.fog && c.open && !c.mine && c.n > 0 && !over && seen !== undefined && now - seen > FOG_MS;
+  };
+
+  /** Someone made a move: the itchy-finger countdown starts again. */
+  const moved = () => {
+    moveAt.current = ctx.timer.now();
+    setMoves((n) => n + 1);
+  };
+
+  /** Lucky clover: now and then a move turns up a mine and flags it. */
+  const maybeLucky = () => {
+    if (!mods.lucky || !ctx.rng.chance(LUCKY_CHANCE)) return;
+    const b = boardRef.current;
+    const m = hiddenMine(ctx.rng, b);
+    if (m === null) return;
+    commit(toggleFlag(b, m));
+    animate({ [m]: { name: 'lucky', delay: 0 } });
+    const { x, y } = spot(m);
+    burst({ kind: 'float', x, y, text: t.lucky, color: '#4ade80' }, 1200);
+    burst({ kind: 'flash', color: '#4ade80' }, 400);
+    ctx.audio.play('score');
+    ctx.haptics.vibrate('success');
   };
 
   const explode = (at: number) => {
@@ -245,6 +307,7 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
       }
       commit(b);
       if (r.opened) ctx.audio.play('tap');
+      if (r.opened && safeLeft(b) > 0) maybeLucky();
       if (safeLeft(b) === 0) {
         ctx.audio.play('win');
         ctx.haptics.vibrate('success');
@@ -303,7 +366,10 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
       finish({ cleared: 1 }, BIG_END_MS);
       return;
     }
-    if (r.opened) passTurn();
+    if (r.opened) {
+      maybeLucky();
+      passTurn();
+    }
   };
 
   const act = (i: number, flag: boolean) => {
@@ -312,6 +378,8 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
     const cell = b.cells[i]!;
     if (flag) {
       if (cell.open) return;
+      // Thinking out loud with flags counts as a move alone, not when it is someone's turn.
+      if (solo && startedAt.current !== null) moved();
       const flagged = toggleFlag(b, i);
       commit(flagged);
       if (flagged.cells[i]!.flag) animate({ [i]: { name: 'flag', delay: 0 } });
@@ -321,13 +389,43 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
     }
     if (cell.flag) return;
     if (cell.open) {
+      // Fog: a tap blows it off and shows the number again.
+      if (fogged(i)) {
+        setSeenAt((cur) => ({ ...cur, [i]: ctx.timer.now() }));
+        animate({ [i]: { name: 'unfog', delay: 0 } });
+        ctx.audio.play('tap');
+        ctx.haptics.vibrate('light');
+        return;
+      }
       // Solo only: open the rest around a fully flagged number.
-      if (solo) afterMove(chord(b, i), i);
+      if (solo) {
+        const r = chord(b, i);
+        if (r.opened || r.boom !== null) moved();
+        afterMove(r, i);
+      }
       return;
     }
     if (startedAt.current === null) startedAt.current = ctx.timer.now();
+    moved();
     afterMove(reveal(ctx.rng, b, i), i);
   };
+
+  /** Itchy finger: too long without a move, and a random cell opens itself. */
+  const itchyMove = () => {
+    if (!running || ended.current || startedAt.current === null) return;
+    const i = randomClosed(ctx.rng, boardRef.current);
+    if (i === null) return;
+    moved();
+    const { x, y } = spot(i);
+    burst({ kind: 'float', x, y, text: t.itchy, color: '#ff4d6d' }, 1200);
+    animate({ [i]: { name: 'unfog', delay: 0 } });
+    ctx.audio.play('miss');
+    ctx.haptics.vibrate('medium');
+    afterMove(reveal(ctx.rng, boardRef.current, i), i);
+  };
+  useEffect(() => {
+    itchyRef.current = itchyMove;
+  });
 
   const down = (i: number) => {
     press.current?.cancel();
@@ -413,6 +511,31 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
           {flagMode ? t.flagMode : t.digMode}
         </button>
       </div>
+      {mods.itchy && (
+        <div
+          style={{
+            height: 6,
+            marginTop: -4,
+            borderRadius: 999,
+            background: 'rgba(35,25,66,0.12)',
+            overflow: 'hidden',
+            visibility: moves > 0 && !over ? 'visible' : 'hidden',
+          }}
+        >
+          <div
+            key={moves}
+            // A clock, not decoration: it keeps running under reduced motion too.
+            data-full-motion
+            style={{
+              height: '100%',
+              transformOrigin: 'left',
+              animation: `ms-itchy ${ITCHY_MS}ms linear both, ms-itchy-warn .5s linear ${ITCHY_MS - 2500}ms infinite`,
+              animationPlayState: running ? 'running' : 'paused',
+              background: '#ffd23f',
+            }}
+          />
+        </div>
+      )}
 
       <div
         ref={area}
@@ -444,7 +567,9 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
             <button
               key={i}
               type="button"
-              aria-label={c.open ? (c.mine ? 'mine' : String(c.n)) : c.flag ? 'flag' : 'closed'}
+              aria-label={
+                fogged(i) ? 'fog' : c.open ? (c.mine ? 'mine' : String(c.n)) : c.flag ? 'flag' : 'closed'
+              }
               onPointerDown={(e) => {
                 e.preventDefault();
                 down(i);
@@ -457,9 +582,23 @@ export function Minesweeper({ ctx, life }: GameAppProps) {
                 cancelPress();
                 act(i, true);
               }}
-              style={{ ...cellStyle(c, i === boom, cell), ...fxStyle(fx[i]) }}
+              style={{
+                ...cellStyle(c, i === boom, cell),
+                ...(fogged(i) ? FOG_STYLE : {}),
+                ...fxStyle(fx[i]),
+              }}
             >
-              {c.open ? (c.mine ? '💣' : c.n || '') : c.flag ? (over && solo && !c.mine ? '❌' : '🚩') : ''}
+              {fogged(i)
+                ? ''
+                : c.open
+                  ? c.mine
+                    ? '💣'
+                    : c.n || ''
+                  : c.flag
+                    ? over && solo && !c.mine
+                      ? '❌'
+                      : '🚩'
+                    : ''}
             </button>
           ))}
           {bursts.map((b) => (
@@ -546,9 +685,17 @@ function cellSizeFor(fit: { w: number; h: number }, rows: number, cols: number):
   );
 }
 
+/** A fogged-over number: misty and blank until someone taps it. */
+const FOG_STYLE: CSSProperties = {
+  background: 'radial-gradient(circle at 35% 35%, #ffffff 0%, #e5e7eb 55%, #cbd5e1 100%)',
+  boxShadow: 'inset 0 0 6px rgba(100,116,139,0.45)',
+  cursor: 'pointer',
+  transition: 'background 600ms',
+};
+
 function fxStyle(f: Fx | undefined): CSSProperties {
   if (!f) return {};
-  const ms = { open: 300, flag: 520, mine: 520, shine: 700 }[f.name];
+  const ms = { open: 300, flag: 520, mine: 520, shine: 700, unfog: 420, lucky: 700 }[f.name];
   return { animation: `ms-${f.name} ${ms}ms ease-out ${f.delay}ms both` };
 }
 

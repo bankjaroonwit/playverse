@@ -102,7 +102,7 @@ describe('air hockey rink', () => {
   });
 
   it('troublemakers come and go and keep the puck on the rink', () => {
-    const r = new Rink(createRng(5), null, 'normal', true);
+    const r = new Rink(createRng(5), null, 'normal', CHAOS_KINDS);
     const seen = new Set<string>();
     let ends = 0;
     for (let i = 0; i < 60 * 120; i++) {
@@ -125,7 +125,7 @@ describe('air hockey rink', () => {
   });
 
   it('has no troublemakers when they are switched off', () => {
-    const r = new Rink(createRng(5), null, 'normal', false);
+    const r = new Rink(createRng(5), null, 'normal', []);
     for (let i = 0; i < 60 * 60; i++) {
       botAim(r, i);
       r.update(1 / 60);

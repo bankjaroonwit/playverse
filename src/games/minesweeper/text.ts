@@ -13,6 +13,9 @@ export const TEXT = {
     gained: (n: number) => `+${n}`,
     firstSafe: 'แตะครั้งแรกปลอดภัยเสมอ',
     knockedOut: 'ตกรอบ! 💀',
+    itchy: 'มือลั่น! 🫨',
+    lucky: 'เจอระเบิด! 🍀',
+    fogged: 'หมอกลง 🌫️',
   },
   en: {
     soloHowTo:
@@ -30,5 +33,8 @@ export const TEXT = {
     gained: (n: number) => `+${n}`,
     firstSafe: 'The first tap is always safe',
     knockedOut: 'Out! 💀',
+    itchy: 'Itchy finger! 🫨',
+    lucky: 'Mine found! 🍀',
+    fogged: 'Fog 🌫️',
   },
 } as const;
