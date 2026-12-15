@@ -1024,23 +1024,113 @@ const ART: Record<string, ReactNode> = {
   ),
   'ball-clash': (
     <>
-      <rect x="22" y="8" width="116" height="84" rx="10" fill="#1b2350" {...W} />
-      <path d="M30 50 H130" stroke="#ffffff" strokeOpacity=".2" strokeWidth={1.5} strokeDasharray="4 4" />
-      <circle cx="58" cy="62" r="18" fill="#e63946" {...W} />
-      <text x="58" y="68" textAnchor="middle" fontSize="18">
-        🌶️
-      </text>
-      <circle cx="104" cy="36" r="18" fill="#2a9d55" {...W} />
-      <text x="104" y="42" textAnchor="middle" fontSize="18">
-        🐢
-      </text>
-      <path
-        d="M78 44 L84 52 L90 46 L86 56 L94 58 L84 60"
-        fill="#ffd23f"
-        stroke={I}
-        strokeWidth={1.8}
-        strokeLinejoin="round"
+      {/* Arena: night-blue floor, gold rim, centre line */}
+      <rect x="14" y="6" width="132" height="84" rx="12" fill="#1b2350" {...W} />
+      <rect
+        x="19"
+        y="11"
+        width="122"
+        height="74"
+        rx="8"
+        fill="none"
+        stroke={SUN}
+        strokeOpacity=".55"
+        strokeWidth={1.2}
       />
+      <path d="M22 48 H138" stroke="#ffffff" strokeOpacity=".18" strokeWidth={1.2} strokeDasharray="3 3" />
+      <circle cx="80" cy="48" r="9" fill="none" stroke="#ffffff" strokeOpacity=".12" strokeWidth={1.2} />
+      {/* HP bars */}
+      <rect x="22" y="15" width="34" height="5" rx="2.5" fill="#0b1030" stroke={I} strokeWidth={1.2} />
+      <rect x="22" y="15" width="25" height="5" rx="2.5" fill={PINK} />
+      <rect x="104" y="15" width="34" height="5" rx="2.5" fill="#0b1030" stroke={I} strokeWidth={1.2} />
+      <rect x="117" y="15" width="21" height="5" rx="2.5" fill="#22d3ee" />
+      {/* Fire trail behind the pink-side ball, speed lines behind the cyan one */}
+      <path
+        d="M44 74 Q30 84 20 82 Q32 78 34 70 Q26 72 22 66 Q36 68 44 62 Z"
+        fill={ORANGE}
+        {...W}
+        strokeWidth={1.8}
+      />
+      <path d="M44 72 Q34 78 28 77 Q36 74 38 68 Z" fill={SUN} />
+      <path
+        d="M120 26 L138 18 M122 34 L142 30 M116 20 L130 11"
+        stroke="#a5f3fc"
+        strokeWidth={2.2}
+        strokeLinecap="round"
+        strokeOpacity=".8"
+      />
+      {/* Team halos */}
+      <circle cx="56" cy="62" r="20" fill={PINK} fillOpacity=".22" />
+      <circle cx="104" cy="34" r="20" fill="#22d3ee" fillOpacity=".22" />
+      {/* Pink side: a fiery ball, angry */}
+      <circle cx="56" cy="62" r="15" fill="#e5383b" {...W} />
+      <path d="M44 60 Q46 50 56 48" stroke="#ff8a7a" strokeWidth={3} strokeLinecap="round" fill="none" />
+      <ellipse
+        cx="50"
+        cy="54"
+        rx="4"
+        ry="2.4"
+        fill="#ffffff"
+        fillOpacity=".75"
+        transform="rotate(-30 50 54)"
+      />
+      <circle cx="58" cy="61" r="3" fill="#ffffff" stroke={I} strokeWidth={1.3} />
+      <circle cx="66" cy="58" r="3" fill="#ffffff" stroke={I} strokeWidth={1.3} />
+      <circle cx="59" cy="60.5" r="1.4" fill={I} />
+      <circle cx="67" cy="57.5" r="1.4" fill={I} />
+      <path d="M54 56 L61 58 M69 53 L63 56" stroke={I} strokeWidth={1.6} strokeLinecap="round" />
+      <path d="M58 68 Q62 66 66 66" stroke={I} strokeWidth={1.5} strokeLinecap="round" fill="none" />
+      {/* Cyan side: a steel ball with spinning blades */}
+      <path
+        d="M104 34 L126 46 M104 34 L92 12 M104 34 L84 44"
+        stroke="#e2e8f0"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+      />
+      <path
+        d="M104 34 L126 46 M104 34 L92 12 M104 34 L84 44"
+        stroke={I}
+        strokeWidth={1}
+        strokeLinecap="round"
+        strokeOpacity=".5"
+      />
+      <circle cx="104" cy="34" r="15" fill="#3a86ff" {...W} />
+      <ellipse
+        cx="98"
+        cy="26"
+        rx="4"
+        ry="2.4"
+        fill="#ffffff"
+        fillOpacity=".75"
+        transform="rotate(-30 98 26)"
+      />
+      <circle cx="98" cy="36" r="3" fill="#ffffff" stroke={I} strokeWidth={1.3} />
+      <circle cx="106" cy="37" r="3" fill="#ffffff" stroke={I} strokeWidth={1.3} />
+      <circle cx="97" cy="37" r="1.4" fill={I} />
+      <circle cx="105" cy="38" r="1.4" fill={I} />
+      <path d="M94 32 L100 34 M110 33 L104 34.5" stroke={I} strokeWidth={1.6} strokeLinecap="round" />
+      {/* The clash: a big impact star, sparks and a damage number */}
+      <path
+        d="M80 34 L84 43 L94 40 L88 48 L97 53 L87 54 L89 64 L81 57 L73 64 L74 54 L64 52 L72 47 L67 39 L76 42 Z"
+        fill={SUN}
+        {...W}
+        strokeWidth={2}
+      />
+      <path
+        d="M80 41 L82 46 L87 45 L84 49 L88 52 L83 52 L84 57 L80 53 L76 57 L77 52 L72 51 L76 48 L74 44 L78 46 Z"
+        fill="#ffffff"
+      />
+      <path
+        d="M70 30 L66 25 M92 64 L97 70 M62 46 L56 45 M98 50 L104 52"
+        stroke={SUN}
+        strokeWidth={2}
+        strokeLinecap="round"
+      />
+      <circle cx="68" cy="34" r="1.6" fill="#ffffff" />
+      <circle cx="95" cy="60" r="1.4" fill="#ffffff" />
+      <Txt x={124} y={80} size={14} fill="#ffffff">
+        -12
+      </Txt>
     </>
   ),
   // Minesweeper: a grid with numbers, a flag and a mine.
