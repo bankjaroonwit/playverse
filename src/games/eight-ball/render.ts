@@ -22,13 +22,21 @@ export const BALL_COLOR: Record<number, string> = {
 };
 export const colorOf = (id: number) => BALL_COLOR[id > 8 ? id - 8 : id] ?? '#fff';
 
+/**
+ * Fit the table into the canvas. On a wide screen (landscape) the table turns on its side:
+ * the head end (where you break from) on the right, next to the power bar.
+ */
 export function layout(w: number, h: number) {
-  const k = Math.min(w / (TABLE.W + RAIL * 2 + 2), h / (TABLE.H + RAIL * 2 + 2));
-  return { k, ox: (w - TABLE.W * k) / 2, oy: (h - TABLE.H * k) / 2 };
+  const rot = w > h;
+  const tw = rot ? TABLE.H : TABLE.W;
+  const th = rot ? TABLE.W : TABLE.H;
+  const k = Math.min(w / (tw + RAIL * 2 + 2), h / (th + RAIL * 2 + 2));
+  return { k, ox: (w - tw * k) / 2, oy: (h - th * k) / 2, rot };
 }
 
 export function toTable(x: number, y: number, w: number, h: number) {
-  const { k, ox, oy } = layout(w, h);
+  const { k, ox, oy, rot } = layout(w, h);
+  if (rot) return { x: TABLE.W - (y - oy) / k, y: (x - ox) / k };
   return { x: (x - ox) / k, y: (y - oy) / k };
 }
 
@@ -81,6 +89,8 @@ export class TableView {
   private flash = { color: '#fff', alpha: 0 };
   private time = 0;
   private lastClackWord = -1;
+  /** Turn applied to text and ball numbers so they read upright when the table is on its side. */
+  private upright = 0;
   /** The cue thrusting forward after a shot. */
   private strike: { x: number; y: number; angle: number; power: number; life: number } | null = null;
   aim: Aim | null = null;
@@ -240,11 +250,19 @@ export class TableView {
   }
 
   draw(g: G, w: number, h: number, t: Table) {
-    const { k, ox, oy } = layout(w, h);
+    const { k, ox, oy, rot } = layout(w, h);
     g.clearRect(0, 0, w, h);
     g.save();
-    g.translate(ox, oy);
-    g.scale(k, k);
+    if (rot) {
+      // Table x runs up the screen, table y across it.
+      g.translate(ox, oy + TABLE.W * k);
+      g.scale(k, k);
+      g.rotate(-Math.PI / 2);
+    } else {
+      g.translate(ox, oy);
+      g.scale(k, k);
+    }
+    this.upright = rot ? Math.PI / 2 : 0;
     this.drawTable(g, t);
     this.drawGuide(g, t);
     // Shadows, then trails, then balls.
@@ -280,7 +298,14 @@ export class TableView {
           const p = t.pockets[b.pocket]!;
           g.save();
           g.globalAlpha = 1 - f;
-          drawBall(g, b, p.x + (b.x - p.x) * (1 - f), p.y + (b.y - p.y) * (1 - f), BALL_R * (1 - f * 0.6));
+          drawBall(
+            g,
+            b,
+            p.x + (b.x - p.x) * (1 - f),
+            p.y + (b.y - p.y) * (1 - f),
+            BALL_R * (1 - f * 0.6),
+            this.upright,
+          );
           g.restore();
         }
         continue;
@@ -292,7 +317,7 @@ export class TableView {
         g.arc(b.x, b.y, BALL_R + 1.1, 0, Math.PI * 2);
         g.stroke();
       }
-      drawBall(g, b, b.x, b.y, BALL_R);
+      drawBall(g, b, b.x, b.y, BALL_R, this.upright);
     }
     if (this.inHand) {
       const c = t.cue;
@@ -307,7 +332,11 @@ export class TableView {
       g.font = `5px sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.fillText('✋', c.x + BALL_R + 4, c.y - BALL_R - 3);
+      g.save();
+      g.translate(c.x, c.y);
+      g.rotate(this.upright);
+      g.fillText('✋', BALL_R + 4, -BALL_R - 3);
+      g.restore();
     }
     this.drawCue(g, t);
     this.drawEffects(g);
@@ -570,6 +599,7 @@ export class TableView {
       const pop = f < 0.15 ? 0.6 + (f / 0.15) * 0.5 : 1.1 - Math.min(0.1, f);
       g.save();
       g.translate(w.x, w.y);
+      g.rotate(this.upright);
       g.scale(pop, pop);
       g.globalAlpha = Math.min(1, (w.life / w.max) * 2);
       g.font = `800 ${w.size}px Kanit, sans-serif`;
@@ -614,11 +644,12 @@ export function firstContact(t: Table, x: number, y: number, dx: number, dy: num
 }
 
 /** One pool ball: solid or striped, its number spot rolling round as it moves. */
-export function drawBall(g: G, b: Ball, x: number, y: number, r: number) {
+export function drawBall(g: G, b: Ball, x: number, y: number, r: number, upright = 0) {
   const c = colorOf(b.id);
   const stripe = b.id > 8;
   g.save();
   g.translate(x, y);
+  g.rotate(upright);
   g.beginPath();
   g.arc(0, 0, r, 0, Math.PI * 2);
   g.save();

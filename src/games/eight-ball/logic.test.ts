@@ -37,24 +37,28 @@ describe('pool table', () => {
         if (a !== b) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(BALL_R * 2 - 0.01);
   });
 
-  it('a break spreads the rack, everything comes to rest on the cloth or in a pocket', { timeout: 60_000 }, () => {
-    for (let s = 1; s <= 10; s++) {
-      const t = new Table(createRng(s).shuffle(ORDER));
-      t.shoot(-Math.PI / 2 + createRng(s).range(-0.02, 0.02), 1, true);
-      t.settle(30);
-      expect(t.moving).toBe(false);
-      // The pack burst apart: no more than a few balls left near the rack.
-      const near = t.balls.filter((b) => !b.potted && b.id !== 0 && Math.hypot(b.x - 50, b.y - 46) < 16);
-      expect(near.length).toBeLessThanOrEqual(4);
-      for (const b of t.balls) {
-        if (b.potted) continue;
-        expect(b.x).toBeGreaterThanOrEqual(BALL_R - 0.5);
-        expect(b.x).toBeLessThanOrEqual(TABLE.W - BALL_R + 0.5);
-        expect(b.y).toBeGreaterThanOrEqual(BALL_R - 0.5);
-        expect(b.y).toBeLessThanOrEqual(TABLE.H - BALL_R + 0.5);
+  it(
+    'a break spreads the rack, everything comes to rest on the cloth or in a pocket',
+    { timeout: 60_000 },
+    () => {
+      for (let s = 1; s <= 10; s++) {
+        const t = new Table(createRng(s).shuffle(ORDER));
+        t.shoot(-Math.PI / 2 + createRng(s).range(-0.02, 0.02), 1, true);
+        t.settle(30);
+        expect(t.moving).toBe(false);
+        // The pack burst apart: no more than a few balls left near the rack.
+        const near = t.balls.filter((b) => !b.potted && b.id !== 0 && Math.hypot(b.x - 50, b.y - 46) < 16);
+        expect(near.length).toBeLessThanOrEqual(4);
+        for (const b of t.balls) {
+          if (b.potted) continue;
+          expect(b.x).toBeGreaterThanOrEqual(BALL_R - 0.5);
+          expect(b.x).toBeLessThanOrEqual(TABLE.W - BALL_R + 0.5);
+          expect(b.y).toBeGreaterThanOrEqual(BALL_R - 0.5);
+          expect(b.y).toBeLessThanOrEqual(TABLE.H - BALL_R + 0.5);
+        }
       }
-    }
-  });
+    },
+  );
 
   it('a straight shot sends the object ball into the corner pocket', () => {
     const t = setup({ 0: [30, 30], 3: [20, 20] });

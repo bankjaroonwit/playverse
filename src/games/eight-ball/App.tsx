@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { resultFromScores } from '@/core/score';
+import { useGameOrientation } from '../_shared/hooks';
 import type { GameAppProps } from '../_shared/react';
 import { DISPLAY, SOFT, Title, center } from '../_shared/ui';
 import { BALL_COLOR, TableView, toTable } from './render';
@@ -19,7 +20,7 @@ import { BALL_R, Table, isSolid, isStripe, type TableEvent } from './sim';
 
 const TEXT = {
   th: {
-    howTo: 'ลากนิ้วถอยหลังแล้วปล่อยเพื่อแทง ลากไกลยิ่งแรง ลงลูกกลุ่มตัวเองให้หมดแล้วปิดด้วยลูก 8',
+    howTo: 'แตะโต๊ะเพื่อเล็ง ดึงแถบแรงด้านขวาลงแล้วปล่อยเพื่อแทง ลงลูกกลุ่มตัวเองให้หมดแล้วปิดด้วยลูก 8',
     soloGoal: 'สู้กับคอม ใครลงลูก 8 ได้ถูกจังหวะก่อนชนะ',
     duoGoal: 'ผลัดกันแทง ใครลงลูก 8 ได้ถูกจังหวะก่อนชนะ',
     cpu: 'คอม',
@@ -31,9 +32,10 @@ const TEXT = {
     got: (n: string, g: string) => `${n} ได้${g}!`,
     foul: { scratch: 'ฟาวล์! ลูกขาวลงหลุม', miss: 'ฟาวล์! แทงไม่โดนลูก', wrong: 'ฟาวล์! โดนลูกผิดกลุ่มก่อน' },
     inHand: (n: string) => `${n} ได้ลูกขาวในมือ วางตรงไหนก็ได้`,
-    breakHint: 'เบรก! ลากลูกขาวในแดนล่างได้ แล้วลากถอยเพื่อแทง',
-    handHint: 'ลากลูกขาวไปวาง แล้วลากที่อื่นถอยหลังเพื่อแทง',
-    aimHint: 'ลากถอยหลังแล้วปล่อยเพื่อแทง',
+    breakHint: 'เบรก! ลากลูกขาวได้ · แตะโต๊ะเล็ง · ดึงแถบขวาลงแล้วปล่อย',
+    handHint: 'ลากลูกขาวไปวางได้ · แตะโต๊ะเล็ง · ดึงแถบขวาลงแล้วปล่อย',
+    aimHint: 'แตะหรือลากบนโต๊ะเพื่อเล็ง · ดึงแถบขวาลงแล้วปล่อย',
+    power: 'แรง',
     timeUp: 'หมดเวลา! แทงให้อัตโนมัติ',
     respot: 'ลูก 8 ลงตอนเบรก วางกลับที่เดิม',
     wins: (n: string) => `${n} ชนะ!`,
@@ -45,7 +47,8 @@ const TEXT = {
     thinking: 'คอมกำลังเล็ง…',
   },
   en: {
-    howTo: 'Drag back and let go to shoot — the further, the harder. Clear your group, then sink the 8.',
+    howTo:
+      'Tap the table to aim, pull the power bar on the right down and let go to shoot. Clear your group, then sink the 8.',
     soloGoal: 'Play the computer: first to sink the 8 at the right time wins',
     duoGoal: 'Take turns: first to sink the 8 at the right time wins',
     cpu: 'CPU',
@@ -57,9 +60,11 @@ const TEXT = {
     got: (n: string, g: string) => `${n} takes ${g}!`,
     foul: { scratch: 'Foul! Scratch', miss: 'Foul! Missed everything', wrong: 'Foul! Wrong ball first' },
     inHand: (n: string) => `${n} has ball in hand: place it anywhere`,
-    breakHint: 'Break! Drag the cue ball along the bottom, then drag back to shoot',
-    handHint: 'Drag the cue ball into place, then drag elsewhere to shoot',
-    aimHint: 'Drag back and let go to shoot',
+    breakHint:
+      'Break! Drag the cue ball behind the line · tap the table to aim · pull the right bar down and let go',
+    handHint: 'Drag the cue ball into place · tap the table to aim · pull the right bar down and let go',
+    aimHint: 'Tap or drag on the table to aim · pull the right bar down and let go to shoot',
+    power: 'Power',
     timeUp: 'Time up! Auto shot',
     respot: 'The 8 dropped on the break: back on the spot',
     wins: (n: string) => `${n} wins!`,
@@ -72,8 +77,11 @@ const TEXT = {
   },
 } as const;
 
-/** Pulling back this far (table units) is a full-power shot. */
-const PULL = 42;
+/** The power bar on the right: its width, and how much of its height a full pull takes. */
+const BAR_W = 54;
+/** In portrait the bar is slimmer and shorter, beside the bottom half of the table. */
+const BAR_W_PORTRAIT = 42;
+const BAR_PULL = 0.85;
 const END_MS = 3200;
 const CPU_THINK_MS = 900;
 const CPU_AIM_MS = 700;
@@ -89,6 +97,11 @@ type Phase = 'aim' | 'cpu' | 'roll' | 'end';
 export function EightBall({ ctx, life }: GameAppProps) {
   const t = TEXT[ctx.locale];
   const solo = ctx.mode === 'solo';
+  // Landscape: a slimmer top bar, so the table (on its side) gets the height.
+  const land = useGameOrientation(ctx) === 'landscape';
+  const TOP = land ? 44 : 62;
+  const BOTTOM = land ? 22 : 30;
+  const barW = land ? BAR_W : BAR_W_PORTRAIT;
   const started = life.phase !== 'ready';
   const running = life.phase === 'running';
   const level = (ctx.settings.difficulty ?? 'normal') as Level;
@@ -109,7 +122,11 @@ export function EightBall({ ctx, life }: GameAppProps) {
   const shotEvents = useRef<TableEvent[]>([]);
   const groupLeft = useRef(0);
   const clock = useRef(0);
-  const drag = useRef<{ mode: 'aim' | 'place'; x: number; y: number } | null>(null);
+  const drag = useRef<'aim' | 'place' | null>(null);
+  /** Where the cue points (kept between touches), and the power bar being pulled. */
+  const aimAngle = useRef(-Math.PI / 2);
+  const pull = useRef<{ y: number; h: number } | null>(null);
+  const [power, setPower] = useState(0);
   const potted = useRef<[number, number]>([0, 0]);
   /** Shot clocks run out in a row, per side: an idle player gets a short clock next time. */
   const idle = useRef<[number, number]>([0, 0]);
@@ -156,6 +173,15 @@ export function EightBall({ ctx, life }: GameAppProps) {
     } else {
       go('aim');
       setHint(m.breakShot ? t.breakHint : m.inHand ? t.handHint : t.aimHint);
+      // Start pointed at the nearest ball you may hit.
+      const tb = table.current!;
+      const c = tb.cue;
+      const near = targets(m, tb, m.turn)
+        .map((id) => tb.ball(id))
+        .sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0];
+      if (near) aimAngle.current = Math.atan2(near.y - c.y, near.x - c.x);
+      view.current!.aim = { angle: aimAngle.current, power: 0 };
+      setPower(0);
     }
   };
 
@@ -168,6 +194,7 @@ export function EightBall({ ctx, life }: GameAppProps) {
     view.current!.aim = null;
     view.current!.inHand = null;
     view.current!.targets = [];
+    setPower(0);
     go('roll');
   };
 
@@ -184,6 +211,7 @@ export function EightBall({ ctx, life }: GameAppProps) {
       ctx.timer.after((CPU_AIM_MS * i) / steps, () => {
         if (phaseRef.current === 'end') return;
         v.aim = { angle: pl.angle, power: (pl.power * i) / steps };
+        setPower((pl.power * i) / steps);
         if (i === steps) shoot(pl.angle, pl.power);
       });
   };
@@ -300,7 +328,7 @@ export function EightBall({ ctx, life }: GameAppProps) {
       loopRef.current.react(events);
       v.update(dt, tb);
       const p = phaseRef.current;
-      if (p === 'aim' && !drag.current) {
+      if (p === 'aim' && !drag.current && !pull.current) {
         clock.current += dt;
         const side = match.current.turn;
         if (clock.current > (idle.current[side] > 0 ? IDLE_CLOCK_MS : clockMs)) {
@@ -335,53 +363,68 @@ export function EightBall({ ctx, life }: GameAppProps) {
     const rect = e.currentTarget.getBoundingClientRect();
     return toTable(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
   };
+  /** Point the cue from the cue ball towards a spot on the table. */
+  const aimAt = (x: number, y: number) => {
+    const c = table.current!.cue;
+    if (Math.hypot(x - c.x, y - c.y) < 0.5) return;
+    aimAngle.current = Math.atan2(y - c.y, x - c.x);
+    view.current!.aim = { angle: aimAngle.current, power: 0 };
+  };
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (phaseRef.current !== 'aim' || drag.current || !table.current) return;
     const p = point(e);
     const m = match.current;
     const c = table.current.cue;
     const canMove = m.breakShot || m.inHand;
-    drag.current = {
-      mode: canMove && Math.hypot(p.x - c.x, p.y - c.y) < BALL_R + 6 ? 'place' : 'aim',
-      x: p.x,
-      y: p.y,
-    };
+    drag.current = canMove && Math.hypot(p.x - c.x, p.y - c.y) < BALL_R + 6 ? 'place' : 'aim';
+    if (drag.current === 'aim') aimAt(p.x, p.y);
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    const d = drag.current;
     const tb = table.current;
-    const v = view.current;
-    if (!d || !tb || !v) return;
+    if (!drag.current || !tb) return;
     const p = point(e);
-    if (d.mode === 'place') {
+    if (drag.current === 'place') {
       const behind = match.current.breakShot;
       if (tb.canPlace(p.x, p.y, behind)) Object.assign(tb.cue, { x: p.x, y: p.y });
+      view.current!.aim = { angle: aimAngle.current, power: 0 };
       return;
     }
-    const px = d.x - p.x;
-    const py = d.y - p.y;
-    const len = Math.hypot(px, py);
-    v.aim = len < 1 ? null : { angle: Math.atan2(py, px), power: Math.min(1, len / PULL) };
+    aimAt(p.x, p.y);
   };
   const onUp = () => {
-    const d = drag.current;
+    if (drag.current === 'place') ctx.audio.play('tap');
     drag.current = null;
-    const v = view.current;
-    if (!d || !v || phaseRef.current !== 'aim') return;
-    if (d.mode === 'place') {
-      ctx.audio.play('tap');
-      return;
-    }
-    const aim = v.aim;
-    v.aim = null;
-    if (!aim || aim.power < 0.05) return;
-    idle.current[match.current.turn] = 0;
-    shoot(aim.angle, aim.power);
   };
   const onCancel = () => {
     drag.current = null;
-    if (view.current) view.current.aim = null;
+  };
+
+  // The power bar: pull it down, let go to shoot (back up to the top to call it off).
+  const onBarDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (phaseRef.current !== 'aim' || pull.current) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    pull.current = { y: e.clientY, h: r.height * BAR_PULL };
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+  };
+  const onBarMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const pl = pull.current;
+    if (!pl || phaseRef.current !== 'aim') return;
+    const pw = Math.max(0, Math.min(1, (e.clientY - pl.y) / pl.h));
+    setPower(pw);
+    view.current!.aim = { angle: aimAngle.current, power: pw };
+  };
+  const onBarUp = () => {
+    const pl = pull.current;
+    pull.current = null;
+    if (!pl || phaseRef.current !== 'aim') return;
+    const pw = view.current!.aim?.power ?? 0;
+    if (pw < 0.04) {
+      setPower(0);
+      return;
+    }
+    idle.current[match.current.turn] = 0;
+    shoot(aimAngle.current, pw);
   };
 
   if (!started) {
@@ -406,7 +449,10 @@ export function EightBall({ ctx, life }: GameAppProps) {
         style={{
           flex: 1,
           minWidth: 0,
-          padding: '5px 8px',
+          padding: land ? '3px 8px' : '5px 8px',
+          display: land ? 'flex' : 'block',
+          alignItems: 'center',
+          gap: 8,
           borderRadius: 14,
           background: active ? 'rgba(15,23,42,0.92)' : 'rgba(15,23,42,0.55)',
           border: `2px solid ${active ? colors[side] : 'rgba(255,255,255,0.15)'}`,
@@ -423,7 +469,7 @@ export function EightBall({ ctx, life }: GameAppProps) {
             · {g === 'solids' ? t.solids : g === 'stripes' ? t.stripes : t.open}
           </span>
         </div>
-        <div style={{ display: 'flex', gap: 2, marginTop: 3, minHeight: 12 }}>
+        <div style={{ display: 'flex', gap: 2, marginTop: land ? 0 : 3, minHeight: 12, flexShrink: 0 }}>
           {(g ? mine : []).map((id) => (
             <MiniBall key={id} id={id} />
           ))}
@@ -433,7 +479,9 @@ export function EightBall({ ctx, life }: GameAppProps) {
           <div
             style={{
               height: 3,
-              marginTop: 4,
+              marginTop: land ? 0 : 4,
+              flex: land ? 1 : undefined,
+              minWidth: land ? 30 : undefined,
               borderRadius: 2,
               background: 'rgba(255,255,255,0.15)',
               overflow: 'hidden',
@@ -475,13 +523,25 @@ export function EightBall({ ctx, life }: GameAppProps) {
         style={{
           position: 'absolute',
           left: 0,
-          right: 0,
-          top: 62,
-          bottom: 30,
-          width: '100%',
-          height: 'calc(100% - 92px)',
+          top: TOP,
+          width: `calc(100% - ${barW + 14}px)`,
+          height: `calc(100% - ${TOP + BOTTOM}px)`,
           touchAction: 'none',
         }}
+      />
+      <PowerBar
+        box={
+          land
+            ? { top: TOP + 4, bottom: BOTTOM + 4, width: BAR_W }
+            : { bottom: BOTTOM + 40, height: '42%', width: BAR_W_PORTRAIT }
+        }
+        power={power}
+        label={t.power}
+        live={phase === 'aim'}
+        onPointerDown={onBarDown}
+        onPointerMove={onBarMove}
+        onPointerUp={onBarUp}
+        onPointerCancel={onBarUp}
       />
       {banner && (
         <div key={banner.n} style={{ ...bannerStyle, color: banner.color, borderColor: banner.color }}>
@@ -491,10 +551,11 @@ export function EightBall({ ctx, life }: GameAppProps) {
       <div
         style={{
           position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 6,
+          left: 6,
+          right: barW + 16,
+          bottom: 4,
           textAlign: 'center',
+          lineHeight: 1.15,
           color: 'rgba(255,255,255,0.7)',
           fontFamily: DISPLAY,
           fontSize: 13,
@@ -508,6 +569,101 @@ export function EightBall({ ctx, life }: GameAppProps) {
           🏆 {solo && winner === 1 ? t.wins(t.cpu) : t.wins(names[winner])}
         </div>
       )}
+    </div>
+  );
+}
+
+/** The cue power bar on the right: a cue that slides down as you pull. */
+function PowerBar({
+  box,
+  power,
+  label,
+  live,
+  ...handlers
+}: {
+  box: CSSProperties;
+  power: number;
+  label: string;
+  live: boolean;
+  onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => void;
+  onPointerUp: () => void;
+  onPointerCancel: () => void;
+}) {
+  const hot = power > 0.75 ? '#f87171' : power > 0.4 ? '#fbbf24' : '#4ade80';
+  return (
+    <div
+      {...handlers}
+      style={{
+        position: 'absolute',
+        right: 8,
+        ...box,
+        borderRadius: 16,
+        background: 'rgba(15,23,42,0.85)',
+        border: `2px solid ${live ? hot : 'rgba(255,255,255,0.15)'}`,
+        boxShadow: live && power > 0 ? `0 0 ${8 + power * 18}px ${hot}` : 'none',
+        opacity: live ? 1 : 0.45,
+        touchAction: 'none',
+        overflow: 'hidden',
+        transition: 'opacity 200ms, border-color 150ms',
+        zIndex: 2,
+      }}
+    >
+      {/* The scale: green to red from top to bottom, filling as you pull. */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 8,
+          right: 8,
+          top: 26,
+          bottom: 10,
+          borderRadius: 10,
+          background: 'linear-gradient(#14532d, #713f12 55%, #7f1d1d)',
+          opacity: 0.55,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          left: 8,
+          right: 8,
+          top: 26,
+          height: `calc((100% - 36px) * ${power})`,
+          borderRadius: 10,
+          background: 'linear-gradient(#4ade80, #fbbf24 55%, #f87171)',
+        }}
+      />
+      {/* The cue itself, sliding down with the pull. */}
+      <div
+        style={{
+          position: 'absolute',
+          left: '50%',
+          width: 10,
+          marginLeft: -5,
+          top: `calc(30px + (100% - 120px) * ${power})`,
+          height: 82,
+          borderRadius: 5,
+          background:
+            'linear-gradient(#3b82f6 0 6px, #f8fafc 6px 10px, #fde68a 10px 60%, #1f2937 60% 64%, #7f1d1d 64%)',
+          boxShadow: '0 2px 6px rgba(0,0,0,0.6)',
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          top: 4,
+          left: 0,
+          right: 0,
+          textAlign: 'center',
+          color: '#fff',
+          fontFamily: DISPLAY,
+          fontSize: 12,
+          lineHeight: '18px',
+          pointerEvents: 'none',
+        }}
+      >
+        {power > 0 ? `${Math.round(power * 100)}%` : label}
+      </div>
     </div>
   );
 }

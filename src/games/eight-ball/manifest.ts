@@ -7,15 +7,15 @@ export const eightBall: GameManifest = {
   emoji: '🎱',
   name: { th: 'พูล 8 บอล', en: '8-Ball Pool' },
   description: {
-    th: 'แทงพูลกติกา 8 บอล ลากนิ้วถอยหลังแล้วปล่อยเพื่อแทง ลงลูกกลุ่มตัวเอง (ลูกเต็มหรือลูกลาย) ให้หมดแล้วปิดด้วยลูก 8 เล่นคนเดียวสู้คอม หรือผลัดกันแทง 2 คน',
-    en: 'Eight-ball pool: drag back and let go to shoot. Clear your group (solids or stripes), then sink the 8. Play the computer, or take turns with a friend.',
+    th: 'แทงพูลกติกา 8 บอล แตะโต๊ะเพื่อเล็ง ดึงแถบแรงด้านขวาเพื่อแทง ลงลูกกลุ่มตัวเอง (ลูกเต็มหรือลูกลาย) ให้หมดแล้วปิดด้วยลูก 8 เล่นคนเดียวสู้คอม หรือผลัดกันแทง 2 คน',
+    en: 'Eight-ball pool: tap the table to aim, pull the power bar to shoot. Clear your group (solids or stripes), then sink the 8. Play the computer, or take turns with a friend.',
   },
   category: 'skill',
   modes: {
     solo: { minPlayers: 1, maxPlayers: 1 },
     passAndPlay: { minPlayers: 2, maxPlayers: 2 },
   },
-  orientations: ['portrait'],
+  orientations: ['portrait', 'landscape'],
   input: { minTouchPoints: 1 },
   engine: 'dom',
   assets: { locales: ['th', 'en'] },
