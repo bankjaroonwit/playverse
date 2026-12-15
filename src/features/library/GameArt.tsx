@@ -1076,6 +1076,21 @@ const ART: Record<string, ReactNode> = {
       <path d="M117 70 V73 M110 79 H113 M121 79 H124 M117 85 V88" stroke={PAPER} strokeWidth={1.5} />
     </>
   ),
+  // Air hockey: a neon rink, two paddles and a speeding puck.
+  'air-hockey': (
+    <>
+      <rect x="40" y="6" width="80" height="86" rx="10" fill="#141c5c" {...W} />
+      <path d="M40 49 H120" stroke="#ffffff" strokeOpacity=".6" strokeWidth={1.5} />
+      <circle cx="80" cy="49" r="10" fill="none" stroke="#ffffff" strokeOpacity=".5" strokeWidth={1.5} />
+      <path d="M66 6 H94 M66 92 H94" stroke={SUN} strokeWidth={3} />
+      <circle cx="62" cy="74" r="9" fill={BLUE} {...W} />
+      <circle cx="62" cy="74" r="3.5" fill="#1e3a8a" />
+      <circle cx="98" cy="24" r="9" fill={PINK} {...W} />
+      <circle cx="98" cy="24" r="3.5" fill="#9d174d" />
+      <path d="M70 64 L82 50" stroke="#a5f3fc" strokeWidth={4} strokeLinecap="round" strokeOpacity=".7" />
+      <circle cx="85" cy="46" r="5" fill="#e2e8f0" {...W} strokeWidth={2} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
