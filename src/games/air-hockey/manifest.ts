@@ -7,7 +7,7 @@ export const airHockey: GameManifest = {
   emoji: '🏒',
   name: { th: 'แอร์ฮอกกี้นิ้ว', en: 'Finger Air Hockey' },
   description: {
-    th: 'ลากนิ้วคุมแป้นตีลูกให้เข้าประตูฝั่งตรงข้าม เล่นคนเดียวสู้คอม หรือ 2 คนคนละฝั่งจอ ใครยิงครบก่อนชนะ',
+    th: 'ลากนิ้วคุมแป้นตีลูกให้เข้าประตูฝั่งตรงข้าม มีตัวป่วนโผล่มากวนตลอด เล่นคนเดียวสู้คอม หรือ 2 คนคนละฝั่งจอ ใครยิงครบก่อนชนะ',
     en: 'Drag your paddle and smash the puck into the other goal. Play the computer, or two players at either end of one screen.',
   },
   category: 'skill',
@@ -32,6 +32,12 @@ export const airHockey: GameManifest = {
       label: { th: 'ความเก่งของคอม', en: 'Computer level' },
       options: [opt('normal', 'ปกติ', 'Normal'), opt('easy', 'ง่าย', 'Easy'), opt('hard', 'ยาก', 'Hard')],
       default: 'normal',
+    },
+    {
+      id: 'chaos',
+      label: { th: 'ตัวป่วน', en: 'Troublemakers' },
+      options: [opt('on', 'เปิด', 'On'), opt('off', 'ปิด', 'Off')],
+      default: 'on',
     },
   ],
   sessionLengthSec: [60, 480],

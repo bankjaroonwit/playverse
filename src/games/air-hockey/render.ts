@@ -1,4 +1,31 @@
-import { FAST, GOAL_W, PADDLE_R, PUCK_R, RINK, type Rink, type RinkEvent, type Side } from './sim';
+import {
+  BUMPER_R,
+  CHAOS_S,
+  FAST,
+  GOAL_W,
+  PADDLE_R,
+  RINK,
+  type ChaosKind,
+  type Rink,
+  type RinkEvent,
+  type Side,
+} from './sim';
+
+/** Each troublemaker's colour. */
+export const CHAOS_COLOR: Record<ChaosKind, string> = {
+  bumpers: '#f472b6',
+  wind: '#7dd3fc',
+  giant: '#facc15',
+  turbo: '#fb923c',
+  ghost: '#c4b5fd',
+};
+
+export interface RinkWords {
+  goal: string;
+  chaos: Record<ChaosKind, string>;
+  unstick: string;
+  bump: string;
+}
 
 /**
  * Neon rink renderer and all the effects. The rink is fitted into the canvas; arena
@@ -15,7 +42,7 @@ interface Particle {
   max: number;
   size: number;
   color: string;
-  kind: 'spark' | 'confetti' | 'glow';
+  kind: 'spark' | 'confetti' | 'glow' | 'wind';
   rot: number;
   vr: number;
 }
@@ -58,7 +85,6 @@ export class RinkView {
   private rings: Ring[] = [];
   private words: Word[] = [];
   private trail: { x: number; y: number }[] = [];
-  private shake = 0;
   private flash = { color: '#fff', alpha: 0 };
   private impact = 0;
   private impactAt = { x: 0, y: 0 };
@@ -99,7 +125,7 @@ export class RinkView {
     this.words.push({ x, y, text, color, life, max: life, size, rot: rnd(-0.18, 0.05) });
   }
 
-  feed(events: readonly RinkEvent[], r: Rink, goalWord: string) {
+  feed(events: readonly RinkEvent[], r: Rink, words: RinkWords) {
     for (const e of events) {
       switch (e.kind) {
         case 'hit': {
@@ -116,7 +142,6 @@ export class RinkView {
           });
           this.spark(e.x, e.y, 6 + Math.round(k * 10), 50 + k * 90, color);
           this.spark(e.x, e.y, 3, 40, '#ffffff', 0.9);
-          this.shake = Math.max(this.shake, 1 + k * 3.5);
           this.pulse[e.side] = 0.3;
           if (k > 0.85) this.word(e.x, e.y - 10, 'ปั้ก!', color, 7, 0.6);
           break;
@@ -144,7 +169,6 @@ export class RinkView {
           this.impact = 0.35;
           this.impactAt = { x: e.x, y: gy };
           this.slowMo = 0.5;
-          this.shake = 7;
           this.rings.push({ x: e.x, y: gy, life: 0.8, max: 0.8, radius: 45, color, width: 4 });
           this.rings.push({ x: e.x, y: gy, life: 1.1, max: 1.1, radius: 70, color: '#ffffff', width: 2 });
           for (let i = 0; i < 70; i++) {
@@ -166,10 +190,57 @@ export class RinkView {
             });
           }
           this.spark(e.x, gy, 24, 140, color, 1.6);
-          this.word(RINK.W / 2, RINK.H / 2, goalWord, color, 17, 1.4);
+          this.word(RINK.W / 2, RINK.H / 2, words.goal, color, 17, 1.4);
           this.trail = [];
           break;
         }
+        case 'bump': {
+          const color = CHAOS_COLOR.bumpers;
+          this.rings.push({ x: e.x, y: e.y, life: 0.4, max: 0.4, radius: 14, color, width: 2.5 });
+          this.spark(e.x, e.y, 14, 120, color, 1.3);
+          this.spark(e.x, e.y, 4, 60, '#ffffff', 0.9);
+          if (Math.random() < 0.5) this.word(e.x, e.y - 9, words.bump, color, 7, 0.6);
+          break;
+        }
+        case 'chaos': {
+          const color = CHAOS_COLOR[e.chaos];
+          this.flash = { color, alpha: 0.35 };
+          this.rings.push({ x: RINK.W / 2, y: RINK.H / 2, life: 0.7, max: 0.7, radius: 60, color, width: 3 });
+          this.rings.push({
+            x: RINK.W / 2,
+            y: RINK.H / 2,
+            life: 1,
+            max: 1,
+            radius: 90,
+            color: '#ffffff',
+            width: 1.5,
+          });
+          this.spark(RINK.W / 2, RINK.H / 2, 30, 120, color, 1.5);
+          this.word(RINK.W / 2, RINK.H / 2, words.chaos[e.chaos], color, 11, 1.6);
+          if (e.chaos === 'bumpers')
+            for (const b of r.bumpers) {
+              this.rings.push({ x: b.x, y: b.y, life: 0.5, max: 0.5, radius: 16, color, width: 2 });
+              this.spark(b.x, b.y, 10, 70, color);
+            }
+          if (e.chaos === 'giant') this.spark(r.puck.x, r.puck.y, 20, 90, color, 1.5);
+          break;
+        }
+        case 'chaosEnd':
+          this.rings.push({
+            x: RINK.W / 2,
+            y: RINK.H / 2,
+            life: 0.4,
+            max: 0.4,
+            radius: 30,
+            color: '#ffffff',
+            width: 1,
+          });
+          break;
+        case 'unstick':
+          this.rings.push({ x: e.x, y: e.y, life: 0.5, max: 0.5, radius: 16, color: '#ffffff', width: 2 });
+          this.spark(e.x, e.y, 16, 100, '#a5f3fc', 1.2);
+          this.word(e.x, e.y - 8, words.unstick, '#a5f3fc', 7, 0.7);
+          break;
         case 'serve':
           this.rings.push({
             x: r.puck.x,
@@ -212,7 +283,6 @@ export class RinkView {
     this.slowMo = Math.max(0, this.slowMo - s);
     this.impact = Math.max(0, this.impact - s);
     this.pulse = [Math.max(0, this.pulse[0] - s), Math.max(0, this.pulse[1] - s)];
-    this.shake *= Math.exp(-8 * s);
     this.flash.alpha *= Math.exp(-4 * s);
     // Puck trail.
     if (!r.serving) {
@@ -221,7 +291,24 @@ export class RinkView {
     } else this.trail = [];
     // Flames off a very fast puck.
     const sp = Math.hypot(r.puck.vx, r.puck.vy);
-    if (sp > FAST && Math.random() < 0.8) {
+    if (r.wind !== 0 && Math.random() < 0.7) {
+      const life = rnd(0.5, 0.9);
+      this.parts.push({
+        x: r.wind > 0 ? rnd(-10, RINK.W * 0.6) : rnd(RINK.W * 0.4, RINK.W + 10),
+        y: rnd(0, RINK.H),
+        vx: r.wind * rnd(1, 1.8),
+        vy: rnd(-4, 4),
+        life,
+        max: life,
+        size: rnd(4, 9),
+        color: CHAOS_COLOR.wind,
+        kind: 'wind',
+        rot: 0,
+        vr: 0,
+      });
+    }
+    const turbo = r.chaos?.kind === 'turbo';
+    if ((sp > FAST || (turbo && !r.serving)) && Math.random() < 0.8) {
       const life = rnd(0.2, 0.4);
       this.parts.push({
         x: r.puck.x + rnd(-1.5, 1.5),
@@ -242,6 +329,8 @@ export class RinkView {
       if (p.kind === 'confetti') {
         p.vy += 60 * s;
         p.vx *= Math.exp(-1.2 * s);
+      } else if (p.kind === 'wind') {
+        // Streaks keep their speed.
       } else {
         p.vx *= Math.exp(-3 * s);
         p.vy *= Math.exp(-3 * s);
@@ -262,9 +351,10 @@ export class RinkView {
     const { k, ox, oy } = layout(w, h);
     g.clearRect(0, 0, w, h);
     g.save();
-    g.translate(ox + rnd(-1, 1) * this.shake * k * 0.4, oy + rnd(-1, 1) * this.shake * k * 0.4);
+    g.translate(ox, oy);
     g.scale(k, k);
     this.drawRink(g, r);
+    this.drawBumpers(g, r);
     this.drawTrail(g, r);
     this.drawPuck(g, r);
     for (const side of [0, 1] as const) this.drawPaddle(g, r, side);
@@ -336,22 +426,67 @@ export class RinkView {
       g.fillStyle = '#000';
       g.fillRect(RINK.W / 2 - GOAL_W / 2, side === 0 ? gy - 1 : gy - 0.5, GOAL_W, 1.5);
     }
-    // Boards.
+    // Boards (they glow in the troublemaker's colour while it runs).
     glowLine(
       () => {
         roundRect(g, 0, 0, RINK.W, RINK.H, 8);
         g.stroke();
       },
-      '#67e8f9',
-      1.4,
+      r.chaos ? CHAOS_COLOR[r.chaos.kind] : '#67e8f9',
+      r.chaos ? 1.4 + Math.sin(this.time * 10) * 0.4 : 1.4,
     );
+    // How long the troublemaker has left: a bar shrinking along the centre line.
+    if (r.chaos) {
+      const left = Math.max(0, (r.chaos.until - r.t) / CHAOS_S);
+      glowLine(
+        () => line(g, RINK.W / 2 - 40 * left, RINK.H / 2, RINK.W / 2 + 40 * left, RINK.H / 2),
+        CHAOS_COLOR[r.chaos.kind],
+        1.6,
+      );
+    }
+  }
+
+  private drawBumpers(g: G, r: Rink) {
+    if (!r.chaos || r.bumpers.length === 0) return;
+    const color = CHAOS_COLOR.bumpers;
+    const age = r.t - r.chaos.startedAt;
+    const left = r.chaos.until - r.t;
+    // Pop in, wobble, and shrink away at the end.
+    const grow = Math.min(1, age / 0.25) * Math.min(1, left / 0.3);
+    for (const b of r.bumpers) {
+      const hit = Math.max(0, 1 - (r.t - b.hitAt) / 0.25);
+      const rad = BUMPER_R * (grow * (1 + Math.sin(this.time * 8 + b.x) * 0.05) + hit * 0.35);
+      if (rad <= 0.1) continue;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      const glow = g.createRadialGradient(b.x, b.y, rad * 0.5, b.x, b.y, rad * 2.4);
+      glow.addColorStop(0, hexA(color, 0.6 + hit * 0.4));
+      glow.addColorStop(1, hexA(color, 0));
+      g.fillStyle = glow;
+      g.beginPath();
+      g.arc(b.x, b.y, rad * 2.4, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+      g.fillStyle = hit > 0 ? '#ffffff' : '#831843';
+      g.strokeStyle = color;
+      g.lineWidth = 1.4;
+      g.beginPath();
+      g.arc(b.x, b.y, rad, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(b.x, b.y, rad * 0.45, 0, Math.PI * 2);
+      g.fill();
+    }
   }
 
   private drawTrail(g: G, r: Rink) {
     const n = this.trail.length;
     if (n < 2) return;
-    const fast = Math.min(1, Math.hypot(r.puck.vx, r.puck.vy) / FAST);
+    const fast = r.chaos?.kind === 'turbo' ? 1 : Math.min(1, Math.hypot(r.puck.vx, r.puck.vy) / FAST);
     g.save();
+    g.globalAlpha = this.ghostAlpha(r);
     g.globalCompositeOperation = 'lighter';
     g.lineCap = 'round';
     for (let i = 1; i < n; i++) {
@@ -359,7 +494,7 @@ export class RinkView {
       const b = this.trail[i]!;
       const k = i / n;
       g.strokeStyle = fast > 0.9 ? `rgba(255,159,67,${k * 0.6})` : `rgba(165,243,252,${k * 0.45})`;
-      g.lineWidth = PUCK_R * 2 * k;
+      g.lineWidth = r.puckR * 2 * k;
       line(g, a.x, a.y, b.x, b.y);
     }
     g.restore();
@@ -367,9 +502,11 @@ export class RinkView {
 
   private drawPuck(g: G, r: Rink) {
     const p = r.puck;
-    const sp = Math.min(1, Math.hypot(p.vx, p.vy) / FAST);
+    const PUCK_R = r.puckR;
+    const sp = r.chaos?.kind === 'turbo' ? 1 : Math.min(1, Math.hypot(p.vx, p.vy) / FAST);
     g.save();
     if (r.serving) g.globalAlpha = 0.6 + Math.sin(this.time * 12) * 0.3;
+    else g.globalAlpha = this.ghostAlpha(r);
     // Glow grows with speed.
     const glow = g.createRadialGradient(p.x, p.y, PUCK_R * 0.5, p.x, p.y, PUCK_R * (2 + sp * 2));
     glow.addColorStop(0, sp > 0.9 ? 'rgba(255,159,67,0.7)' : 'rgba(165,243,252,0.6)');
@@ -394,6 +531,12 @@ export class RinkView {
     g.arc(p.x, p.y, PUCK_R * 0.55, 0, Math.PI * 2);
     g.stroke();
     g.restore();
+  }
+
+  /** The ghost puck fades in and out. */
+  private ghostAlpha(r: Rink) {
+    if (r.chaos?.kind !== 'ghost') return 1;
+    return 0.08 + 0.92 * Math.max(0, Math.sin(this.time * 4.5)) ** 3;
   }
 
   private drawPaddle(g: G, r: Rink, side: Side) {
@@ -455,7 +598,15 @@ export class RinkView {
       g.stroke();
     }
     for (const p of this.parts) {
-      if (p.kind === 'confetti') continue;
+      if (p.kind !== 'wind') continue;
+      const f = p.life / p.max;
+      g.globalAlpha = 0.35 * Math.sin(f * Math.PI);
+      g.strokeStyle = p.color;
+      g.lineWidth = 0.6;
+      line(g, p.x, p.y, p.x - Math.sign(p.vx) * p.size, p.y);
+    }
+    for (const p of this.parts) {
+      if (p.kind === 'confetti' || p.kind === 'wind') continue;
       const f = p.life / p.max;
       g.globalAlpha = f;
       g.fillStyle = p.color;

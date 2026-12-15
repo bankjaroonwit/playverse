@@ -14,6 +14,15 @@ const TEXT = {
     cpu: 'คอม',
     wins: (name: string) => `${name} ชนะ!`,
     serve: 'เตรียมตัว…',
+    chaos: {
+      bumpers: 'ปุ่มเด้งโผล่!',
+      wind: 'ลมพัด!',
+      giant: 'ลูกยักษ์!',
+      turbo: 'เทอร์โบ!',
+      ghost: 'ลูกล่องหน!',
+    },
+    unstick: 'หลุด!',
+    bump: 'โบ๊ง!',
   },
   en: {
     soloHowTo: 'Drag in the bottom half to move your paddle and shoot into the computer’s goal.',
@@ -23,6 +32,15 @@ const TEXT = {
     cpu: 'CPU',
     wins: (name: string) => `${name} wins!`,
     serve: 'Get ready…',
+    chaos: {
+      bumpers: 'BUMPERS!',
+      wind: 'WIND!',
+      giant: 'GIANT PUCK!',
+      turbo: 'TURBO!',
+      ghost: 'GHOST PUCK!',
+    },
+    unstick: 'POP!',
+    bump: 'BOING!',
   },
 } as const;
 
@@ -37,6 +55,7 @@ export function AirHockey({ ctx, life }: GameAppProps) {
   const running = life.phase === 'running';
   const target = Number(ctx.settings.goals ?? '5');
   const difficulty = (ctx.settings.difficulty ?? 'normal') as Difficulty;
+  const chaosOn = (ctx.settings.chaos ?? 'on') === 'on';
 
   const p0 = ctx.players[0]!;
   const p1 = solo ? null : (ctx.players[1] ?? null);
@@ -69,6 +88,13 @@ export function AirHockey({ ctx, life }: GameAppProps) {
         ctx.audio.play('score');
         ctx.haptics.vibrate('heavy');
       } else if (e.kind === 'serve') ctx.audio.play('tick');
+      else if (e.kind === 'bump') {
+        ctx.audio.play('click');
+        ctx.haptics.vibrate('light');
+      } else if (e.kind === 'chaos') {
+        ctx.audio.play('go');
+        ctx.haptics.vibrate('medium');
+      } else if (e.kind === 'unstick') ctx.audio.play('tap');
     }
   };
   const soundsRef = useRef(sounds);
@@ -79,7 +105,7 @@ export function AirHockey({ ctx, life }: GameAppProps) {
   useEffect(() => {
     if (!running) return;
     if (!rink.current) {
-      rink.current = new Rink(ctx.rng, solo ? 1 : null, difficulty);
+      rink.current = new Rink(ctx.rng, solo ? 1 : null, difficulty, chaosOn);
       view.current = new RinkView(colors);
     }
     return ctx.onFrame((dt) => {
@@ -87,7 +113,7 @@ export function AirHockey({ ctx, life }: GameAppProps) {
       const v = view.current!;
       r.update((dt / 1000) * v.timeScale());
       const events = r.drain();
-      v.feed(events, r, t.goal);
+      v.feed(events, r, { goal: t.goal, chaos: t.chaos, unstick: t.unstick, bump: t.bump });
       soundsRef.current(events);
       v.update(dt, r);
       if (events.some((e) => e.kind === 'goal')) setScore([r.score[0], r.score[1]]);
