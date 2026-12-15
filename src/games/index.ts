@@ -47,6 +47,7 @@ import { minesweeper } from './minesweeper/manifest';
 import { airHockey } from './air-hockey/manifest';
 import { miniGolf } from './mini-golf/manifest';
 import { eightBall } from './eight-ball/manifest';
+import { snakesLadders } from './snakes-ladders/manifest';
 
 /**
  * Registry source: every game's manifest. Implementations are lazy-loaded via manifest.load().
@@ -105,5 +106,6 @@ export const manifests: GameManifest[] = [
   airHockey,
   miniGolf,
   eightBall,
+  snakesLadders,
   ...devManifests,
 ];

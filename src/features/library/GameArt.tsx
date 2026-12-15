@@ -1226,6 +1226,69 @@ const ART: Record<string, ReactNode> = {
       <circle cx="55" cy="60" r="1.6" fill="#ffffff" />
     </>
   ),
+  'snakes-ladders': (
+    <>
+      {/* A corner of the board: checked squares, a ladder, a snake, a die */}
+      <rect x="20" y="6" width="120" height="84" rx="8" fill="#3b2a1a" {...W} />
+      {[0, 1, 2, 3, 4].map((c) =>
+        [0, 1, 2].map((r) => (
+          <rect
+            key={`${c}-${r}`}
+            x={24 + c * 22.4}
+            y={10 + r * 25.4}
+            width={22.4}
+            height={25.4}
+            fill={(c + r) % 2 ? '#fde68a' : '#bae6fd'}
+          />
+        )),
+      )}
+      <path d="M44 80 L76 18 M56 84 L88 22" stroke="#78350f" strokeWidth={3.5} strokeLinecap="round" />
+      <path
+        d="M50 70 L62 74 M56 58 L68 62 M62 46 L74 50 M68 34 L80 38"
+        stroke="#b45309"
+        strokeWidth={2.5}
+        strokeLinecap="round"
+      />
+      <path
+        d="M118 20 C 96 30, 132 52, 106 62 S 98 82, 120 84"
+        fill="none"
+        stroke={I}
+        strokeWidth={9}
+        strokeLinecap="round"
+      />
+      <path
+        d="M118 20 C 96 30, 132 52, 106 62 S 98 82, 120 84"
+        fill="none"
+        stroke="#22c55e"
+        strokeWidth={6}
+        strokeLinecap="round"
+      />
+      <ellipse cx="119" cy="18" rx="8" ry="6.5" fill="#22c55e" {...W} strokeWidth={2} />
+      <circle cx="117" cy="16" r="1.6" fill="#fff" />
+      <circle cx="122" cy="16" r="1.6" fill="#fff" />
+      <path
+        d="M126 20 L132 22 M132 22 L134 19 M132 22 L134 25"
+        stroke="#ef4444"
+        strokeWidth={1.4}
+        strokeLinecap="round"
+      />
+      <rect
+        x="30"
+        y="54"
+        width="22"
+        height="22"
+        rx="5"
+        fill="#fff"
+        {...W}
+        strokeWidth={2}
+        transform="rotate(-12 41 65)"
+      />
+      <circle cx="36" cy="61" r="2" fill={I} />
+      <circle cx="41" cy="65" r="2" fill={I} />
+      <circle cx="46" cy="69" r="2" fill={I} />
+      <circle cx="96" cy="70" r="6" fill={PINK} {...W} strokeWidth={2} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

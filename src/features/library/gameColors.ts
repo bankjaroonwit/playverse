@@ -53,6 +53,7 @@ const COVER: Record<string, string> = {
   'air-hockey': '#a5f3fc',
   'mini-golf': '#86efac',
   'eight-ball': '#4ade80',
+  'snakes-ladders': '#fcd34d',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {
