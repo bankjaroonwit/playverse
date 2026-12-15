@@ -11,7 +11,7 @@ import {
   nextMatch,
   recordWin,
 } from './bracket';
-import { ARENA, Battle, HAZARD_KINDS, SUDDEN_S, type BattleEvent } from './sim';
+import { ARENA, Battle, HAZARD_KINDS, TIME_LIMIT_S, type BattleEvent } from './sim';
 
 const fight = (a: (typeof BALL_IDS)[number], b: (typeof BALL_IDS)[number], seed: number) => {
   const bt = new Battle(a, b, createRng(seed));
@@ -33,13 +33,13 @@ describe('battle sim', () => {
     expect(bt.f[1].vy).toBeGreaterThan(0);
   });
 
-  it('always ends with a winner, and soon after the arena heats up', { timeout: 30_000 }, () => {
+  it('always ends with a winner, by the time limit at the latest', { timeout: 30_000 }, () => {
     for (const a of BALL_IDS)
       for (const b of BALL_IDS) {
         const bt = fight(a, b, 11);
         expect(bt.winner === 0 || bt.winner === 1).toBe(true);
         expect(bt.f[bt.winner!].hp).toBeGreaterThan(0);
-        expect(bt.t).toBeLessThan(SUDDEN_S + 60);
+        expect(bt.t).toBeLessThan(TIME_LIMIT_S + 0.1);
       }
   });
 
@@ -265,8 +265,8 @@ describe('arena troublemakers', () => {
           expect(f.y).toBeGreaterThanOrEqual(f.r - 0.01);
           expect(f.y).toBeLessThanOrEqual(ARENA.H - f.r + 0.01);
         }
-        // None start once the arena heats up.
-        if (bt.t > SUDDEN_S && bt.hazard) expect(bt.hazard.from).toBeLessThan(SUDDEN_S);
+        // None start in the last seconds.
+        if (bt.hazard) expect(bt.hazard.from).toBeLessThan(TIME_LIMIT_S - 5);
       }
       expect(bt.over).toBe(true);
     }

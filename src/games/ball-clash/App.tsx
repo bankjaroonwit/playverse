@@ -23,7 +23,7 @@ import {
   CHEER_COOLDOWN,
   HATCH_S,
   HAZARD_KINDS,
-  SUDDEN_S,
+  TIME_LIMIT_S,
   type BattleEvent,
   type Fighter,
 } from './sim';
@@ -55,8 +55,7 @@ const T = {
     waiting: 'รอเพื่อน…',
     autoIn: (s: number) => `ปล่อยเองใน ${s}`,
     cheer: 'แตะครึ่งสนามของคุณเพื่อดันลูก',
-    hotIn: (s: number) => `🔥 สนามร้อนใน ${s} วิ`,
-    hot: '🔥 สนามร้อน! เสียเลือดทุกวินาที',
+    timeIn: (s: number) => `⏱️ หมดเวลาใน ${s} วิ · เลือดเหลือมากกว่าชนะ`,
     wins: (name: string) => `${name} ชนะ!`,
     time: 'เวลา',
     damage: 'ดาเมจที่ทำ',
@@ -128,8 +127,7 @@ const T = {
     waiting: 'Waiting…',
     autoIn: (s: number) => `Auto launch in ${s}`,
     cheer: 'Tap your half to push your ball',
-    hotIn: (s: number) => `🔥 Arena heats up in ${s}s`,
-    hot: '🔥 Hot arena! Losing HP every second',
+    timeIn: (s: number) => `⏱️ Time up in ${s}s · more HP left wins`,
     wins: (name: string) => `${name} wins!`,
     time: 'Time',
     damage: 'Damage dealt',
@@ -583,7 +581,7 @@ export function BallClash({ ctx, life }: GameAppProps) {
         case 'reflect':
           play('twang');
           break;
-        case 'sudden':
+        case 'timeup':
           play('alarm');
           break;
         case 'dice':
@@ -951,13 +949,11 @@ export function BallClash({ ctx, life }: GameAppProps) {
                 ? launchAt === null
                   ? `${t.aimHint} · ${t.autoIn(Math.max(0, Math.ceil((AIM_LIMIT_MS - (ctx.timer.now() - aimStart)) / 1000)))}`
                   : null
-                : b.t >= SUDDEN_S
-                  ? t.hot
-                  : SUDDEN_S - b.t < 10
-                    ? t.hotIn(Math.ceil(SUDDEN_S - b.t))
-                    : b.t < 4
-                      ? t.cheer
-                      : null}
+                : !b.over && TIME_LIMIT_S - b.t < 10
+                  ? t.timeIn(Math.max(0, Math.ceil(TIME_LIMIT_S - b.t)))
+                  : b.t < 4
+                    ? t.cheer
+                    : null}
             </Banner>
             {stage.kind === 'aim' && launchAt !== null && (
               <div

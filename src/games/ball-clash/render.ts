@@ -2,7 +2,7 @@ import { IDLE_LOOK, drawBallArt } from './art';
 import type { BallId } from './balls';
 import {
   ARENA,
-  SUDDEN_S,
+  TIME_LIMIT_S,
   JUMP_S,
   WAVE_CHARGE,
   WAVE_HALF_WIDTH,
@@ -1458,9 +1458,14 @@ export class ArenaView {
           });
           if (b.f[e.side].def.id === 'sprout') this.flash(e.x, e.y, 7, 'rgba(190,242,100,0.9)', 0.25);
           break;
-        case 'sudden':
-          this.screen = { color: '#ff4d2a', alpha: 0.3 };
+        case 'timeup': {
+          const f = b.f[e.side];
+          this.screen = { color: '#ffffff', alpha: 0.4 };
+          this.word(ARENA.W / 2, ARENA.H / 2 - 20, 'หมดเวลา!', '#fde047');
+          this.sparkles(f.x, f.y, 12, '#fde047', 70);
+          this.rings.push({ x: f.x, y: f.y, life: 0.8, max: 0.8, radius: 36, color: '#fde047', width: 3 });
           break;
+        }
         case 'dice': {
           const f = b.f[e.side];
           const c = e.face === 1 ? '#ef4444' : e.face >= 5 ? '#fde047' : '#ffffff';
@@ -1825,6 +1830,61 @@ export class ArenaView {
     if (dt <= 0 || !b.launched) return;
     const chance = (perSec: number) => Math.random() < perSec * dt;
     const foe = b.f[f.side === 0 ? 1 : 0];
+    // Samurai in her stance: cherry petals drift past.
+    if (f.def.id === 'samurai' && f.stance && chance(7))
+      this.p({
+        kind: 'chip',
+        x: f.x + rnd(-f.r * 2, f.r * 2),
+        y: f.y - f.r * 1.6,
+        vx: rnd(8, 20),
+        vy: rnd(10, 22),
+        vr: rnd(-6, 6),
+        size: rnd(1, 1.6),
+        color: pick(['#fbcfe8', '#f9a8d4', '#fce7f3']),
+        life: 1.1,
+        drag: 0.5,
+      });
+    // Energy fighter charging: an aura flaring up, and grit lifting off the floor.
+    if (f.def.id === 'wave' && b.t < f.chargeUntil) {
+      for (let i = 0; i < 2; i++) {
+        const a = rnd(0, Math.PI * 2);
+        this.p({
+          kind: 'flame',
+          x: f.x + Math.cos(a) * f.r * 0.9,
+          y: f.y + Math.sin(a) * f.r * 0.9,
+          vx: Math.cos(a) * 10,
+          vy: -35 + Math.sin(a) * 10,
+          size: rnd(1.5, 2.6),
+          color: pick(['#67e8f9', '#e0f2fe', '#38bdf8']),
+          life: 0.4,
+        });
+      }
+      if (chance(10))
+        this.p({
+          kind: 'chip',
+          x: f.x + rnd(-f.r * 1.5, f.r * 1.5),
+          y: f.y + f.r,
+          vy: -rnd(15, 30),
+          size: rnd(0.8, 1.4),
+          color: '#94a3b8',
+          life: 0.8,
+          drag: 0.3,
+        });
+    }
+    // Seer seeing ahead: sparkles circle it.
+    if (f.def.id === 'seer' && f.foresight && chance(10)) {
+      const a = this.time * 4 + rnd(0, 0.5);
+      this.p({
+        kind: 'sparkle',
+        x: f.x + Math.cos(a) * f.r * 1.4,
+        y: f.y + Math.sin(a) * f.r * 1.4,
+        vx: -Math.sin(a) * 20,
+        vy: Math.cos(a) * 20,
+        size: rnd(0.8, 1.4),
+        color: pick(['#e9d5ff', '#f0abfc']),
+        life: 0.6,
+      });
+    }
     if (b.t < f.dashUntil) {
       for (let i = 0; i < 2; i++)
         this.p({
@@ -2158,7 +2218,8 @@ export class ArenaView {
   }
 
   private drawArena(g: CanvasRenderingContext2D, b: Battle, aiming: boolean) {
-    const hot = Math.max(0, Math.min(1, (b.t - SUDDEN_S) / 4));
+    // The last ten seconds: the rim pulses, so everyone sees time running out.
+    const late = b.launched && !b.over && b.t > TIME_LIMIT_S - 10 ? 0.5 + 0.5 * Math.sin(this.time * 8) : 0;
     const floor = g.createLinearGradient(0, 0, 0, ARENA.H);
     floor.addColorStop(0, THEME.floorTop);
     floor.addColorStop(0.5, THEME.floorBottom);
@@ -2194,21 +2255,6 @@ export class ArenaView {
         }
         g.stroke();
       }
-    if (hot > 0) {
-      g.fillStyle = `rgba(255,70,40,${0.16 * hot * (0.7 + 0.3 * Math.sin(this.time * 6))})`;
-      g.fillRect(0, 0, ARENA.W, ARENA.H);
-      if (Math.random() < 0.6)
-        this.p({
-          kind: 'flame',
-          x: rnd(0, ARENA.W),
-          y: Math.random() < 0.5 ? ARENA.H : rnd(0, ARENA.H),
-          vy: -20,
-          size: 1.2,
-          color: '#ff7b2a',
-          life: 0.6,
-          drag: 1,
-        });
-    }
     g.restore();
     // Centre line and circle.
     g.setLineDash([3, 3]);
@@ -2220,14 +2266,14 @@ export class ArenaView {
     g.beginPath();
     g.arc(ARENA.W / 2, ARENA.H / 2, 14, 0, Math.PI * 2);
     g.stroke();
-    // Rim: gold, glowing (red when the arena is hot).
+    // Rim: gold, glowing (pulsing white in the last seconds).
     const rim = g.createLinearGradient(0, 0, ARENA.W, ARENA.H);
-    rim.addColorStop(0, hot > 0 ? '#ff7a59' : THEME.gold);
-    rim.addColorStop(1, hot > 0 ? '#ef4444' : THEME.goldDeep);
-    g.shadowColor = hot > 0 ? '#ff4d2a' : 'rgba(244,165,42,0.5)';
-    g.shadowBlur = hot > 0 ? 5 : 2;
+    rim.addColorStop(0, late > 0 ? '#fff7d6' : THEME.gold);
+    rim.addColorStop(1, THEME.goldDeep);
+    g.shadowColor = late > 0 ? 'rgba(255,240,200,0.9)' : 'rgba(244,165,42,0.5)';
+    g.shadowBlur = 2 + late * 5;
     g.strokeStyle = rim;
-    g.globalAlpha = hot > 0 ? 1 : 0.55;
+    g.globalAlpha = 0.55 + late * 0.45;
     g.lineWidth = 1.1;
     g.beginPath();
     g.roundRect(0.9, 0.9, ARENA.W - 1.8, ARENA.H - 1.8, 7);

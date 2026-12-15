@@ -220,6 +220,83 @@ function eyes(g: G, r: number, look: number, angry = false, y = -0.05) {
   }
 }
 
+/** Warm skin-tone sphere (the anime characters' faces). */
+function skin(g: G, r: number) {
+  body(g, r, '#fff4ea', '#fcd9bd', '#c98b6b');
+  // Rosy cheeks.
+  for (const sx of [-1, 1]) dot(g, sx * r * 0.48, r * 0.28, r * 0.12, 'rgba(244,114,182,0.3)');
+}
+
+/** Big anime eyes: tall, coloured iris, two catch-lights; brows when fierce. */
+function animeEyes(
+  g: G,
+  r: number,
+  look: number,
+  iris: string,
+  opts: { angry?: boolean; y?: number; glow?: number } = {},
+) {
+  const y = r * (opts.y ?? 0);
+  const ex = Math.cos(look) * r * 0.05;
+  const ey = Math.sin(look) * r * 0.05;
+  for (const sx of [-1, 1]) {
+    const cx = sx * r * 0.3;
+    g.fillStyle = '#fff';
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.05;
+    g.beginPath();
+    g.ellipse(cx, y, r * 0.17, r * 0.23, 0, 0, Math.PI * 2);
+    g.fill();
+    const grad = g.createLinearGradient(0, y - r * 0.2, 0, y + r * 0.2);
+    grad.addColorStop(0, INK);
+    grad.addColorStop(0.45, iris);
+    grad.addColorStop(1, '#ffffff');
+    g.fillStyle = grad;
+    g.beginPath();
+    g.ellipse(cx + ex, y + ey + r * 0.02, r * 0.13, r * 0.18, 0, 0, Math.PI * 2);
+    g.fill();
+    if (opts.glow) {
+      g.fillStyle = `rgba(165,243,252,${0.7 * opts.glow})`;
+      g.beginPath();
+      g.ellipse(cx + ex, y + ey + r * 0.02, r * 0.13, r * 0.18, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    dot(g, cx + ex, y + ey + r * 0.02, r * 0.06, INK);
+    dot(g, cx + ex - r * 0.05, y + ey - r * 0.07, r * 0.05, '#fff');
+    dot(g, cx + ex + r * 0.05, y + ey + r * 0.08, r * 0.025, '#fff');
+    // Upper lash line.
+    g.lineWidth = r * 0.07;
+    g.beginPath();
+    g.ellipse(cx, y, r * 0.17, r * 0.23, 0, Math.PI * 1.1, Math.PI * 1.9);
+    g.stroke();
+    if (opts.angry) {
+      g.lineWidth = r * 0.07;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(sx * r * 0.5, y - r * 0.33);
+      g.lineTo(sx * r * 0.14, y - r * 0.24);
+      g.stroke();
+      g.lineCap = 'butt';
+    }
+  }
+}
+
+/** A hood over the top of the head, open at the face. */
+function hood(g: G, r: number, dark: string, light: string) {
+  const grad = g.createLinearGradient(0, -r * 1.1, 0, r);
+  grad.addColorStop(0, light);
+  grad.addColorStop(1, dark);
+  g.fillStyle = grad;
+  g.strokeStyle = INK;
+  g.lineWidth = r * 0.06;
+  g.beginPath();
+  g.arc(0, 0, r * 1.08, Math.PI * 0.92, Math.PI * 2.08);
+  g.quadraticCurveTo(r * 0.85, -r * 0.55, 0, -r * 0.62);
+  g.quadraticCurveTo(-r * 0.85, -r * 0.55, -r * 1.07, r * 0.08);
+  g.closePath();
+  g.fill();
+  g.stroke();
+}
+
 const ART: Record<BallId, (g: G, r: number, s: BallLook) => void> = {
   chili(g, r, s) {
     const hot = Math.min(1, s.heat / 4);
@@ -1784,157 +1861,332 @@ const ART: Record<BallId, (g: G, r: number, s: BallLook) => void> = {
     g.stroke();
     finish(g, r, { shine: 1.3 });
   },
+  // The anime five: original chibi characters (a face on the ball), one per power.
   seer(g, r, s) {
+    // A hooded oracle: one eye hidden under long bangs, the other a glowing rune eye.
     const on = s.foresight;
-    if (on) glow(g, r, '#a78bfa', 0.9 + Math.sin(s.t * 6) * 0.15);
-    body(g, r, '#ede9fe', '#c4b5fd', '#5b21b6');
-    // One big eye that follows where it is going; awake, its iris glows and spins runes.
-    const lx = Math.cos(s.facing) * r * 0.16;
-    const ly = Math.sin(s.facing) * r * 0.16;
-    inside(g, r, () => {
-      g.fillStyle = '#ffffff';
-      g.beginPath();
-      g.ellipse(0, 0, r * 0.78, r * 0.52, 0, 0, Math.PI * 2);
-      g.fill();
-      g.strokeStyle = INK;
-      g.lineWidth = r * 0.07;
-      g.stroke();
-      const iris = g.createRadialGradient(lx, ly, 0, lx, ly, r * 0.38);
-      iris.addColorStop(0, on ? '#f0abfc' : '#a78bfa');
-      iris.addColorStop(0.7, on ? '#a21caf' : '#6d28d9');
-      iris.addColorStop(1, INK);
-      g.fillStyle = iris;
-      g.beginPath();
-      g.arc(lx, ly, r * 0.36, 0, Math.PI * 2);
-      g.fill();
-      if (on) {
-        g.strokeStyle = 'rgba(253,224,255,0.9)';
-        g.lineWidth = r * 0.04;
-        for (let i = 0; i < 3; i++) {
-          const a = s.t * 3 + (i * Math.PI * 2) / 3;
-          g.beginPath();
-          g.arc(lx, ly, r * 0.24, a, a + 0.8);
-          g.stroke();
-        }
-      }
-      dot(g, lx, ly, r * (on ? 0.1 : 0.15), INK);
-      dot(g, lx - r * 0.1, ly - r * 0.1, r * 0.06, '#fff');
-      // Eyelids.
-      g.strokeStyle = INK;
-      g.lineWidth = r * 0.08;
-      g.beginPath();
-      g.ellipse(0, 0, r * 0.78, r * 0.52, 0, Math.PI * 1.08, Math.PI * 1.92);
-      g.stroke();
-    });
-    finish(g, r);
+    if (on) glow(g, r, '#c084fc', 0.9 + Math.sin(s.t * 6) * 0.15);
+    skin(g, r);
+    const lx = Math.cos(s.facing) * r * 0.05;
+    const ly = Math.sin(s.facing) * r * 0.05;
+    // The rune eye (right).
+    const ex = r * 0.3 + lx;
+    const ey = r * 0.05 + ly;
+    g.fillStyle = '#fff';
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.05;
+    g.beginPath();
+    g.ellipse(ex, ey, r * 0.2, r * 0.25, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+    const iris = g.createRadialGradient(ex, ey, 0, ex, ey, r * 0.2);
+    iris.addColorStop(0, on ? '#fdf4ff' : '#e9d5ff');
+    iris.addColorStop(0.45, on ? '#e879f9' : '#a78bfa');
+    iris.addColorStop(1, on ? '#86198f' : '#4c1d95');
+    g.fillStyle = iris;
+    g.beginPath();
+    g.ellipse(ex, ey + r * 0.02, r * 0.16, r * 0.2, 0, 0, Math.PI * 2);
+    g.fill();
+    // A six-point rune ring in the iris, turning while it sees ahead.
+    g.strokeStyle = on ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.5)';
+    g.lineWidth = r * 0.025;
+    g.beginPath();
+    starPath(g, ex, ey + r * 0.02, r * 0.11, 0.55, 6, on ? s.t * 3 : 0);
+    g.stroke();
+    dot(g, ex - r * 0.06, ey - r * 0.08, r * 0.05, '#fff');
+    // Small knowing smile.
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.05;
+    g.beginPath();
+    g.arc(r * 0.05, r * 0.42, r * 0.12, 0.2, Math.PI - 0.6);
+    g.stroke();
+    // Long bangs sweeping over the left eye.
+    icon(
+      g,
+      r,
+      '#7c3aed',
+      () => {
+        g.moveTo(-r * 0.9, -r * 0.35);
+        g.quadraticCurveTo(-r * 0.4, -r * 0.55, r * 0.15, -r * 0.3);
+        g.quadraticCurveTo(-r * 0.05, r * 0.05, -r * 0.2, r * 0.38);
+        g.quadraticCurveTo(-r * 0.45, r * 0.05, -r * 0.9, r * 0.1);
+        g.closePath();
+      },
+      0.04,
+    );
+    // The hood, with a star clasp.
+    hood(g, r, '#4c1d95', '#7c3aed');
+    g.beginPath();
+    starPath(g, 0, -r * 0.83, r * 0.13, 0.45, 5);
+    g.fillStyle = '#fde047';
+    g.fill();
+    finish(g, r, { shine: 0.7 });
   },
   samurai(g, r, s) {
-    // Katana across the back: drawn at an angle, hilt up when in stance.
+    // A young swordswoman: high ponytail, headband, katana on her back.
+    // Katana on her back: the hilt pokes up over the shoulder (higher, ready, in stance).
     g.save();
-    g.rotate(s.stance ? -0.9 : -0.5);
-    icon(g, r, '#e2e8f0', () => g.rect(-r * 1.45, -r * 0.06, r * 1.5, r * 0.12), 0.04);
-    icon(g, r, '#1f2937', () => g.rect(r * 0.05, -r * 0.09, r * 0.55, r * 0.18), 0.04);
-    icon(g, r, '#fbbf24', () => g.ellipse(r * 0.03, 0, r * 0.06, r * 0.2, 0, 0, Math.PI * 2), 0.04);
-    g.restore();
-    body(g, r, '#fca5a5', '#dc2626', '#7f1d1d');
-    // White headband with the knot tails flying behind.
-    inside(g, r, () => {
-      g.fillStyle = '#f8fafc';
-      g.fillRect(-r, -r * 0.5, r * 2, r * 0.26);
-      dot(g, 0, -r * 0.37, r * 0.08, '#dc2626');
-    });
-    const back = s.facing + Math.PI;
-    g.strokeStyle = '#f8fafc';
-    g.lineWidth = r * 0.12;
-    g.lineCap = 'round';
-    for (const k of [-0.25, 0.25]) {
+    g.rotate(s.stance ? -2.2 : -2.45);
+    icon(g, r, '#1f2937', () => g.rect(-r * 0.6, -r * 0.08, r * 1.65, r * 0.16), 0.04);
+    icon(g, r, '#fbbf24', () => g.ellipse(r * 1.05, 0, r * 0.07, r * 0.22, 0, 0, Math.PI * 2), 0.04);
+    icon(g, r, '#7f1d1d', () => g.rect(r * 1.1, -r * 0.07, r * 0.55, r * 0.14), 0.04);
+    g.strokeStyle = '#fde68a';
+    g.lineWidth = r * 0.03;
+    for (let i = 0; i < 4; i++) {
       g.beginPath();
-      g.moveTo(Math.cos(back) * r * 0.85, Math.sin(back) * r * 0.85 - r * 0.35);
-      g.lineTo(
-        Math.cos(back + k) * r * 1.45,
-        Math.sin(back + k) * r * 1.45 - r * 0.3 + Math.sin(s.t * 9 + k * 9) * r * 0.08,
-      );
+      g.moveTo(r * (1.17 + i * 0.12), -r * 0.07);
+      g.lineTo(r * (1.23 + i * 0.12), r * 0.07);
+      g.stroke();
+    }
+    g.restore();
+    // Ponytail swinging behind.
+    const sway = Math.sin(s.t * 6) * 0.15;
+    icon(
+      g,
+      r,
+      '#7f1d1d',
+      () => {
+        g.moveTo(r * 0.2, -r * 0.85);
+        g.quadraticCurveTo(r * (1.3 + sway), -r * 1.2, r * (1.15 + sway), -r * 0.2);
+        g.quadraticCurveTo(r * (0.95 + sway), -r * 0.7, r * 0.45, -r * 0.6);
+        g.closePath();
+      },
+      0.05,
+    );
+    skin(g, r);
+    animeEyes(g, r, s.facing, '#b91c1c', { angry: true, y: 0.05 });
+    // Firm mouth.
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.05;
+    g.beginPath();
+    g.moveTo(-r * 0.1, r * 0.45);
+    g.lineTo(r * 0.1, r * 0.45);
+    g.stroke();
+    // Hair: dark red fringe in sharp locks.
+    icon(
+      g,
+      r,
+      '#991b1b',
+      () => {
+        g.moveTo(-r * 0.98, -r * 0.05);
+        g.quadraticCurveTo(-r * 0.95, -r * 1.05, 0, -r * 1.02);
+        g.quadraticCurveTo(r * 0.95, -r * 1.05, r * 0.98, -r * 0.05);
+        g.lineTo(r * 0.7, -r * 0.35);
+        g.lineTo(r * 0.5, -r * 0.1);
+        g.lineTo(r * 0.3, -r * 0.42);
+        g.lineTo(r * 0.05, -r * 0.18);
+        g.lineTo(-r * 0.15, -r * 0.45);
+        g.lineTo(-r * 0.4, -r * 0.15);
+        g.lineTo(-r * 0.6, -r * 0.4);
+        g.closePath();
+      },
+      0.05,
+    );
+    // White headband with its tails flying.
+    g.save();
+    circle(g, 0, 0, r * 1.02);
+    g.clip();
+    g.fillStyle = '#f8fafc';
+    g.fillRect(-r, -r * 0.62, r * 2, r * 0.16);
+    g.restore();
+    g.strokeStyle = '#f8fafc';
+    g.lineWidth = r * 0.1;
+    g.lineCap = 'round';
+    for (const k of [0, 0.22]) {
+      g.beginPath();
+      g.moveTo(-r * 0.95, -r * 0.55);
+      g.lineTo(-r * 1.4, -r * (0.45 - k) + Math.sin(s.t * 9 + k * 9) * r * 0.1);
       g.stroke();
     }
     g.lineCap = 'butt';
-    eyes(g, r, s.facing, true, 0.08);
     finish(g, r);
   },
   rubber(g, r, s) {
-    body(g, r, '#fde68a', '#f59e0b', '#92400e');
-    // Stretchy rings around the middle.
-    inside(g, r, () => {
-      g.strokeStyle = 'rgba(146,64,14,0.45)';
-      g.lineWidth = r * 0.06;
-      for (const y of [0.35, 0.55]) {
-        g.beginPath();
-        g.ellipse(0, r * y, r * 0.95, r * 0.18, 0, 0, Math.PI * 2);
-        g.stroke();
-      }
-    });
-    eyes(g, r, s.facing, false, -0.12);
+    // A scrappy street boxer: messy teal hair, plaster on the cheek, a huge grin.
+    skin(g, r);
+    animeEyes(g, r, s.facing, '#0f766e', { y: -0.02 });
+    // The grin, teeth showing.
+    g.fillStyle = '#7f1d1d';
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.05;
+    g.beginPath();
+    g.moveTo(-r * 0.38, r * 0.32);
+    g.quadraticCurveTo(0, r * 0.78, r * 0.38, r * 0.32);
+    g.closePath();
+    g.fill();
+    g.stroke();
+    g.fillStyle = '#fff';
+    g.fillRect(-r * 0.3, r * 0.33, r * 0.6, r * 0.09);
+    // Plaster.
+    g.save();
+    g.translate(-r * 0.5, r * 0.22);
+    g.rotate(-0.4);
+    icon(g, r, '#fcd34d', () => g.rect(-r * 0.16, -r * 0.06, r * 0.32, r * 0.12), 0.03);
+    g.restore();
+    // Messy hair: tufts going every which way.
+    icon(
+      g,
+      r,
+      '#115e59',
+      () => {
+        g.moveTo(-r * 0.97, 0);
+        g.lineTo(-r * 1.15, -r * 0.4);
+        g.lineTo(-r * 0.85, -r * 0.55);
+        g.lineTo(-r * 0.95, -r * 0.95);
+        g.lineTo(-r * 0.45, -r * 0.85);
+        g.lineTo(-r * 0.3, -r * 1.25);
+        g.lineTo(0, -r * 0.92);
+        g.lineTo(r * 0.35, -r * 1.2);
+        g.lineTo(r * 0.45, -r * 0.85);
+        g.lineTo(r * 0.95, -r * 0.95);
+        g.lineTo(r * 0.85, -r * 0.55);
+        g.lineTo(r * 1.15, -r * 0.35);
+        g.lineTo(r * 0.97, 0);
+        g.lineTo(r * 0.7, -r * 0.35);
+        g.lineTo(r * 0.45, -r * 0.18);
+        g.lineTo(r * 0.25, -r * 0.42);
+        g.lineTo(0, -r * 0.22);
+        g.lineTo(-r * 0.3, -r * 0.45);
+        g.lineTo(-r * 0.5, -r * 0.2);
+        g.lineTo(-r * 0.75, -r * 0.4);
+        g.closePath();
+      },
+      0.05,
+    );
     finish(g, r);
-    // A red boxing glove ready in front.
+    // Wrapped fist ready in front.
     const fx = Math.cos(s.facing) * r * 0.95;
     const fy = Math.sin(s.facing) * r * 0.95;
     g.save();
     g.translate(fx, fy);
     g.rotate(s.facing);
-    icon(g, r, '#dc2626', () => g.ellipse(0, 0, r * 0.42, r * 0.36, 0, 0, Math.PI * 2));
-    icon(g, r, '#f8fafc', () => g.rect(-r * 0.55, -r * 0.22, r * 0.18, r * 0.44), 0.05);
-    g.fillStyle = 'rgba(255,255,255,0.5)';
-    g.beginPath();
-    g.ellipse(r * 0.05, -r * 0.15, r * 0.18, r * 0.08, 0, 0, Math.PI * 2);
-    g.fill();
+    icon(g, r, '#fcd9bd', () => g.ellipse(0, 0, r * 0.36, r * 0.32, 0, 0, Math.PI * 2));
+    g.strokeStyle = '#f8fafc';
+    g.lineWidth = r * 0.1;
+    for (const x of [-0.18, 0, 0.18]) {
+      g.beginPath();
+      g.moveTo(r * x, -r * 0.3);
+      g.lineTo(r * (x - 0.08), r * 0.3);
+      g.stroke();
+    }
     g.restore();
   },
   wave(g, r, s) {
+    // An energy fighter: swept-back silver hair with ice-blue tips, a blue headband.
+    // Charging, the hair lifts and glows and the eyes light up.
     const c = s.charging;
-    glow(g, r, '#38bdf8', 0.4 + c * 1.4);
-    body(g, r, '#7dd3fc', '#0284c7', '#082f49');
-    // An energy orb at the core that swells while charging.
-    const orb = r * (0.32 + c * 0.3 + Math.sin(s.t * 10) * 0.03);
-    inside(g, r, () => {
-      const grad = g.createRadialGradient(0, 0, 0, 0, 0, orb * 1.6);
-      grad.addColorStop(0, '#ffffff');
-      grad.addColorStop(0.4, '#a5f3fc');
-      grad.addColorStop(1, 'rgba(34,211,238,0)');
-      g.fillStyle = grad;
+    glow(g, r, '#38bdf8', 0.35 + c * 1.5);
+    const lift = c * r * 0.25;
+    const tip = c > 0 ? '#a5f3fc' : '#7dd3fc';
+    // Spikes swept back and up.
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI / 2 + (i - 2.5) * 0.42;
+      const len = r * (1.45 + (i % 2) * 0.18) + lift;
+      icon(
+        g,
+        r,
+        i % 2 ? '#e2e8f0' : '#cbd5e1',
+        () => {
+          g.moveTo(Math.cos(a - 0.3) * r * 0.75, Math.sin(a - 0.3) * r * 0.75);
+          g.lineTo(Math.cos(a) * len, Math.sin(a) * len - lift * 0.3);
+          g.lineTo(Math.cos(a + 0.3) * r * 0.75, Math.sin(a + 0.3) * r * 0.75);
+          g.closePath();
+        },
+        0.04,
+      );
+      dot(g, Math.cos(a) * (len - r * 0.12), Math.sin(a) * (len - r * 0.12) - lift * 0.3, r * 0.07, tip);
+    }
+    skin(g, r);
+    animeEyes(g, r, s.facing, c > 0.3 ? '#22d3ee' : '#0369a1', { angry: true, y: 0.08, glow: c });
+    // Shouting while it charges, a tight line otherwise.
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.05;
+    if (c > 0) {
+      g.fillStyle = '#7f1d1d';
       g.beginPath();
-      g.arc(0, 0, orb * 1.6, 0, Math.PI * 2);
+      g.ellipse(0, r * 0.5, r * 0.12, r * (0.06 + c * 0.1), 0, 0, Math.PI * 2);
       g.fill();
-      g.strokeStyle = 'rgba(224,242,254,0.8)';
-      g.lineWidth = r * 0.05;
-      for (let i = 0; i < 3; i++) {
-        const a = s.t * (4 + c * 8) + (i * Math.PI * 2) / 3;
-        g.beginPath();
-        g.arc(0, 0, orb * 1.25, a, a + 1.2);
-        g.stroke();
-      }
-    });
+      g.stroke();
+    } else {
+      g.beginPath();
+      g.moveTo(-r * 0.12, r * 0.48);
+      g.quadraticCurveTo(0, r * 0.44, r * 0.12, r * 0.48);
+      g.stroke();
+    }
+    // Front hair.
+    icon(
+      g,
+      r,
+      '#e2e8f0',
+      () => {
+        g.moveTo(-r * 0.97, -r * 0.1);
+        g.quadraticCurveTo(-r * 0.9, -r * 1.0, 0, -r * 1.0);
+        g.quadraticCurveTo(r * 0.9, -r * 1.0, r * 0.97, -r * 0.1);
+        g.lineTo(r * 0.55, -r * 0.45);
+        g.lineTo(r * 0.2, -r * 0.3);
+        g.lineTo(0, -r * 0.55);
+        g.lineTo(-r * 0.2, -r * 0.3);
+        g.lineTo(-r * 0.55, -r * 0.45);
+        g.closePath();
+      },
+      0.05,
+    );
+    // Headband.
+    g.save();
+    circle(g, 0, 0, r * 1.02);
+    g.clip();
+    g.fillStyle = '#1d4ed8';
+    g.fillRect(-r, -r * 0.6, r * 2, r * 0.15);
+    g.restore();
+    dot(g, 0, -r * 0.53, r * 0.08, '#fde047');
     finish(g, r);
   },
   barrier(g, r, s) {
-    glow(g, r, '#22d3ee', s.shielded ? 1.2 : 0.35);
-    body(g, r, '#a5f3fc', '#0891b2', '#083344');
-    // Hexagon cells.
+    // A mecha pilot in a round helmet: glowing visor slit, little antennae, cheek vents.
+    const up = s.shielded;
+    glow(g, r, '#22d3ee', up ? 1.2 : 0.3);
+    for (const sx of [-1, 1]) {
+      g.strokeStyle = INK;
+      g.lineWidth = r * 0.06;
+      g.beginPath();
+      g.moveTo(sx * r * 0.45, -r * 0.8);
+      g.lineTo(sx * r * 0.65, -r * 1.3);
+      g.stroke();
+      dot(g, sx * r * 0.65, -r * 1.3, r * 0.1, up ? '#67e8f9' : '#f97316');
+    }
+    body(g, r, '#e0f2fe', '#94a3b8', '#334155');
+    // Panel lines.
     inside(g, r, () => {
-      g.strokeStyle = 'rgba(207,250,254,0.55)';
-      g.lineWidth = r * 0.05;
-      const h = r * 0.34;
-      for (let row = -3; row <= 3; row++)
-        for (let col = -3; col <= 3; col++) {
-          const cx = col * h * 1.5;
-          const cy = row * h * 1.73 + (col % 2 ? h * 0.86 : 0);
-          g.beginPath();
-          for (let i = 0; i <= 6; i++) {
-            const a = (i / 6) * Math.PI * 2;
-            g.lineTo(cx + Math.cos(a) * h * 0.95, cy + Math.sin(a) * h * 0.95);
-          }
-          g.stroke();
-        }
+      g.strokeStyle = 'rgba(30,41,59,0.45)';
+      g.lineWidth = r * 0.04;
+      g.beginPath();
+      g.moveTo(0, -r);
+      g.lineTo(0, -r * 0.4);
+      g.moveTo(-r, r * 0.45);
+      g.lineTo(r, r * 0.45);
+      g.stroke();
+      g.fillStyle = '#0ea5e9';
+      g.fillRect(-r, r * 0.5, r * 2, r * 0.12);
     });
-    eyes(g, r, s.facing, false, 0);
+    // Visor with a scanning light.
+    icon(g, r, '#0f172a', () => g.roundRect(-r * 0.72, -r * 0.3, r * 1.44, r * 0.5, r * 0.25), 0.05);
+    const scan = Math.sin(s.t * 3) * r * 0.45 + Math.cos(s.facing) * r * 0.1;
+    const vis = g.createLinearGradient(scan - r * 0.3, 0, scan + r * 0.3, 0);
+    vis.addColorStop(0, 'rgba(34,211,238,0)');
+    vis.addColorStop(0.5, up ? 'rgba(165,243,252,1)' : 'rgba(34,211,238,0.9)');
+    vis.addColorStop(1, 'rgba(34,211,238,0)');
+    g.fillStyle = vis;
+    g.fillRect(-r * 0.66, -r * 0.13, r * 1.32, r * 0.16);
+    // Cheek vents.
+    g.strokeStyle = INK;
+    g.lineWidth = r * 0.04;
+    for (const sx of [-1, 1])
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        g.moveTo(sx * r * 0.55, r * (0.28 + i * 0.07));
+        g.lineTo(sx * r * 0.75, r * (0.28 + i * 0.07));
+        g.stroke();
+      }
     finish(g, r);
   },
   spider(g, r, s) {

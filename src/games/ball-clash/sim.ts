@@ -8,15 +8,15 @@ import { BALLS, DAMAGE_PER_RAW, type BallDef, type BallId } from './balls';
  * keep a cruising speed, bounce off walls and off each other with momentum (mass
  * matters), and bumping deals damage (randomised a little, with the odd critical).
  * Each ball's ability runs on its own clock or on hits; some fire projectiles
- * (hooks, bolts, bubbles, mirror clones) or leave spore patches. After SUDDEN_S
- * seconds the arena heats up and both balls lose HP every second, so every fight ends.
+ * (hooks, bolts, bubbles, mirror clones) or leave spore patches. A fight lasts at most
+ * TIME_LIMIT_S seconds: then the ball with the bigger share of its HP left wins.
  *
  * Players can "cheer": a tap pushes their own ball towards the tap (with a cooldown).
  * The sim reports what happened as events for the screen to draw and play sounds.
  */
 export const ARENA = { W: 100, H: 150 } as const;
-export const SUDDEN_S = 40;
-const SUDDEN_DPS = 2;
+/** When time runs out, the ball with more of its HP left wins. */
+export const TIME_LIMIT_S = 75;
 const STEP = 1 / 120;
 const BUMP_COOLDOWN = 0.3;
 /**
@@ -295,7 +295,7 @@ export type BattleEvent =
   | { kind: 'shell-block'; x: number; y: number; side: 0 | 1 }
   | { kind: 'curse'; x: number; y: number; side: 0 | 1; dmg: number }
   | { kind: 'portal'; x1: number; y1: number; x2: number; y2: number; side: 0 | 1 }
-  | { kind: 'sudden' }
+  | { kind: 'timeup'; side: 0 | 1 }
   | { kind: 'hazard'; hazard: HazardKind; x: number; y: number }
   | { kind: 'hazard-end'; hazard: HazardKind }
   | { kind: 'strike-call'; x: number; y: number }
@@ -512,7 +512,7 @@ export function bladeSegments(f: Fighter): { x1: number; y1: number; x2: number;
 /**
  * Arena troublemakers (the game's "ตัวป่วน" modifiers). The ones picked before the game
  * take turns: one at a time for HAZARD_S seconds, with a short gap, and none once the
- * arena heats up (that is chaos enough).
+ * clock is about to run out.
  */
 export type HazardKind = 'vortex' | 'lightning' | 'ice' | 'mushroom';
 export const HAZARD_KINDS: readonly HazardKind[] = ['vortex', 'lightning', 'ice', 'mushroom'];
@@ -564,7 +564,6 @@ export class Battle {
   winner: 0 | 1 | null = null;
   private bumpReadyAt = 0;
   private acc = 0;
-  private suddenAnnounced = false;
   private events: BattleEvent[] = [];
   /** The arena troublemaker that is on now, if any. */
   hazard: { kind: HazardKind; x: number; y: number; from: number; until: number } | null = null;
@@ -702,16 +701,8 @@ export class Battle {
         if (f.hpLog.length > 7) f.hpLog.shift();
       }
     }
-    if (this.t >= SUDDEN_S) {
-      if (!this.suddenAnnounced) {
-        this.suddenAnnounced = true;
-        this.events.push({ kind: 'sudden' });
-      }
-      // The heat keeps rising, so even two tanks healing each other cannot stall.
-      const dps = SUDDEN_DPS + (this.t - SUDDEN_S) * 0.2;
-      for (const me of this.f) if (this.t >= me.invulnUntil) me.hp -= dps * dt;
-    }
     this.checkKo();
+    if (!this.over && this.t >= TIME_LIMIT_S) this.timeUp();
   }
 
   private dirTo(from: { x: number; y: number }, to: { x: number; y: number }) {
@@ -846,13 +837,14 @@ export class Battle {
       me.power = 1;
       me.speed = me.def.speed;
     }
-    // Mask: once, when nearly beaten, trade HP shares with the enemy.
-    if (id === 'mask' && !me.masked && me.hp > 0 && me.hp < me.maxHp * 0.2) {
+    // Mask: once, when nearly beaten (or behind as time runs out), trade HP shares with the enemy.
+    if (id === 'mask' && !me.masked && me.hp > 0 && (me.hp < me.maxHp * 0.2 || TIME_LIMIT_S - this.t < 4)) {
       const mine = me.hp / me.maxHp;
       const theirs = foe.hp / foe.maxHp;
       if (theirs > mine) {
         me.masked = true;
-        me.hp = Math.min(theirs, 0.35) * me.maxHp;
+        // Nearly beaten it gets back at most 35%; at the buzzer it is a straight swap.
+        me.hp = Math.min(theirs, me.hp < me.maxHp * 0.2 ? 0.35 : 1) * me.maxHp;
         foe.hp = Math.max(1, mine * foe.maxHp);
         this.events.push({ kind: 'mask', x: me.x, y: me.y, side: me.side });
       }
@@ -1549,7 +1541,7 @@ export class Battle {
       this.mushroom = null;
       this.nextHazardAt = this.t + this.rng.range(4, 7);
     }
-    if (!this.hazard && this.t >= this.nextHazardAt && this.t < SUDDEN_S - 2) {
+    if (!this.hazard && this.t >= this.nextHazardAt && this.t < TIME_LIMIT_S - 5) {
       const others = this.hazards.filter((k) => k !== this.lastHazard);
       const pool = others.length ? others : this.hazards;
       const kind = pool[Math.floor(this.rng.range(0, pool.length))] ?? pool[0]!;
@@ -2053,6 +2045,17 @@ export class Battle {
       if (foe.hp > 0) this.heal(foe, 15);
     }
     return taken;
+  }
+
+  /** Time is up: the bigger share of HP left wins (a dead heat is a coin toss). */
+  private timeUp() {
+    const [a, b] = this.f;
+    const pa = a.hp / a.maxHp;
+    const pb = b.hp / b.maxHp;
+    this.winner = pa > pb ? 0 : pb > pa ? 1 : this.rng.chance(0.5) ? 0 : 1;
+    this.events.push({ kind: 'timeup', side: this.winner });
+    const loser = this.f[this.winner === 0 ? 1 : 0];
+    this.events.push({ kind: 'ko', side: loser.side, x: loser.x, y: loser.y });
   }
 
   private checkKo() {

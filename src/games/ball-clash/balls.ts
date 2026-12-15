@@ -347,7 +347,7 @@ export const BALLS: Record<BallId, BallDef> = {
       'เริ่มต้นเปราะ ถ้ารอดครบ 8 วินาทีจะฟักเป็นไดโนเสาร์ ตัวใหญ่ เลือด +40 และชนแรง {4}',
       'Starts fragile. Survive 8 s and it hatches into a dinosaur: bigger, +40 HP, bumps for {4}.',
     ],
-    { radius: 9.8, mass: 0.9, speed: 44, skill: 0.87 },
+    { radius: 9.8, mass: 0.9, speed: 44, skill: 1.05 },
   ),
   magnet: B(
     'magnet',
@@ -548,10 +548,10 @@ export const BALLS: Record<BallId, BallDef> = {
     'magic',
     ['ลูกหน้ากาก', 'Mask Ball'],
     [
-      'ครั้งเดียวต่อไฟต์: พอเลือดต่ำกว่า 20% สลับเปอร์เซ็นต์เลือดกับศัตรู (ได้คืนไม่เกิน 35%) · ชนแรง {5}',
-      'Once a fight: when it drops below 20% HP it swaps HP percentages with the enemy (getting back at most 35%). Bumps for {5}.',
+      'ครั้งเดียวต่อไฟต์: พอเลือดต่ำกว่า 20% (หรือเลือดน้อยกว่าตอนใกล้หมดเวลา) สลับเปอร์เซ็นต์เลือดกับศัตรู (ตอนเลือดต่ำได้คืนไม่เกิน 35%) · ชนแรง {5}',
+      'Once a fight: below 20% HP (or behind as time runs out) it swaps HP percentages with the enemy (from low HP it gets back at most 35%). Bumps for {5}.',
     ],
-    { radius: 10.3, mass: 1, speed: 48, bump: 5, skill: 0.08 },
+    { radius: 10.3, mass: 1, speed: 48, bump: 5, skill: 0.32 },
   ),
   magician: B(
     'magician',
