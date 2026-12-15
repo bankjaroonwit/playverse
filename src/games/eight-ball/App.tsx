@@ -20,7 +20,7 @@ import { BALL_R, Table, isSolid, isStripe, type TableEvent } from './sim';
 
 const TEXT = {
   th: {
-    howTo: 'แตะโต๊ะเพื่อเล็ง ดึงแถบแรงด้านขวาลงแล้วปล่อยเพื่อแทง ลงลูกกลุ่มตัวเองให้หมดแล้วปิดด้วยลูก 8',
+    howTo: 'ลากนิ้วหมุนรอบลูกขาวเพื่อเล็ง ดึงแถบแรงด้านขวาลงแล้วปล่อยเพื่อแทง ลงลูกกลุ่มตัวเองให้หมดแล้วปิดด้วยลูก 8',
     soloGoal: 'สู้กับคอม ใครลงลูก 8 ได้ถูกจังหวะก่อนชนะ',
     duoGoal: 'ผลัดกันแทง ใครลงลูก 8 ได้ถูกจังหวะก่อนชนะ',
     cpu: 'คอม',
@@ -32,9 +32,9 @@ const TEXT = {
     got: (n: string, g: string) => `${n} ได้${g}!`,
     foul: { scratch: 'ฟาวล์! ลูกขาวลงหลุม', miss: 'ฟาวล์! แทงไม่โดนลูก', wrong: 'ฟาวล์! โดนลูกผิดกลุ่มก่อน' },
     inHand: (n: string) => `${n} ได้ลูกขาวในมือ วางตรงไหนก็ได้`,
-    breakHint: 'เบรก! ลากลูกขาวได้ · แตะโต๊ะเล็ง · ดึงแถบขวาลงแล้วปล่อย',
-    handHint: 'ลากลูกขาวไปวางได้ · แตะโต๊ะเล็ง · ดึงแถบขวาลงแล้วปล่อย',
-    aimHint: 'แตะหรือลากบนโต๊ะเพื่อเล็ง · ดึงแถบขวาลงแล้วปล่อย',
+    breakHint: 'เบรก! ลากลูกขาวได้ · ลากนิ้วหมุนรอบลูกขาวเพื่อเล็ง · ดึงแถบขวาลงแล้วปล่อย',
+    handHint: 'ลากลูกขาวไปวางได้ · ลากนิ้วหมุนรอบลูกขาวเพื่อเล็ง · ดึงแถบขวาลงแล้วปล่อย',
+    aimHint: 'ลากนิ้วหมุนรอบลูกขาวเพื่อเล็ง (กดตรงไหนก็ได้) · ดึงแถบขวาลงแล้วปล่อย',
     power: 'แรง',
     timeUp: 'หมดเวลา! แทงให้อัตโนมัติ',
     respot: 'ลูก 8 ลงตอนเบรก วางกลับที่เดิม',
@@ -61,9 +61,10 @@ const TEXT = {
     foul: { scratch: 'Foul! Scratch', miss: 'Foul! Missed everything', wrong: 'Foul! Wrong ball first' },
     inHand: (n: string) => `${n} has ball in hand: place it anywhere`,
     breakHint:
-      'Break! Drag the cue ball behind the line · tap the table to aim · pull the right bar down and let go',
-    handHint: 'Drag the cue ball into place · tap the table to aim · pull the right bar down and let go',
-    aimHint: 'Tap or drag on the table to aim · pull the right bar down and let go to shoot',
+      'Break! Drag the cue ball behind the line · drag round the cue ball to aim · pull the right bar down and let go',
+    handHint:
+      'Drag the cue ball into place · drag round the cue ball to aim · pull the right bar down and let go',
+    aimHint: 'Drag round the cue ball to aim (touch anywhere) · pull the right bar down and let go to shoot',
     power: 'Power',
     timeUp: 'Time up! Auto shot',
     respot: 'The 8 dropped on the break: back on the spot',
@@ -123,6 +124,8 @@ export function EightBall({ ctx, life }: GameAppProps) {
   const groupLeft = useRef(0);
   const clock = useRef(0);
   const drag = useRef<'aim' | 'place' | null>(null);
+  /** While turning the aim: the finger's last angle around the cue ball. */
+  const turnFrom = useRef<number | null>(null);
   /** Where the cue points (kept between touches), and the power bar being pulled. */
   const aimAngle = useRef(-Math.PI / 2);
   const pull = useRef<{ y: number; h: number } | null>(null);
@@ -363,12 +366,26 @@ export function EightBall({ ctx, life }: GameAppProps) {
     const rect = e.currentTarget.getBoundingClientRect();
     return toTable(e.clientX - rect.left, e.clientY - rect.top, rect.width, rect.height);
   };
-  /** Point the cue from the cue ball towards a spot on the table. */
-  const aimAt = (x: number, y: number) => {
+  /**
+   * Turn the aim by how far the finger goes round the cue ball, wherever you touch: behind
+   * the ball, beside it, anywhere. Touching never makes the cue jump.
+   */
+  const turnWith = (x: number, y: number) => {
     const c = table.current!.cue;
-    if (Math.hypot(x - c.x, y - c.y) < 0.5) return;
-    aimAngle.current = Math.atan2(y - c.y, x - c.x);
-    view.current!.aim = { angle: aimAngle.current, power: 0 };
+    // Right on top of the ball the angle is too jumpy to use.
+    if (Math.hypot(x - c.x, y - c.y) < 5) {
+      turnFrom.current = null;
+      return;
+    }
+    const a = Math.atan2(y - c.y, x - c.x);
+    if (turnFrom.current !== null) {
+      let d = a - turnFrom.current;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      aimAngle.current += d;
+      view.current!.aim = { angle: aimAngle.current, power: 0 };
+    }
+    turnFrom.current = a;
   };
   const onDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (phaseRef.current !== 'aim' || drag.current || !table.current) return;
@@ -377,7 +394,8 @@ export function EightBall({ ctx, life }: GameAppProps) {
     const c = table.current.cue;
     const canMove = m.breakShot || m.inHand;
     drag.current = canMove && Math.hypot(p.x - c.x, p.y - c.y) < BALL_R + 6 ? 'place' : 'aim';
-    if (drag.current === 'aim') aimAt(p.x, p.y);
+    turnFrom.current = null;
+    if (drag.current === 'aim') turnWith(p.x, p.y);
     e.currentTarget.setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -390,7 +408,7 @@ export function EightBall({ ctx, life }: GameAppProps) {
       view.current!.aim = { angle: aimAngle.current, power: 0 };
       return;
     }
-    aimAt(p.x, p.y);
+    turnWith(p.x, p.y);
   };
   const onUp = () => {
     if (drag.current === 'place') ctx.audio.play('tap');
