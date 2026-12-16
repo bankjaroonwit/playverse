@@ -26,6 +26,22 @@ export interface Float {
   color: string;
 }
 
+/** The square a move just ended on, lit up in the mover's colour (`n` replays the effect). */
+export interface Landed {
+  tile: number;
+  color: string;
+  n: number;
+}
+
+/** Where the dice are sending a token: the squares on the way and the one it stops on. */
+export interface Target {
+  tile: number;
+  trail: number[];
+  color: string;
+  n: number;
+  sum: number;
+}
+
 export interface Flight {
   id: number;
   from: number;
@@ -67,6 +83,8 @@ export function Board({
   cornerLabels,
   title,
   boomRegions,
+  landed,
+  target,
 }: {
   owner: readonly number[];
   houses: readonly number[];
@@ -79,6 +97,8 @@ export function Board({
   cornerLabels: Record<string, string>;
   title: string;
   boomRegions: readonly string[];
+  landed: Landed | null;
+  target: Target | null;
 }) {
   const area = useRef<HTMLDivElement>(null);
   const [s, setS] = useState(300);
@@ -155,22 +175,51 @@ export function Board({
           const own = owner[i]!;
           const big = w === h;
           const boom = t.kind === 'prop' && boomRegions.includes(t.region);
+          const hit = landed?.tile === i;
+          const lm = houses[i]! >= 4;
           return (
             <div
               key={i}
-              className={`tt-tile${big ? ' tt-corner' : ''}`}
+              className={`tt-tile${big ? ' tt-corner' : ''}${lm ? ' tt-lm-tile' : ''}`}
               style={{
                 left: x,
                 top: y,
                 width: w,
                 height: h,
-                boxShadow:
-                  focus === i
+                boxShadow: hit
+                  ? `0 0 0 ${3 * k}px ${landed.color}, 0 0 0 ${4.5 * k}px #fff, 0 0 ${22 * k}px ${6 * k}px ${landed.color}`
+                  : focus === i
                     ? `0 0 0 ${2 * k}px #fde047, 0 0 ${16 * k}px #fde047, inset 0 -3px 0 rgba(124,45,18,.22)`
                     : undefined,
-                zIndex: focus === i ? 2 : 1,
+                zIndex: hit ? 3 : focus === i ? 2 : 1,
               }}
             >
+              {target?.tile === i && (
+                <span
+                  key={`aim${target.n}`}
+                  className="tt-aim"
+                  style={{ '--c': target.color } as CSSProperties}
+                />
+              )}
+              {target && target.tile !== i && target.trail.includes(i) && (
+                <span
+                  key={`tr${target.n}`}
+                  className="tt-trail"
+                  style={
+                    {
+                      '--c': target.color,
+                      animationDelay: `${target.trail.indexOf(i) * 60}ms`,
+                    } as CSSProperties
+                  }
+                />
+              )}
+              {hit && (
+                <span
+                  key={`hit${landed.n}`}
+                  className="tt-hit"
+                  style={{ '--c': landed.color } as CSSProperties}
+                />
+              )}
               {t.kind === 'prop' && (
                 <span
                   className="tt-roof"
@@ -230,7 +279,64 @@ export function Board({
             </div>
           );
         })}
-        {/* Standing things: flags, houses, resorts */}
+        {/* The landing: ripples on the square and a bouncing marker above it */}
+        {landed &&
+          (() => {
+            const { x, y } = centre(landed.tile, s);
+            return [
+              <div
+                key={`rip${landed.n}`}
+                className="tt-ripple"
+                style={{
+                  left: x - 22 * k,
+                  top: y - 22 * k,
+                  width: 44 * k,
+                  height: 44 * k,
+                  borderColor: landed.color,
+                }}
+              />,
+              up(
+                x - 11 * k,
+                y - 30 * k,
+                <div key={`pin${landed.n}`} className="tt-pin" style={{ fontSize: 20 * k }}>
+                  <svg width={22 * k} height={26 * k} viewBox="0 0 22 26">
+                    <path
+                      d="M11 25 L3 12 A9 9 0 1 1 19 12 Z"
+                      fill={landed.color}
+                      stroke="#1c0a03"
+                      strokeWidth={1.6}
+                    />
+                    <circle cx={11} cy={9.5} r={3.6} fill="#fff" stroke="#1c0a03" strokeWidth={1} />
+                  </svg>
+                </div>,
+                `pin${landed.n}`,
+                { zIndex: 8 },
+              ),
+            ];
+          })()}
+        {/* The dice's destination: a target flag bobbing over the square */}
+        {target &&
+          (() => {
+            const { x, y } = centre(target.tile, s);
+            return up(
+              x - 16 * k,
+              y - 26 * k,
+              <div key={`tg${target.n}`} className="tt-target" style={{ width: 32 * k }}>
+                <div
+                  className="tt-target-tag"
+                  style={{ background: target.color, fontSize: 12 * k, padding: `${1 * k}px ${5 * k}px` }}
+                >
+                  🎯 {target.sum}
+                </div>
+                <svg width={12 * k} height={10 * k} viewBox="0 0 12 10">
+                  <path d="M0 0 H12 L6 10 Z" fill={target.color} stroke="#1c0a03" strokeWidth={1.2} />
+                </svg>
+              </div>,
+              `tg${target.n}`,
+              { zIndex: 8 },
+            );
+          })()}
+        {/* Standing things: flags, houses, landmarks */}
         {TILES.map((_, i) => {
           const own = owner[i]!;
           if (own < 0) return null;
@@ -240,12 +346,13 @@ export function Board({
           if (h === 0) return up(x + 3 * k, y - 2 * k, <Flag c={c} k={k} />, `f${i}`);
           if (h === 4)
             return up(
-              x - 15 * k,
-              y + 2 * k,
-              <div key={`r${i}`} className="tt-pop">
-                <Resort k={k} />
+              x - 23 * k,
+              y + 4 * k,
+              <div key={`r${i}`} className="tt-pop tt-lm">
+                <Landmark c={c} k={k} />
               </div>,
               `r${i}`,
+              { zIndex: 4 },
             );
           return up(
             x - (h * 11 * k) / 2,
@@ -434,22 +541,25 @@ const ThaiHouse = ({ c, k }: { c: string; k: number }) => (
   </svg>
 );
 
-const Resort = ({ k }: { k: number }) => (
-  <svg width={30 * k} height={34 * k} viewBox="0 -2 30 36">
-    <path d="M2 13 L15 2 L28 13 Z" fill="#b91c1c" stroke="#1c0a03" />
-    <path d="M15 2 L12 -1 M15 2 L18 -1" stroke="#fbbf24" strokeWidth={1.6} />
-    <path d="M5 19 L15 11 L25 19 Z" fill="#dc2626" stroke="#1c0a03" />
-    <rect x={5} y={13} width={20} height={18} fill="#fde68a" stroke="#1c0a03" />
-    <g fill="#0ea5e9">
-      <rect x={8} y={16} width={3} height={3} />
-      <rect x={13.5} y={16} width={3} height={3} />
-      <rect x={19} y={16} width={3} height={3} />
-      <rect x={8} y={22} width={3} height={3} />
-      <rect x={19} y={22} width={3} height={3} />
-    </g>
-    <rect x={13} y={23} width={4} height={8} fill="#7c2d12" />
-    <rect x={2} y={31} width={26} height={2.5} fill="#78350f" />
-    <circle cx={27} cy={11} r={2} fill="#fde047" />
+/** The landmark: a golden prang on a tiered base, with the owner's banner. */
+const Landmark = ({ c, k }: { c: string; k: number }) => (
+  <svg width={46 * k} height={64 * k} viewBox="0 -4 34 52" style={{ overflow: 'visible' }}>
+    <path
+      d="M17 -3 L19 8 L22 14 L24 26 L10 26 L12 14 L15 8 Z"
+      fill="url(#tt-gold)"
+      stroke="#78350f"
+      strokeWidth={1}
+    />
+    <path d="M13 17 h8 M12 21 h10" stroke="#78350f" strokeWidth={0.8} opacity={0.7} />
+    <circle cx={17} cy={-3} r={1.8} fill="#fff7cc" />
+    <path d="M4 30 L17 22 L30 30 Z" fill="#b91c1c" stroke="#1c0a03" />
+    <rect x={6} y={30} width={22} height={9} fill="url(#tt-gold)" stroke="#78350f" />
+    <rect x={9} y={32} width={3} height={5} fill="#7f1d1d" />
+    <rect x={15.5} y={32} width={3} height={7} rx={1.5} fill="#7f1d1d" />
+    <rect x={22} y={32} width={3} height={5} fill="#7f1d1d" />
+    <rect x={2} y={39} width={30} height={4} fill="url(#tt-gold)" stroke="#78350f" />
+    <path d="M30 22 V8" stroke="#1c0a03" strokeWidth={1.1} />
+    <path d="M30 8.5 L36 11 L30 13.5 Z" fill={c} stroke="#1c0a03" strokeWidth={0.7} />
   </svg>
 );
 
@@ -504,6 +614,24 @@ const CSS = `
 .tt-ring { position: absolute; border-radius: 50%; border: 2.5px dashed #fbbf24; box-shadow: 0 0 10px rgba(251,191,36,.7); animation: tt-spin 3s linear infinite; }
 .tt-coin { display: grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff7d6, #fbbf24 50%, #b45309); border: 1px solid #7c2d12; color: #7c2d12; font-weight: 700; }
 .tt-float { white-space: nowrap; font-weight: 800; font-family: Mitr, Kanit, sans-serif; text-shadow: 0 2px 0 #1c0a03, 0 0 8px rgba(0,0,0,.6); transform: translateX(-50%); animation: tt-rise 1.3s ease-out both; }
+.tt-lm { filter: drop-shadow(0 0 4px #fde047) drop-shadow(0 0 10px rgba(251,191,36,.7)); }
+.tt-lm::after { content: ''; position: absolute; left: 50%; bottom: 20%; width: 10px; height: 160%; transform: translateX(-50%); background: linear-gradient(to top, rgba(253,224,71,.55), transparent); filter: blur(3px); animation: tt-beam 1.8s ease-in-out infinite; pointer-events: none; }
+.tt-lm-tile { background: radial-gradient(circle at 50% 45%, #fff7cc, #fcd34d 75%) !important; }
+.tt-hit { position: absolute; inset: 0; background: var(--c); opacity: 0; animation: tt-hit 1.4s ease-out both, tt-hit-loop 1.1s ease-in-out 1.4s infinite; pointer-events: none; mix-blend-mode: multiply; }
+.tt-aim { position: absolute; inset: 2px; border: 3px dashed var(--c); border-radius: 4px; pointer-events: none; box-shadow: inset 0 0 10px var(--c); animation: tt-aim 0.7s ease-in-out infinite alternate; }
+.tt-trail { position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: var(--c); border: 1.5px solid #fff; pointer-events: none; opacity: 0; animation: tt-trail .3s ease-out both; }
+.tt-target { display: flex; flex-direction: column; align-items: center; animation: tt-pin-drop .4s cubic-bezier(.3,1.6,.5,1) both, tt-pin-bob .8s ease-in-out .4s infinite; filter: drop-shadow(0 3px 2px rgba(0,0,0,.5)); }
+.tt-target-tag { color: #fff; font-weight: 800; border-radius: 8px; border: 1.5px solid #1c0a03; white-space: nowrap; text-shadow: 0 1px 0 rgba(0,0,0,.5); font-family: Mitr, Kanit, sans-serif; }
+@keyframes tt-aim { 0% { opacity: .55; transform: scale(.96) } 100% { opacity: 1; transform: scale(1) } }
+@keyframes tt-trail { 0% { opacity: 0; transform: scale(0) } 100% { opacity: .85; transform: scale(1) } }
+.tt-ripple { position: absolute; border-radius: 50%; border: 3px solid; pointer-events: none; z-index: 4; animation: tt-ripple 1.6s ease-out infinite; }
+.tt-pin { animation: tt-pin-drop .45s cubic-bezier(.3,1.6,.5,1) both, tt-pin-bob 1s ease-in-out .45s infinite; transform-origin: 50% 100%; filter: drop-shadow(0 3px 2px rgba(0,0,0,.5)); }
+@keyframes tt-hit { 0% { opacity: .75 } 100% { opacity: .3 } }
+@keyframes tt-hit-loop { 0%, 100% { opacity: .3 } 50% { opacity: .5 } }
+@keyframes tt-ripple { 0% { transform: scale(.4); opacity: 1 } 100% { transform: scale(1.8); opacity: 0 } }
+@keyframes tt-pin-drop { 0% { transform: translateY(-40px) scale(.6); opacity: 0 } 100% { transform: none; opacity: 1 } }
+@keyframes tt-pin-bob { 0%, 100% { transform: translateY(0) } 50% { transform: translateY(-5px) } }
+@keyframes tt-beam { 0%, 100% { opacity: .5 } 50% { opacity: 1 } }
 .tt-pop { animation: tt-popin .5s cubic-bezier(.3,1.7,.5,1) both; transform-origin: 50% 100%; }
 @keyframes tt-hop { 0% { transform: translateY(0) } 50% { transform: translateY(-40%) } 100% { transform: translateY(0) } }
 @keyframes tt-rise { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.6) } 20% { opacity: 1; transform: translate(-50%, -6px) scale(1.1) } 100% { opacity: 0; transform: translate(-50%, -34px) scale(1) } }

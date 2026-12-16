@@ -4,7 +4,9 @@ import {
   CHAR_IDS,
   START_CASH,
   TILES,
+  LANDMARK,
   buildCost,
+  buildOptions,
   buyPrice,
   cpuChoice,
   decide,
@@ -14,8 +16,10 @@ import {
   ranking,
   rent,
   roll,
+  takeoverPrice,
   worth,
   buyTicket,
+  type Decision,
   type Event,
   type Game,
   type Options,
@@ -52,11 +56,11 @@ function playOut(g: Game, seed: number) {
   for (let turns = 0; g.winner === null && turns < 3000; turns++) {
     const ev: Event[] = [];
     if (rng.chance(0.3)) buyTicket(g, rng, ev);
-    const d = roll(g, rng, ev);
+    let d: Decision | null = roll(g, rng, ev);
     const dice = ev.find((e) => e.kind === 'dice') as Extract<Event, { kind: 'dice' }>;
-    if (d && g.winner === null) {
+    while (d && g.winner === null) {
       const c = cpuChoice(g, d, rng);
-      decide(g, d, c.choice, ev, c.haggle ? (rng.chance(0.5) ? 0.5 : 1.5) : 1);
+      d = decide(g, d, c.choice, ev, c.haggle ? (rng.chance(0.5) ? 0.5 : 1.5) : 1, c.level);
     }
     endTurn(g, rng, dice.dice[0] === dice.dice[1], ev);
     for (const p of g.players) expect(p.cash).toBeGreaterThanOrEqual(0);
@@ -76,14 +80,16 @@ describe('board and money', () => {
     const cm = idx('เชียงใหม่');
     const st = idx('สุโขทัย');
     g.owner[cm] = 0;
-    expect(rent(g, cm)).toBe(100);
+    expect(rent(g, cm)).toBe(250);
     g.owner[st] = 0;
-    expect(rent(g, cm)).toBe(200);
+    expect(rent(g, cm)).toBe(500);
     g.houses[cm] = 2;
-    expect(rent(g, cm)).toBe(1200);
+    expect(rent(g, cm)).toBe(1450);
     g.opts = { ...PLAIN, seasons: true };
     g.season = 'cool';
-    expect(rent(g, cm)).toBe(2400);
+    expect(rent(g, cm)).toBe(2900);
+    g.houses[cm] = LANDMARK;
+    expect(rent(g, cm)).toBe(7200);
   });
 
   it('transport rent grows with how many you own', () => {
@@ -127,6 +133,82 @@ describe('board and money', () => {
   });
 });
 
+describe('building, landmarks and takeovers', () => {
+  it('any square of yours can be built on, up to 3 houses at once, then the landmark', () => {
+    const g = newGame(seats(2), PLAIN);
+    const cm = idx('เชียงใหม่');
+    g.owner[cm] = 0;
+    expect(buildOptions(g, 0, cm).map((o) => o.level)).toEqual([1, 2, 3]);
+    expect(buildOptions(g, 0, cm).map((o) => o.cost)).toEqual([600, 1200, 1800]);
+    const ev: Event[] = [];
+    decide(g, { kind: 'build', tile: cm, options: buildOptions(g, 0, cm) }, true, ev, 1, 3);
+    expect(g.houses[cm]).toBe(3);
+    expect(g.players[0]!.cash).toBe(START_CASH - 1800);
+    expect(buildOptions(g, 0, cm)).toEqual([{ level: LANDMARK, cost: 1200 }]);
+    g.players[0]!.cash = 500;
+    expect(buildOptions(g, 0, cm)).toEqual([]);
+  });
+
+  it('buying a fresh plot offers to build on it straight away', () => {
+    const g = newGame(seats(2), PLAIN);
+    const cm = idx('เชียงใหม่');
+    const next = decide(g, { kind: 'buy', tile: cm, price: 1200 }, true, []);
+    expect(next?.kind).toBe('build');
+  });
+
+  it('after paying rent you may take the square over; landmarks never', () => {
+    const g = newGame(seats(2), PLAIN);
+    const cm = idx('เชียงใหม่');
+    g.owner[cm] = 1;
+    g.houses[cm] = 1;
+    const price = takeoverPrice(g, cm);
+    expect(price).toBe(Math.round(((1200 + 600) * 1.5) / 50) * 50);
+    const ev: Event[] = [];
+    const next = decide(g, { kind: 'rent', tile: cm, amount: rent(g, cm), owner: 1 }, true, ev);
+    expect(next).toEqual({ kind: 'takeover', tile: cm, price, owner: 1 });
+    const before = g.players[1]!.cash;
+    decide(g, next!, true, ev);
+    expect(g.owner[cm]).toBe(0);
+    expect(g.houses[cm]).toBe(1);
+    expect(g.players[1]!.cash).toBe(before + price);
+    g.owner[cm] = 1;
+    g.houses[cm] = LANDMARK;
+    expect(takeoverPrice(g, cm)).toBe(0);
+    expect(decide(g, { kind: 'rent', tile: cm, amount: 0, owner: 1 }, true, [])).toBeNull();
+  });
+
+  it('three whole regions win on the spot, so do three landmarks', () => {
+    const g = newGame(seats(3), PLAIN);
+    for (const name of ['บุรีรัมย์', 'อุบลฯ', 'เชียงราย', 'น่าน', 'เชียงใหม่']) g.owner[idx(name)] = 2;
+    g.turn = 2;
+    const ev: Event[] = [];
+    decide(g, { kind: 'buy', tile: idx('สุโขทัย'), price: 1300 }, true, ev);
+    expect(g.winner).toBe(2);
+    expect(g.endReason).toBe('regions');
+    expect(ranking(g)[0]).toBe(2);
+
+    const h = newGame(seats(2), PLAIN);
+    for (const name of ['ภูเก็ต', 'กระบี่']) {
+      h.owner[idx(name)] = 0;
+      h.houses[idx(name)] = LANDMARK;
+    }
+    const ay = idx('อยุธยา');
+    h.owner[ay] = 0;
+    h.houses[ay] = 3;
+    decide(h, { kind: 'build', tile: ay, options: buildOptions(h, 0, ay) }, true, [], 1, LANDMARK);
+    expect(h.endReason).toBe('landmarks');
+    expect(h.winner).toBe(0);
+  });
+
+  it('the first bankruptcy ends the game, the richest still standing wins', () => {
+    const g = newGame(seats(4), PLAIN);
+    g.players[3]!.cash = 50000;
+    pay(g, 0, 1, 999999, 'rent', []);
+    expect(g.endReason).toBe('bankrupt');
+    expect(g.winner).toBe(3);
+  });
+});
+
 describe('whole games', () => {
   it('always end with a winner, with every option and troublemaker on', { timeout: 60_000 }, () => {
     for (let s = 1; s <= 40; s++) {
@@ -135,7 +217,8 @@ describe('whole games', () => {
       expect(g.round).toBeLessThanOrEqual(g.opts.rounds + 1);
       const order = ranking(g);
       expect(order[0]).toBe(g.winner);
-      expect(worth(g, order[0]!)).toBeGreaterThanOrEqual(worth(g, order[order.length - 1]!));
+      if (g.endReason === 'rounds' || g.endReason === 'bankrupt')
+        expect(worth(g, order[0]!)).toBeGreaterThanOrEqual(worth(g, order[order.length - 1]!));
     }
   });
 

@@ -4,7 +4,9 @@ import type { SeededRng } from '@/core/services';
  * Thai Tycoon rules (pure, unit-tested). A 28-square loop: provinces to buy, transport
  * links, fortune sticks, tax, and four corners. Every action returns a list of events the
  * screen plays back. Turns go: (maybe buy a lottery ticket) → roll → move → land →
- * (maybe a decision: buy / pay or haggle / build) → end of turn.
+ * (maybe a decision: buy / pay or haggle, then maybe take over / build) → end of turn.
+ * The game ends at the round limit, on the first bankruptcy, or when someone holds three
+ * whole regions or three landmarks.
  */
 
 export type Region = 'isan' | 'upper' | 'north' | 'west' | 'central' | 'east' | 'south' | 'bkk';
@@ -68,8 +70,17 @@ export const TILES: readonly Tile[] = [
 ];
 export const JAIL = TILES.findIndex((t) => t.kind === 'jail');
 export const N = TILES.length;
-export const SALARY = 2000;
-export const START_CASH = 12000;
+export const SALARY = 1500;
+export const START_CASH = 10000;
+/** Rent as a share of the land price: bare land, 1–3 Thai houses, landmark. */
+export const RENT_MULT = [0.2, 0.6, 1.2, 1.8, 3] as const;
+/** Level 4 is the landmark: it needs 3 houses first and can never be taken over. */
+export const LANDMARK = 4;
+/** Taking a square over costs this many times what it is worth (land + buildings). */
+export const TAKEOVER = 1.5;
+/** Whole regions, or landmarks, that win the game on the spot. */
+export const WIN_REGIONS = 3;
+export const WIN_LANDMARKS = 3;
 export const FINE = 500;
 export const TICKET = 100;
 export const LOTTERY_SEED = 1000;
@@ -177,7 +188,7 @@ export interface Game {
   players: Player[];
   /** Owner of each square (player index), or -1. */
   owner: number[];
-  /** Houses on each square: 0–3, 4 = resort. */
+  /** Buildings on each square: 0–3 Thai houses, 4 = landmark. */
   houses: number[];
   turn: number;
   round: number;
@@ -185,13 +196,20 @@ export interface Game {
   lotteryPot: number;
   templePot: number;
   winner: number | null;
+  /** Why the game ended. */
+  endReason: EndReason | null;
   doubles: number;
 }
+
+export type EndReason = 'rounds' | 'bankrupt' | 'regions' | 'landmarks';
 
 export type Decision =
   | { kind: 'buy'; tile: number; price: number }
   | { kind: 'rent'; tile: number; amount: number; owner: number }
-  | { kind: 'build'; tile: number; cost: number; level: number };
+  /** Build on your own square: each option is a level you can reach now and what it costs. */
+  | { kind: 'build'; tile: number; options: { level: number; cost: number }[] }
+  /** Buy someone else's square off them (after paying the rent). */
+  | { kind: 'takeover'; tile: number; price: number; owner: number };
 
 export type Event =
   | { kind: 'dice'; who: number; dice: [number, number] }
@@ -200,7 +218,8 @@ export type Event =
   | { kind: 'gain'; who: number; amount: number; why: string }
   | { kind: 'pay'; who: number; to: number | null; amount: number; why: string }
   | { kind: 'buy'; who: number; tile: number; price: number }
-  | { kind: 'build'; who: number; tile: number; level: number }
+  | { kind: 'build'; who: number; tile: number; level: number; cost: number }
+  | { kind: 'takeover'; who: number; from: number; tile: number; price: number }
   | { kind: 'sell'; who: number; tile: number; amount: number }
   | { kind: 'card'; who: number; card: Card }
   | { kind: 'jail'; who: number }
@@ -214,7 +233,7 @@ export type Event =
   | { kind: 'temple'; who: number; amount: number }
   | { kind: 'again'; who: number }
   | { kind: 'round'; round: number }
-  | { kind: 'end'; winner: number };
+  | { kind: 'end'; winner: number; reason: EndReason };
 
 export function newGame(seats: { name: string; cpu: boolean; char: Char }[], opts: Options): Game {
   return {
@@ -228,6 +247,7 @@ export function newGame(seats: { name: string; cpu: boolean; char: Char }[], opt
     lotteryPot: LOTTERY_SEED,
     templePot: 0,
     winner: null,
+    endReason: null,
     doubles: 0,
   };
 }
@@ -242,12 +262,46 @@ export function buyPrice(g: Game, who: number, tile: number) {
   return charOf(g, who) === 'boss' ? round50(t.price * 0.9) : t.price;
 }
 
-/** Cost of the next building on a square (the tycoon builds 30% cheaper). */
-export function buildCost(g: Game, who: number, tile: number) {
+/** What one level of building is worth: a house is half the land, the landmark the whole land. */
+const levelValue = (price: number, level: number) => round50(price * (level === LANDMARK ? 1 : 0.5));
+
+/** Cost of building level `level` on a square (the tycoon builds 30% cheaper). */
+export function buildCost(g: Game, who: number, tile: number, level = g.houses[tile]! + 1) {
   const t = TILES[tile]!;
-  if (t.kind !== 'prop') return 0;
-  const base = round50(t.price * 0.5);
+  if (t.kind !== 'prop' || level > LANDMARK) return 0;
+  const base = levelValue(t.price, level);
   return charOf(g, who) === 'tycoon' ? round50(base * 0.7) : base;
+}
+
+/** Land plus buildings, at cost. */
+function value(g: Game, tile: number) {
+  const t = TILES[tile]!;
+  if (t.kind !== 'prop' && t.kind !== 'transport') return 0;
+  let v = t.price;
+  if (t.kind === 'prop') for (let l = 1; l <= g.houses[tile]!; l++) v += levelValue(t.price, l);
+  return v;
+}
+
+/** What taking over a square costs (landmarks can't be taken). */
+export function takeoverPrice(g: Game, tile: number) {
+  return g.houses[tile]! >= LANDMARK ? 0 : round50(value(g, tile) * TAKEOVER);
+}
+
+/** Levels you could build on your own square right now: up to 3 houses at once, then the landmark. */
+export function buildOptions(g: Game, who: number, tile: number) {
+  const t = TILES[tile]!;
+  const h = g.houses[tile]!;
+  if (t.kind !== 'prop' || g.owner[tile] !== who || h >= LANDMARK) return [];
+  const cash = g.players[who]!.cash;
+  const out: { level: number; cost: number }[] = [];
+  const top = h === 3 ? LANDMARK : 3;
+  let cost = 0;
+  for (let l = h + 1; l <= top; l++) {
+    cost += buildCost(g, who, tile, l);
+    if (cost > cash) break;
+    out.push({ level: l, cost });
+  }
+  return out;
 }
 
 /** Owns every square of the region. */
@@ -270,8 +324,7 @@ export function rent(g: Game, tile: number) {
   }
   if (t.kind !== 'prop') return 0;
   const h = g.houses[tile]!;
-  const mult = [0.1, 0.5, 1, 1.6, 2.4][h]!;
-  let r = round50(t.price * mult);
+  let r = round50(t.price * RENT_MULT[h]!);
   if (h === 0 && fullSet(g, o, t.region)) r *= 2;
   if (boom(g, t.region)) r *= 2;
   return r;
@@ -282,9 +335,8 @@ export function worth(g: Game, who: number) {
   const p = g.players[who]!;
   if (p.out) return 0;
   let w = p.cash;
-  TILES.forEach((t, i) => {
-    if (g.owner[i] !== who || (t.kind !== 'prop' && t.kind !== 'transport')) return;
-    w += t.price + (t.kind === 'prop' ? g.houses[i]! * round50(t.price * 0.5) : 0);
+  TILES.forEach((_, i) => {
+    if (g.owner[i] === who) w += value(g, i);
   });
   return w;
 }
@@ -383,9 +435,8 @@ function land(g: Game, rng: SeededRng, who: number, ev: Event[], depth = 0): Dec
         return p.cash >= price ? { kind: 'buy', tile, price } : null;
       }
       if (o === who) {
-        if (t.kind !== 'prop' || !fullSet(g, who, t.region) || g.houses[tile]! >= 4) return null;
-        const cost = buildCost(g, who, tile);
-        return p.cash >= cost ? { kind: 'build', tile, cost, level: g.houses[tile]! + 1 } : null;
+        const options = buildOptions(g, who, tile);
+        return options.length ? { kind: 'build', tile, options } : null;
       }
       if (g.players[o]!.out || g.players[o]!.jail > 0) return null;
       return { kind: 'rent', tile, amount: rent(g, tile), owner: o };
@@ -515,6 +566,7 @@ function raise(g: Game, who: number, need: number, ev: Event[]) {
 }
 
 function bankrupt(g: Game, who: number, ev: Event[]) {
+  if (g.winner !== null) return;
   const p = g.players[who]!;
   p.out = true;
   p.cash = 0;
@@ -525,44 +577,105 @@ function bankrupt(g: Game, who: number, ev: Event[]) {
     g.houses[i] = 0;
   });
   ev.push({ kind: 'bankrupt', who });
-  const alive = g.players.filter((x) => !x.out);
-  if (alive.length <= 1) finish(g, ev);
+  // The first bankruptcy ends the game: the richest still standing wins.
+  finish(g, ev, 'bankrupt');
 }
 
-/** Settle a decision. `choice` true = buy / build / pay (with an optional haggle factor). */
-export function decide(g: Game, d: Decision, choice: boolean, ev: Event[], factor = 1) {
+/** Three whole regions or three landmarks win on the spot. */
+function checkWin(g: Game, who: number, ev: Event[]) {
+  if (g.winner !== null) return;
+  const regions = (Object.keys(REGIONS) as Region[]).filter((r) => fullSet(g, who, r)).length;
+  const landmarks = g.houses.filter((h, i) => h >= LANDMARK && g.owner[i] === who).length;
+  if (regions >= WIN_REGIONS) finish(g, ev, 'regions', who);
+  else if (landmarks >= WIN_LANDMARKS) finish(g, ev, 'landmarks', who);
+}
+
+/** Progress towards the instant wins, for the screen and the computer. */
+export function winProgress(g: Game, who: number) {
+  return {
+    regions: (Object.keys(REGIONS) as Region[]).filter((r) => fullSet(g, who, r)).length,
+    landmarks: g.houses.filter((h, i) => h >= LANDMARK && g.owner[i] === who).length,
+  };
+}
+
+/**
+ * Settle a decision. `choice` true = buy / build / pay / take over; `factor` is the haggle
+ * result on rent, `level` the level picked when building. Returns the next decision, if any
+ * (after paying rent you may take the square over).
+ */
+export function decide(
+  g: Game,
+  d: Decision,
+  choice: boolean,
+  ev: Event[],
+  factor = 1,
+  level?: number,
+): Decision | null {
   const who = g.turn;
   const p = g.players[who]!;
   if (d.kind === 'buy' && choice && p.cash >= d.price) {
     p.cash -= d.price;
     g.owner[d.tile] = who;
     ev.push({ kind: 'buy', who, tile: d.tile, price: d.price });
-  } else if (d.kind === 'build' && choice && p.cash >= d.cost) {
-    p.cash -= d.cost;
-    g.houses[d.tile] = d.level;
-    ev.push({ kind: 'build', who, tile: d.tile, level: d.level });
+    checkWin(g, who, ev);
+    // A fresh plot can be built on straight away.
+    if (g.winner === null) {
+      const options = buildOptions(g, who, d.tile);
+      if (options.length) return { kind: 'build', tile: d.tile, options };
+    }
+  } else if (d.kind === 'build' && choice) {
+    const opt = d.options.find((o) => o.level === level) ?? d.options[d.options.length - 1];
+    if (opt && p.cash >= opt.cost) {
+      p.cash -= opt.cost;
+      g.houses[d.tile] = opt.level;
+      ev.push({ kind: 'build', who, tile: d.tile, level: opt.level, cost: opt.cost });
+      checkWin(g, who, ev);
+    }
   } else if (d.kind === 'rent') {
     pay(g, who, d.owner, round50(d.amount * factor), 'rent', ev);
+    if (p.out || g.winner !== null || g.owner[d.tile] !== d.owner) return null;
+    const price = takeoverPrice(g, d.tile);
+    if (price > 0 && p.cash >= price) return { kind: 'takeover', tile: d.tile, price, owner: d.owner };
+  } else if (d.kind === 'takeover' && choice && p.cash >= d.price && g.owner[d.tile] === d.owner) {
+    p.cash -= d.price;
+    g.players[d.owner]!.cash += d.price;
+    g.owner[d.tile] = who;
+    ev.push({ kind: 'takeover', who, from: d.owner, tile: d.tile, price: d.price });
+    checkWin(g, who, ev);
   }
+  return null;
 }
 
 /** The computer's choice on a decision (by its character's habits). */
-export function cpuChoice(g: Game, d: Decision, rng: SeededRng): { choice: boolean; haggle: boolean } {
+export function cpuChoice(
+  g: Game,
+  d: Decision,
+  rng: SeededRng,
+): { choice: boolean; haggle: boolean; level?: number } {
   const p = g.players[g.turn]!;
   const style = p.char;
-  if (d.kind === 'buy') {
-    const t = TILES[d.tile]!;
-    const left = p.cash - d.price;
-    const completes =
+  const keep = style === 'boss' ? 400 : style === 'farmer' ? 3000 : style === 'tycoon' ? 1000 : 1500;
+  const completes = (tile: number) => {
+    const t = TILES[tile]!;
+    return (
       t.kind === 'prop' &&
-      TILES.every(
-        (x, i) => x.kind !== 'prop' || x.region !== t.region || i === d.tile || g.owner[i] === g.turn,
-      );
-    const keep = style === 'boss' ? 400 : style === 'farmer' ? 3500 : style === 'tycoon' ? 1200 : 1800;
-    return { choice: left >= keep || (completes && left >= 300), haggle: false };
+      TILES.every((x, i) => x.kind !== 'prop' || x.region !== t.region || i === tile || g.owner[i] === g.turn)
+    );
+  };
+  if (d.kind === 'buy') {
+    const left = p.cash - d.price;
+    return { choice: left >= keep || (completes(d.tile) && left >= 300), haggle: false };
   }
-  if (d.kind === 'build')
-    return { choice: p.cash - d.cost >= (style === 'tycoon' ? 800 : 2000), haggle: false };
+  if (d.kind === 'build') {
+    const reserve = style === 'tycoon' ? 600 : 1200;
+    const ok = d.options.filter((o) => p.cash - o.cost >= reserve);
+    const pick = ok[ok.length - 1];
+    return { choice: !!pick, haggle: false, level: pick?.level };
+  }
+  if (d.kind === 'takeover') {
+    const left = p.cash - d.price;
+    return { choice: left >= keep * 1.5 && (completes(d.tile) || rng.chance(0.35)), haggle: false };
+  }
   return { choice: true, haggle: g.opts.haggle && d.amount >= 300 && rng.chance(0.55) };
 }
 
@@ -586,7 +699,7 @@ export function endTurn(g: Game, rng: SeededRng, rolledDoubles: boolean, ev: Eve
   g.turn = next;
   if (!wrapped) return;
   g.round++;
-  if (g.round > g.opts.rounds) return finish(g, ev);
+  if (g.round > g.opts.rounds) return finish(g, ev, 'rounds');
   ev.push({ kind: 'round', round: g.round });
   newRound(g, rng, ev);
 }
@@ -634,13 +747,16 @@ function newRound(g: Game, rng: SeededRng, ev: Event[]) {
   }
 }
 
-function finish(g: Game, ev: Event[]) {
-  const best = g.players.map((_, i) => i).reduce((a, b) => (worth(g, b) > worth(g, a) ? b : a));
+function finish(g: Game, ev: Event[], reason: EndReason, who?: number) {
+  const best = who ?? g.players.map((_, i) => i).reduce((a, b) => (worth(g, b) > worth(g, a) ? b : a));
   g.winner = best;
-  ev.push({ kind: 'end', winner: best });
+  g.endReason = reason;
+  ev.push({ kind: 'end', winner: best, reason });
 }
 
-/** Final order: richest first, the bankrupt last. */
+/** Final order: the winner first, then richest first, the bankrupt last. */
 export function ranking(g: Game): number[] {
-  return g.players.map((_, i) => i).sort((a, b) => worth(g, b) - worth(g, a));
+  return g.players
+    .map((_, i) => i)
+    .sort((a, b) => (b === g.winner ? 1 : 0) - (a === g.winner ? 1 : 0) || worth(g, b) - worth(g, a));
 }

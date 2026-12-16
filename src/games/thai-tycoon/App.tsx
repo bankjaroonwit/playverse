@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { resultFromScores } from '@/core/score';
 import type { GameAppProps } from '../_shared/react';
 import { SOFT, Title, center } from '../_shared/ui';
-import { Board, type Flight, type Float, type Token } from './Board';
+import { Board, type Flight, type Float, type Landed, type Target, type Token } from './Board';
 import {
   CHARS,
   CHAR_IDS,
+  LANDMARK,
   REGIONS,
+  START_CASH,
   SEASONS,
   TICKET,
   TILES,
@@ -19,10 +21,13 @@ import {
   ranking,
   rent,
   roll,
+  takeoverPrice,
+  winProgress,
   worth,
   type Card,
   type Char,
   type Decision,
+  type EndReason,
   type Event,
   type Game,
   type Options,
@@ -48,7 +53,8 @@ interface Seat {
 }
 
 interface Overlay {
-  kind: 'card' | 'lottery' | 'festival' | 'bankrupt' | 'season';
+  kind: 'card' | 'lottery' | 'festival' | 'bankrupt' | 'season' | 'landmark';
+  tile?: number;
   n: number;
   card?: Card;
   who?: number;
@@ -103,7 +109,7 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
 
   const [phase, setPhase] = useState<Phase>('busy');
   const [turn, setTurn] = useState(firstSeat);
-  const [cash, setCash] = useState<number[]>(() => seats.map(() => 12000));
+  const [cash, setCash] = useState<number[]>(() => seats.map(() => START_CASH));
   const [owner, setOwner] = useState<number[]>(() => TILES.map(() => -1));
   const [houses, setHouses] = useState<number[]>(() => TILES.map(() => 0));
   const [tokens, setTokens] = useState<Token[]>(() =>
@@ -137,17 +143,26 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
     payer: number;
   } | null>(null);
   const [winner, setWinner] = useState<number | null>(null);
+  const [endReason, setEndReason] = useState<EndReason | null>(null);
+  /** The square the last move ended on, lit up in the mover's colour. */
+  const [landed, setLanded] = useState<Landed | null>(null);
+  /** Where the dice say the token is going, shown as soon as they land. */
+  const [target, setTarget] = useState<Target | null>(null);
   /** The rules in play, and figures worked out from the game for the screen. */
   const [opts, setOpts] = useState<Options | null>(null);
   const [view, setView] = useState<{
     rent: number[];
     build: number[];
+    take: number[];
+    progress: { regions: number; landmarks: number }[];
     out: boolean[];
     worth: number[];
     order: number[];
   }>(() => ({
     rent: TILES.map(() => 0),
     build: TILES.map(() => 0),
+    take: TILES.map(() => 0),
+    progress: seats.map(() => ({ regions: 0, landmarks: 0 })),
     out: seats.map(() => false),
     worth: seats.map(() => 0),
     order: seats.map((_, i) => i),
@@ -193,7 +208,9 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
     const gg = g();
     setView({
       rent: TILES.map((_, i) => rent(gg, i)),
-      build: TILES.map((_, i) => buildCost(gg, gg.turn, i)),
+      build: TILES.map((_, i) => buildCost(gg, gg.owner[i]! >= 0 ? gg.owner[i]! : gg.turn, i)),
+      take: TILES.map((_, i) => (gg.owner[i]! >= 0 ? takeoverPrice(gg, i) : 0)),
+      progress: gg.players.map((_, i) => winProgress(gg, i)),
       out: gg.players.map((p) => p.out),
       worth: gg.players.map((_, i) => worth(gg, i)),
       order: ranking(gg),
@@ -223,12 +240,35 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
   const beat = (e: Event): number => {
     const gg = g();
     switch (e.kind) {
-      case 'dice':
+      case 'dice': {
+        setLanded(null);
         setDice(e.dice);
         setDiceKey((k) => k + 1);
         ctx.audio.play('tick');
         ctx.haptics.vibrate('light');
-        return 650;
+        // Look ahead at the move the dice make (it may be split at Start) to show where it ends.
+        const trail: number[] = [];
+        for (const x of queue.current) {
+          if (x.kind === 'move' && x.who === e.who) trail.push(...x.path);
+          else if (!(x.kind === 'salary' && x.who === e.who)) break;
+        }
+        const dest = trail[trail.length - 1];
+        if (dest === undefined) {
+          setTarget(null);
+          return 650;
+        }
+        ctx.timer.after(350, () => {
+          setTarget((x) => ({
+            tile: dest,
+            trail,
+            color: seats[e.who]!.color,
+            n: (x?.n ?? 0) + 1,
+            sum: e.dice[0] + e.dice[1],
+          }));
+          ctx.audio.play('countdown');
+        });
+        return 1150;
+      }
       case 'move': {
         e.path.forEach((p, i) =>
           ctx.timer.after(i * 170, () => {
@@ -237,7 +277,23 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
             ctx.audio.play('tap');
           }),
         );
-        return e.path.length * 170 + 150;
+        const last = e.path[e.path.length - 1];
+        // Only the final stop of a move lights up (a move split at Start carries on).
+        if (last === 0)
+          ctx.timer.after(e.path.length * 170, () => setTarget((x) => (x?.tile === 0 ? null : x)));
+        if (last !== undefined && last !== 0)
+          ctx.timer.after(e.path.length * 170, () => {
+            setTarget(null);
+            setLanded((l) => ({ tile: last, color: seats[e.who]!.color, n: (l?.n ?? 0) + 1 }));
+            const tl = TILES[last]!;
+            say(
+              t.landed(seats[e.who]!.name, nm(tl) || t.corners[tl.kind as keyof typeof t.corners]),
+              seats[e.who]!.color,
+            );
+            ctx.audio.play('click');
+            ctx.haptics.vibrate('light');
+          });
+        return e.path.length * 170 + 250;
       }
       case 'salary':
         setCash((c) => c.map((v, i) => (i === e.who ? v + e.amount : v)));
@@ -274,13 +330,35 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
         ctx.haptics.vibrate('medium');
         return 800;
       case 'build':
-        setCash((c) => c.map((v, i) => (i === e.who ? v - buildCost(gg, e.who, e.tile) : v)));
+        setCash((c) => c.map((v, i) => (i === e.who ? v - e.cost : v)));
         setHouses((h) => h.map((v, i) => (i === e.tile ? e.level : v)));
-        float(e.tile, e.level === 4 ? `🏨 ${t.resort}!` : `🏠 ${t.house}!`, '#fde047');
+        if (e.level === LANDMARK) {
+          float(e.tile, `🏯 ${t.landmark}!`, '#fde047');
+          say(t.landmarkUp(seats[e.who]!.name, nm(TILES[e.tile]!)), '#fde047');
+          setOverlay({ kind: 'landmark', n: ++idSeq.current, who: e.who, tile: e.tile });
+          ctx.audio.play('win');
+          ctx.timer.after(500, () => ctx.audio.play('score'));
+          ctx.haptics.vibrate('success');
+          return 2000;
+        }
+        float(e.tile, `🏠×${e.level} ${t.house}!`, '#fde047');
         say(t.builds(seats[e.who]!.name, nm(TILES[e.tile]!)));
         ctx.audio.play('win');
         ctx.haptics.vibrate('medium');
         return 900;
+      case 'takeover':
+        setCash((c) => c.map((v, i) => (i === e.who ? v - e.price : i === e.from ? v + e.price : v)));
+        setOwner((o) => o.map((v, i) => (i === e.tile ? e.who : v)));
+        fly(e.tile, posOf(e.from));
+        float(e.tile, `🤝 ${t.takenFrom}`, '#c4b5fd');
+        say(
+          t.takeovers(seats[e.who]!.name, seats[e.from]!.name, nm(TILES[e.tile]!), money(e.price)),
+          '#c4b5fd',
+        );
+        ctx.audio.play('score');
+        ctx.timer.after(250, () => ctx.audio.play('bang'));
+        ctx.haptics.vibrate('heavy');
+        return 1100;
       case 'sell':
         setCash((c) => c.map((v, i) => (i === e.who ? v + e.amount : v)));
         setOwner([...gg.owner]);
@@ -356,6 +434,7 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
         setRound(e.round);
         return 300;
       case 'end':
+        setEndReason(e.reason);
         return 100;
     }
   };
@@ -388,31 +467,37 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
     const dc = ev.find((x) => x.kind === 'dice') as Extract<Event, { kind: 'dice' }> | undefined;
     rolledDoubles.current = !!dc && dc.dice[0] === dc.dice[1];
     pending.current = d;
-    play(ev, () => {
-      if (gg.winner !== null) return finish();
-      const dd = pending.current;
-      if (!dd || gg.players[gg.turn]!.out) return wrapUp();
-      setFocus(dd.tile);
-      if (seats[gg.turn]!.cpu) {
-        const c = cpuChoice(gg, dd, ctx.rng);
-        if (dd.kind === 'rent' && c.haggle) return startDuel(dd);
-        ctx.timer.after(500, () => resolve(c.choice, 1));
-        return;
-      }
-      setDecision(dd);
-      idle.current = 0;
-      go('decide');
-    });
+    play(ev, present);
   };
 
-  const resolve = (choice: boolean, factor: number) => {
+  /** Put the pending decision to the player (the computer answers by itself). */
+  const present = () => {
+    const gg = g();
+    if (gg.winner !== null) return finish();
+    const dd = pending.current;
+    if (!dd || gg.players[gg.turn]!.out) return wrapUp();
+    setFocus(dd.tile);
+    derive();
+    if (seats[gg.turn]!.cpu) {
+      const c = cpuChoice(gg, dd, ctx.rng);
+      if (dd.kind === 'rent' && c.haggle) return startDuel(dd);
+      ctx.timer.after(dd.kind === 'rent' ? 500 : 800, () => resolve(c.choice, 1, c.level));
+      return;
+    }
+    setDecision(dd);
+    idle.current = 0;
+    go('decide');
+  };
+
+  const resolve = (choice: boolean, factor: number, level?: number) => {
     const d = pending.current;
     pending.current = null;
     setDecision(null);
     if (!d) return wrapUp();
     const ev: Event[] = [];
-    decide(g(), d, choice, ev, factor);
-    play(ev, wrapUp);
+    const nxt = decide(g(), d, choice, ev, factor, level);
+    pending.current = nxt;
+    play(ev, () => (nxt ? present() : wrapUp()));
   };
 
   /** Haggling: payer and owner tap as fast as they can for 3 seconds. */
@@ -660,6 +745,11 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
                       />
                     ) : null,
                   )}
+                  {(view.progress[i]!.regions > 0 || view.progress[i]!.landmarks > 0) && (
+                    <em style={{ fontStyle: 'normal', fontSize: 9, color: '#fde68a' }} title={t.progress}>
+                      👑{view.progress[i]!.regions}/3 🏯{view.progress[i]!.landmarks}/3
+                    </em>
+                  )}
                   {jail[i]! > 0 && (
                     <em style={{ fontStyle: 'normal', fontSize: 9, color: '#93c5fd' }}>🏛️{jail[i]}</em>
                   )}
@@ -696,6 +786,8 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
           cornerLabels={t.corners}
           title={t.title}
           boomRegions={boomRegions}
+          landed={landed}
+          target={target}
         />
       </div>
 
@@ -745,10 +837,24 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
               <span>{t.rentNow}</span>
               <b>{owner[focusTile]! >= 0 ? money(view.rent[focusTile]!) : '—'}</b>
             </div>
-            {ft.kind === 'prop' && (
+            {ft.kind === 'prop' && houses[focusTile]! < LANDMARK && (
               <div className="tt-row">
-                <span>🏠 {t.houseCost}</span>
+                <span>
+                  {houses[focusTile]! === 3 ? '🏯' : '🏠'} {t.houseCost}
+                </span>
                 <b>{money(view.build[focusTile]!)}</b>
+              </div>
+            )}
+            {ft.kind === 'prop' && houses[focusTile]! >= LANDMARK && (
+              <div className="tt-row" style={{ color: '#b45309', fontWeight: 700 }}>
+                <span>🏯 {t.landmark}</span>
+                <b>✨</b>
+              </div>
+            )}
+            {owner[focusTile]! >= 0 && view.take[focusTile]! > 0 && (
+              <div className="tt-row">
+                <span>🤝 {t.takeover}</span>
+                <b>{money(view.take[focusTile]!)}</b>
               </div>
             )}
             <div className="tt-row">
@@ -760,7 +866,7 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
           </div>
         )}
         <div
-          key={diceKey}
+          key={`dice${diceKey}`}
           style={{
             display: 'flex',
             gap: 8,
@@ -771,6 +877,20 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
           <Die n={dice[0]} />
           <Die n={dice[1]} />
         </div>
+        {target && (
+          <div
+            key={`goto${target.n}`}
+            className="tt-goto"
+            style={{ borderColor: target.color, boxShadow: `0 0 12px ${target.color}` }}
+          >
+            <b className="tt-sum">{target.sum}</b>
+            <span style={{ opacity: 0.8 }}>{t.goesTo}</span>
+            <b style={{ color: '#fde68a', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {TILES[target.tile]!.icon}{' '}
+              {nm(TILES[target.tile]!) || t.corners[TILES[target.tile]!.kind as keyof typeof t.corners]}
+            </b>
+          </div>
+        )}
         {/* Actions */}
         <div style={{ display: 'grid', gap: 5, marginTop: 'auto' }}>
           {phase === 'decide' && decision && !me.cpu ? (
@@ -795,15 +915,25 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
                 </button>
               </div>
             ) : decision.kind === 'build' ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 5 }}>
-                <button
-                  type="button"
-                  className="tt-btn"
-                  style={{ background: 'linear-gradient(#f59e0b,#b45309)' }}
-                  onClick={() => loop.current.resolve(true, 1)}
-                >
-                  {decision.level === 4 ? `🏨 ${t.resort}` : `🏠 ${t.house}`} {money(decision.cost)}
-                </button>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+                {decision.options.map((o) => (
+                  <button
+                    key={o.level}
+                    type="button"
+                    className={`tt-btn${o.level === LANDMARK ? ' tt-lm-btn' : ''}`}
+                    style={{
+                      background:
+                        o.level === LANDMARK
+                          ? 'linear-gradient(#fde047,#d97706 55%,#92400e)'
+                          : 'linear-gradient(#f59e0b,#b45309)',
+                      gridColumn: o.level === LANDMARK ? 'span 2' : undefined,
+                    }}
+                    onClick={() => loop.current.resolve(true, 1, o.level)}
+                  >
+                    {o.level === LANDMARK ? `🏯 ${t.landmark}` : `🏠 ${t.houses(o.level)}`}
+                    <small>{money(o.cost)}</small>
+                  </button>
+                ))}
                 <button
                   type="button"
                   className="tt-btn"
@@ -811,6 +941,26 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
                   onClick={() => loop.current.resolve(false, 1)}
                 >
                   {t.notNow}
+                </button>
+              </div>
+            ) : decision.kind === 'takeover' ? (
+              <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: 5 }}>
+                <button
+                  type="button"
+                  className="tt-btn"
+                  style={{ background: 'linear-gradient(#a78bfa,#6d28d9)' }}
+                  onClick={() => loop.current.resolve(true, 1)}
+                >
+                  🤝 {t.takeover} {money(decision.price)}
+                  <small>{t.takeoverHint(seats[decision.owner]!.name)}</small>
+                </button>
+                <button
+                  type="button"
+                  className="tt-btn"
+                  style={{ background: 'linear-gradient(#78716c,#57534e)' }}
+                  onClick={() => loop.current.resolve(false, 1)}
+                >
+                  {t.pass}
                 </button>
               </div>
             ) : (
@@ -880,14 +1030,18 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
       </div>
 
       {toast && (
-        <div key={toast.n} className="tt-toast" style={{ borderColor: toast.color, color: toast.color }}>
+        <div
+          key={`toast${toast.n}`}
+          className="tt-toast"
+          style={{ borderColor: toast.color, color: toast.color }}
+        >
           {toast.text}
         </div>
       )}
 
       {overlay && phase !== 'end' && (
         <OverlayView
-          key={overlay.n}
+          key={`ov${overlay.n}`}
           o={overlay}
           seats={seats}
           t={t}
@@ -955,7 +1109,15 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
 
       {winner !== null && (
         <div className="tt-win">
-          <div style={{ fontSize: 30 }}>🏆 {t.wins(seats[winner]!.name)}</div>
+          {endReason && (
+            <div style={{ fontSize: 14, color: '#fdba74', textAlign: 'center' }}>{t.ends[endReason]}</div>
+          )}
+          <div style={{ fontSize: 30 }}>
+            🏆{' '}
+            {endReason === 'regions' || endReason === 'landmarks'
+              ? t.winsBy(seats[winner]!.name)
+              : t.wins(seats[winner]!.name)}
+          </div>
           {view.order.map((i, k) => (
             <div
               key={i}
@@ -1008,7 +1170,10 @@ function OverlayView({
   const [stage, setStage] = useState(0);
   useEffect(() => {
     const a = ctx.timer.after(700, () => setStage(1));
-    const b = ctx.timer.after(o.kind === 'lottery' ? 3000 : o.kind === 'card' ? 1900 : 1400, onDone);
+    const b = ctx.timer.after(
+      o.kind === 'lottery' ? 3000 : o.kind === 'card' || o.kind === 'landmark' ? 1900 : 1400,
+      onDone,
+    );
     return () => {
       a();
       b();
@@ -1082,6 +1247,43 @@ function OverlayView({
                 background: f === 'songkran' ? '#7dd3fc' : f === 'angpao' ? '#ef4444' : '#fde047',
                 borderRadius: f === 'songkran' ? '50%' : 2,
                 animationDelay: `${(i % 8) * 0.1}s`,
+              }}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  }
+  if (o.kind === 'landmark' && o.tile !== undefined) {
+    const tl = TILES[o.tile]!;
+    return (
+      <div className="tt-ov" style={{ background: 'rgba(20,6,3,.5)' }}>
+        <div className="tt-rays" />
+        <div style={{ fontSize: 72, animation: 'tt-rise-in .7s cubic-bezier(.3,1.6,.5,1) both', zIndex: 1 }}>
+          🏯
+        </div>
+        <div
+          style={{
+            fontSize: 26,
+            color: '#fde047',
+            textShadow: '0 0 16px #f59e0b, 0 3px 0 #7c2d12',
+            zIndex: 1,
+          }}
+        >
+          {t.landmark}!
+        </div>
+        <div style={{ fontSize: 15, zIndex: 1 }}>
+          {seats[o.who!]!.name} · {tl.kind === 'prop' ? (ctx.locale === 'th' ? tl.th : tl.en) : ''}
+        </div>
+        <div className="tt-confetti">
+          {Array.from({ length: 36 }, (_, i) => (
+            <span
+              key={i}
+              style={{
+                left: `${(i * 29) % 100}%`,
+                background: ['#fde047', '#fbbf24', '#fff7cc'][i % 3],
+                borderRadius: i % 2 ? '50%' : 2,
+                animationDelay: `${(i % 9) * 0.08}s`,
               }}
             />
           ))}
@@ -1205,5 +1407,11 @@ const CSS = `
 @keyframes tt-spinball { 0% { transform: rotate(0) } 100% { transform: rotate(360deg) } }
 @keyframes tt-popin { 0% { transform: scale(0); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
 @keyframes tt-winin { 0% { transform: translate(-50%, -50%) scale(.3); opacity: 0 } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1 } }
+.tt-rays { position: absolute; left: 50%; top: 50%; width: 520px; height: 520px; margin: -300px 0 0 -260px; border-radius: 50%; background: repeating-conic-gradient(rgba(253,224,71,.35) 0 10deg, transparent 10deg 24deg); animation: tt-spin-r 6s linear infinite; mask: radial-gradient(circle, #000 20%, transparent 65%); -webkit-mask: radial-gradient(circle, #000 20%, transparent 65%); }
+.tt-goto { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 3px 8px; border-radius: 12px; border: 2px solid; background: rgba(20,6,3,.85); font-size: 12.5px; white-space: nowrap; animation: tt-popin .35s cubic-bezier(.3,1.7,.5,1) both; }
+.tt-sum { display: grid; place-items: center; min-width: 22px; height: 22px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff7d6, #fbbf24 55%, #b45309); color: #7c2d12; font-size: 13px; border: 1.5px solid #1c0a03; }
+.tt-lm-btn { animation: tt-pulse 1s ease-in-out infinite; box-shadow: 0 4px 0 #1c0a03, 0 0 14px #fde047, inset 0 0 0 1.5px rgba(255,255,255,.8); }
+@keyframes tt-spin-r { to { transform: rotate(360deg) } }
+@keyframes tt-rise-in { 0% { transform: translateY(60px) scale(.3); opacity: 0 } 100% { transform: none; opacity: 1 } }
 @keyframes tt-fall { 0% { transform: translateY(0) rotate(0) } 100% { transform: translateY(120vh) rotate(720deg) } }
 `;

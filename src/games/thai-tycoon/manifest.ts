@@ -8,8 +8,8 @@ export const thaiTycoon: GameManifest = {
   emoji: '🏯',
   name: { th: 'เศรษฐีเมืองไทย', en: 'Thai Tycoon' },
   description: {
-    th: 'ทอยเต๋าเดินรอบประเทศไทย ซื้อจังหวัด เก็บค่าผ่าน สร้างเรือนไทยกับรีสอร์ท ต่อราคาด้วยการรัวนิ้วแข่ง ลุ้นหวยงวดนี้ จับเซียมซี และรอฤดูท่องเที่ยว ครบรอบแล้วใครรวยสุดชนะ เล่นแนวนอน',
-    en: 'Roll round Thailand: buy provinces, collect tolls, build Thai houses and resorts, haggle by tapping, play the lottery, draw fortune sticks and ride the tourist seasons. The richest after the last round wins. Landscape.',
+    th: 'ทอยเต๋าเดินรอบประเทศไทย ซื้อจังหวัด สร้างเรือนไทยจนเป็นแลนด์มาร์ค ซื้อที่ต่อจากคู่แข่ง ต่อราคาด้วยการรัวนิ้วแข่ง ลุ้นหวย จับเซียมซี และรอฤดูท่องเที่ยว ครอง 3 ภาคหรือมีแลนด์มาร์ค 3 แห่งชนะทันที เล่นแนวนอน',
+    en: 'Roll round Thailand: buy provinces, build Thai houses up to landmarks, take squares over from rivals, haggle by tapping, play the lottery, draw fortune sticks and ride the tourist seasons. Three whole regions or three landmarks win at once. Landscape.',
   },
   category: 'party',
   modes: {
