@@ -1289,6 +1289,38 @@ const ART: Record<string, ReactNode> = {
       <circle cx="96" cy="70" r="6" fill={PINK} {...W} strokeWidth={2} />
     </>
   ),
+  'thai-tycoon': (
+    <>
+      {/* A tilted red-and-gold board with a golden chedi, a Thai house and coins */}
+      <path
+        d="M30 78 L50 22 L110 22 L130 78 Z"
+        fill="#7f1d1d"
+        stroke="#fbbf24"
+        strokeWidth={3}
+        strokeLinejoin="round"
+      />
+      <path d="M30 78 L130 78 L130 84 L30 84 Z" fill="#451a03" {...W} strokeWidth={2} />
+      <path
+        d="M44 70 L58 30 L102 30 L116 70 Z"
+        fill="#b91c1c"
+        stroke="#fde68a"
+        strokeWidth={1.5}
+        strokeDasharray="3 2"
+      />
+      <path d="M80 18 L83 34 L88 46 L94 62 L66 62 L72 46 L77 34 Z" fill="#fbbf24" {...W} strokeWidth={2} />
+      <rect x="62" y="62" width="36" height="6" fill="#f59e0b" {...W} strokeWidth={2} />
+      <path d="M34 54 L44 46 L54 54 Z" fill="#dc2626" {...W} strokeWidth={1.8} />
+      <path d="M44 46 L41 42 M44 46 L47 42" stroke="#fbbf24" strokeWidth={1.8} />
+      <rect x="37" y="54" width="14" height="10" fill="#fde68a" {...W} strokeWidth={1.8} />
+      <circle cx="120" cy="40" r="8" fill="#fbbf24" {...W} strokeWidth={2} />
+      <circle cx="128" cy="52" r="7" fill="#fbbf24" {...W} strokeWidth={2} />
+      <Txt x={120} y={44} size={10} fill="#7c2d12">
+        ฿
+      </Txt>
+      <circle cx="108" cy="60" r="6" fill={PINK} {...W} strokeWidth={2} />
+      <circle cx="100" cy="66" r="6" fill="#22d3ee" {...W} strokeWidth={2} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
