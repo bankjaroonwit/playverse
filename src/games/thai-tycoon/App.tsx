@@ -792,7 +792,19 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
       </div>
 
       {/* Right panel */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minHeight: 0, zIndex: 2 }}>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 6,
+          minHeight: 0,
+          zIndex: 2,
+          // A last resort on very short screens: the panel scrolls rather than hiding buttons.
+          overflowY: 'auto',
+          overscrollBehavior: 'contain',
+          touchAction: 'pan-y',
+        }}
+      >
         <div style={{ display: 'flex', gap: 4, fontSize: 11 }}>
           <span className="tt-pill" style={{ borderColor: '#fde68a' }}>
             {t.round(round, opts?.rounds ?? 10)}
