@@ -330,3 +330,19 @@
     box-shadow: 0 0 0 6px var(--glow);
   }
 }
+
+/* Share card preview (features/share/ShareResult.tsx) */
+@keyframes card-drop {
+  0% {
+    opacity: 0;
+    transform: translateY(-30px) rotate(-6deg) scale(0.85);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(4px) rotate(1.5deg) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotate(0) scale(1);
+  }
+}

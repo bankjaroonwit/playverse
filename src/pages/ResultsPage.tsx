@@ -7,6 +7,7 @@ import { playSound } from '@/core/services';
 import { tournamentsRepo, type TournamentRecord } from '@/core/storage';
 import { achievementById } from '@/features/achievements/achievements';
 import { XpGainCard } from '@/features/achievements/XpGainCard';
+import { ShareResult } from '@/features/share/ShareResult';
 import { useSession } from '@/stores/session';
 import { useSettings } from '@/stores/settings';
 import { Avatar, Badge, Button, ButtonLink, Card, Shape } from '@/ui';
@@ -153,6 +154,7 @@ export default function ResultsPage() {
           </ul>
         </Card>
       )}
+      <ShareResult last={last} />
       {ctx?.kind === 'tournament' ? (
         <ButtonLink
           to={`/tournament?id=${ctx.tournamentId}`}
