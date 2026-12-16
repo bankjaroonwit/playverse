@@ -811,7 +811,8 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
             )}
           </span>
         )}
-        {ft && (ft.kind === 'prop' || ft.kind === 'transport') && focusTile !== null && (
+        {/* While the dice's destination is shown, it takes the deed's place. */}
+        {!target && ft && (ft.kind === 'prop' || ft.kind === 'transport') && focusTile !== null && (
           <div className="tt-deed">
             <div
               className="tt-deed-head"
@@ -838,7 +839,7 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
               <b>{owner[focusTile]! >= 0 ? money(view.rent[focusTile]!) : '—'}</b>
             </div>
             {ft.kind === 'prop' && houses[focusTile]! < LANDMARK && (
-              <div className="tt-row">
+              <div className="tt-row tt-opt">
                 <span>
                   {houses[focusTile]! === 3 ? '🏯' : '🏠'} {t.houseCost}
                 </span>
@@ -846,13 +847,13 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
               </div>
             )}
             {ft.kind === 'prop' && houses[focusTile]! >= LANDMARK && (
-              <div className="tt-row" style={{ color: '#b45309', fontWeight: 700 }}>
+              <div className="tt-row tt-opt" style={{ color: '#b45309', fontWeight: 700 }}>
                 <span>🏯 {t.landmark}</span>
                 <b>✨</b>
               </div>
             )}
             {owner[focusTile]! >= 0 && view.take[focusTile]! > 0 && (
-              <div className="tt-row">
+              <div className="tt-row tt-opt">
                 <span>🤝 {t.takeover}</span>
                 <b>{money(view.take[focusTile]!)}</b>
               </div>
@@ -868,7 +869,9 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
         <div
           key={`dice${diceKey}`}
           style={{
-            display: 'flex',
+            // Room is short on a phone: the dice step aside while you decide.
+            display: phase === 'decide' && decision && !me.cpu ? 'none' : 'flex',
+            flexShrink: 0,
             gap: 8,
             justifyContent: 'center',
             animation: diceKey ? 'tt-roll .6s ease-out both' : undefined,
@@ -892,7 +895,7 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
           </div>
         )}
         {/* Actions */}
-        <div style={{ display: 'grid', gap: 5, marginTop: 'auto' }}>
+        <div style={{ display: 'grid', gap: 5, marginTop: 'auto', flexShrink: 0 }}>
           {phase === 'decide' && decision && !me.cpu ? (
             decision.kind === 'buy' ? (
               <div style={{ display: 'grid', gridTemplateColumns: '1.3fr 1fr', gap: 5 }}>
@@ -915,29 +918,41 @@ export function ThaiTycoon({ ctx, life }: GameAppProps) {
                 </button>
               </div>
             ) : decision.kind === 'build' ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+              // One compact row of choices with "not now" under it, so it fits a short phone screen.
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns:
+                    decision.options[0]?.level === LANDMARK
+                      ? '1.4fr 1fr'
+                      : `repeat(${decision.options.length}, 1fr)`,
+                  gap: 4,
+                }}
+              >
                 {decision.options.map((o) => (
                   <button
                     key={o.level}
                     type="button"
-                    className={`tt-btn${o.level === LANDMARK ? ' tt-lm-btn' : ''}`}
+                    className={`tt-btn tt-sm${o.level === LANDMARK ? ' tt-lm-btn' : ''}`}
                     style={{
                       background:
                         o.level === LANDMARK
                           ? 'linear-gradient(#fde047,#d97706 55%,#92400e)'
                           : 'linear-gradient(#f59e0b,#b45309)',
-                      gridColumn: o.level === LANDMARK ? 'span 2' : undefined,
                     }}
                     onClick={() => loop.current.resolve(true, 1, o.level)}
                   >
-                    {o.level === LANDMARK ? `🏯 ${t.landmark}` : `🏠 ${t.houses(o.level)}`}
+                    {o.level === LANDMARK ? `🏯 ${t.landmark}` : `🏠${o.level}`}
                     <small>{money(o.cost)}</small>
                   </button>
                 ))}
                 <button
                   type="button"
-                  className="tt-btn"
-                  style={{ background: 'linear-gradient(#78716c,#57534e)' }}
+                  className="tt-btn tt-sm"
+                  style={{
+                    background: 'linear-gradient(#78716c,#57534e)',
+                    gridColumn: decision.options[0]?.level === LANDMARK ? undefined : '1 / -1',
+                  }}
                   onClick={() => loop.current.resolve(false, 1)}
                 >
                   {t.notNow}
@@ -1377,14 +1392,22 @@ const CSS = `
   background: radial-gradient(circle at 32% 28%, #fff 0 8%, var(--c) 42%, color-mix(in srgb, var(--c) 55%, #000) 100%); box-shadow: 0 0 0 2px #fbbf24, 0 0 0 3.5px #1c0a03, 0 3px 6px rgba(0,0,0,.5); }
 .tt-coin-s { width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff7d6, #fbbf24 50%, #b45309); border: 1px solid #7c2d12; display: inline-block; }
 .tt-log { margin-top: auto; padding: 5px 7px; border-radius: 9px; background: rgba(20,6,3,.7); border: 1px solid rgba(251,191,36,.2); font-size: 10px; line-height: 1.5; color: #fde68a; min-height: 44px; overflow: hidden; }
-.tt-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 10px; background: linear-gradient(180deg, rgba(60,14,6,.92), rgba(30,8,4,.92)); border: 1.5px solid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tt-deed { border-radius: 9px; background: linear-gradient(#fffaf0, #f6dfb4); color: #431407; border: 2px solid #b45309; box-shadow: 0 0 0 2px #fde68a, 0 6px 12px rgba(0,0,0,.45); overflow: hidden; font-size: 10px; flex-shrink: 0; line-height: 1.35; }
+.tt-pill { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px; border-radius: 10px; background: linear-gradient(180deg, rgba(60,14,6,.92), rgba(30,8,4,.92)); border: 1.5px solid; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-deed { border-radius: 9px; background: linear-gradient(#fffaf0, #f6dfb4); color: #431407; border: 2px solid #b45309; box-shadow: 0 0 0 2px #fde68a, 0 6px 12px rgba(0,0,0,.45); overflow: hidden; font-size: 10px; flex-shrink: 1; min-height: 0; line-height: 1.35; }
 .tt-deed-head { display: flex; align-items: center; gap: 6px; padding: 4px 7px; color: #fff; border-bottom: 2px solid #fde68a; }
 .tt-row { display: flex; justify-content: space-between; padding: 1px 7px; }
 .tt-row:last-child { padding-bottom: 4px; }
 .tt-die { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(145deg,#fff,#e5e7eb); border: 2.5px solid #1c0a03; position: relative; transform: rotateX(18deg); box-shadow: 0 5px 0 #9ca3af, 0 7px 10px rgba(0,0,0,.5); }
 .tt-die b { position: absolute; width: 5px; height: 5px; border-radius: 50%; }
 .tt-btn { position: relative; font-family: Mitr, Kanit, sans-serif; font-size: 15px; font-weight: 600; padding: 7px 6px; border-radius: 12px; border: 2.5px solid #1c0a03; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,.35); box-shadow: 0 4px 0 #1c0a03, inset 0 0 0 1.5px rgba(253,230,138,.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; touch-action: manipulation; cursor: pointer; }
+.tt-btn.tt-sm { font-size: 13px; padding: 4px 3px; border-radius: 10px; box-shadow: 0 3px 0 #1c0a03, inset 0 0 0 1.5px rgba(253,230,138,.7); }
+.tt-btn.tt-sm small { font-size: 10px; }
+@media (max-height: 400px) {
+  .tt-deed { font-size: 9px; line-height: 1.25; }
+  .tt-opt { display: none; }
+  .tt-deed-head { padding: 2px 6px; }
+  .tt-btn { font-size: 13px; padding: 5px 5px; }
+}
 .tt-btn small { display: block; font-size: 9.5px; font-weight: 400; opacity: .9; }
 .tt-toast { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); padding: 4px 12px; border-radius: 14px; font-size: 12.5px; background: rgba(20,6,3,.9); border: 1.5px solid; white-space: nowrap; max-width: 60%; overflow: hidden; text-overflow: ellipsis; z-index: 4; animation: tt-toast 2.4s ease both; pointer-events: none; }
 .tt-ov { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(20,6,3,.72); z-index: 6; pointer-events: none; text-align: center; }
