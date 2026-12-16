@@ -8,6 +8,7 @@ import { highScoresRepo, type HighScoreTable } from '@/core/storage';
 import { GameArt } from '@/features/library/GameArt';
 import { usePlayers } from '@/stores/players';
 import { Badge, ButtonLink, CATEGORY_STYLE, Card, Icon } from '@/ui';
+import { FavoriteButton } from '@/features/library/FavoriteButton';
 import { BackButton, PageHeader } from './PageHeader';
 import { coverColor } from '@/features/library/gameColors';
 import { markReturnPoint } from './returnPoint';
@@ -55,6 +56,7 @@ export default function GameDetailsPage() {
         style={{ backgroundColor: coverColor(game) }}
       >
         <BackButton className="absolute top-3 left-4 bg-white/85" />
+        <FavoriteButton gameId={game.id} className="absolute top-3 right-4 size-11" />
         <GameArt id={game.id} emoji={game.emoji} className="h-full w-full max-w-sm" />
       </div>
 

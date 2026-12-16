@@ -14,11 +14,14 @@ interface SettingsState {
   haptics: boolean;
   /** Result of the touch test in Settings; null until measured. */
   measuredTouchPoints: number | null;
+  /** Game ids the user hearted, newest first. */
+  favorites: string[];
   setLocale: (locale: Locale) => void;
   setSound: (on: boolean) => void;
   setMusic: (on: boolean) => void;
   setHaptics: (on: boolean) => void;
   setMeasuredTouchPoints: (n: number | null) => void;
+  toggleFavorite: (gameId: string) => void;
 }
 
 export const useSettings = create<SettingsState>()(
@@ -29,17 +32,22 @@ export const useSettings = create<SettingsState>()(
       music: true,
       haptics: true,
       measuredTouchPoints: null,
+      favorites: [],
       setLocale: (locale) => set({ locale: LOCALES.includes(locale) ? locale : DEFAULT_LOCALE }),
       setSound: (sound) => set({ sound }),
       setMusic: (music) => set({ music }),
       setHaptics: (haptics) => set({ haptics }),
       setMeasuredTouchPoints: (measuredTouchPoints) => set({ measuredTouchPoints }),
+      toggleFavorite: (id) =>
+        set((s) => ({
+          favorites: s.favorites.includes(id) ? s.favorites.filter((f) => f !== id) : [id, ...s.favorites],
+        })),
     }),
     {
       name: 'playverse.settings',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
-      // v1 only had `locale`; new fields take their defaults.
+      // Older versions lack newer fields; they take their defaults when merged.
       migrate: (persisted) => persisted as SettingsState,
     },
   ),

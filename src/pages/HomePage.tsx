@@ -11,6 +11,7 @@ import { GameCard } from '@/features/library/GameCard';
 import { useRosterPlayers } from '@/features/players/useRosterPlayers';
 import { pickQuickGame, quickSession } from '@/features/quickplay/quickStart';
 import { useSession } from '@/stores/session';
+import { useSettings } from '@/stores/settings';
 import { CATEGORIES } from '@/core/game/contract';
 import { Avatar, Button, ButtonLink, CATEGORY_STYLE, Card, Icon, Logo, StageNotice, cx } from '@/ui';
 import type { GameManifest } from '@/core/game/contract';
@@ -33,6 +34,7 @@ export default function HomePage() {
   const choices = useSession((s) => s.choices);
   const startSession = useSession((s) => s.start);
   const recent = useRecentHistory(12);
+  const favorites = useSettings((s) => s.favorites);
   const fitting = roster.length ? realGames.filter((g) => fitsPlayerCount(g, roster.length)) : [];
   const pickFrom = fitting.length ? fitting : realGames;
   const featured = pickFrom.length ? pickFrom[TODAY % pickFrom.length] : games[0];
@@ -67,6 +69,7 @@ export default function HomePage() {
     if (pick) navigate(`/games/${pick.id}`);
   };
 
+  const favoriteGames = favorites.map((id) => registry.get(id)).filter((g) => !!g);
   const recentGames = [...new Set((recent ?? []).map((h) => h.gameId))]
     .map((id) => registry.get(id))
     .filter((g) => !!g);
@@ -166,6 +169,15 @@ export default function HomePage() {
 
       {realGames.length === 0 && (
         <p className="rounded-2xl bg-surface-2 px-4 py-3 text-sm text-ink-soft">{t.home.noGamesYet}</p>
+      )}
+
+      {favoriteGames.length > 0 && (
+        <GameRow
+          title={`♥ ${t.home.favorites}`}
+          games={favoriteGames}
+          seeAll={t.home.seeAll}
+          to="/library?fav=1"
+        />
       )}
 
       {recentGames.length > 0 && (
