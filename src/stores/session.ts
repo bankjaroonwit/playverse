@@ -7,6 +7,7 @@ import { randomSeed } from '@/core/services';
 import { dailyRepo, highScoresRepo, historyRepo, tournamentsRepo, type HistoryPlayer } from '@/core/storage';
 import { unlockedAchievements } from '@/features/achievements/achievements';
 import { loadProgress } from '@/features/achievements/progress';
+import { profileXp } from '@/features/achievements/progression';
 import { recordMatch } from '@/features/tournament/tournament';
 import { PLAYER_COLORS } from '@/ui/tokens';
 
@@ -28,6 +29,16 @@ export interface ActiveSession {
 export type SessionContext =
   { kind: 'tournament'; tournamentId: string; match: number } | { kind: 'daily'; date: string };
 
+/** XP a saved profile had before and after this game. */
+export interface XpGain {
+  /** Session player id. */
+  playerId: string;
+  profileId: string;
+  name: string;
+  before: number;
+  after: number;
+}
+
 export interface UnlockedNow {
   profileId: string;
   name: string;
@@ -47,6 +58,8 @@ export interface LastResult {
   dailyImproved?: boolean;
   /** Achievements unlocked by this game, per saved profile. */
   unlocked: UnlockedNow[];
+  /** XP earned by each saved profile (missing in results saved by older versions). */
+  xp?: XpGain[];
 }
 
 export interface GameChoices {
@@ -105,6 +118,7 @@ export const useSession = create<SessionState>()(
         let highScoreRank = -1;
         let dailyImproved: boolean | undefined;
         let unlocked: UnlockedNow[] = [];
+        let xp: XpGain[] = [];
         try {
           const before = profiles.length ? await loadProgress() : null;
           const now = Date.now();
@@ -133,6 +147,13 @@ export const useSession = create<SessionState>()(
                 return { profileId: p.profileId, name: p.name, achievementIds: ids };
               })
               .filter((u) => u.achievementIds.length > 0);
+            xp = profiles.map((p) => ({
+              playerId: p.id,
+              profileId: p.profileId,
+              name: p.name,
+              before: profileXp(p.profileId, before),
+              after: profileXp(p.profileId, after),
+            }));
           }
         } catch (error) {
           // Never lose the result screen because storage failed (private mode, quota…).
@@ -149,6 +170,7 @@ export const useSession = create<SessionState>()(
             context,
             dailyImproved,
             unlocked,
+            xp,
           },
         });
       },

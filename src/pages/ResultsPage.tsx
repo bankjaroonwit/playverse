@@ -6,6 +6,7 @@ import { formatScore } from '@/core/score';
 import { playSound } from '@/core/services';
 import { tournamentsRepo, type TournamentRecord } from '@/core/storage';
 import { achievementById } from '@/features/achievements/achievements';
+import { XpGainCard } from '@/features/achievements/XpGainCard';
 import { useSession } from '@/stores/session';
 import { useSettings } from '@/stores/settings';
 import { Avatar, Badge, Button, ButtonLink, Card, Shape } from '@/ui';
@@ -113,6 +114,10 @@ export default function ResultsPage() {
           );
         })}
       </ol>
+      {last.xp && last.xp.length > 0 && <XpGainCard gains={last.xp} players={last.players} />}
+      {last.xp && last.xp.length === 0 && (
+        <p className="text-center text-sm text-ink-soft">✨ {t.results.xpGuestHint}</p>
+      )}
       {usedModifiers.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-ink-soft">{t.results.modifiers}:</span>

@@ -3,6 +3,7 @@ import { colorById } from '@/core/players';
 import type { Profile } from '@/core/storage';
 import { useI18n } from '@/core/i18n';
 import { overallPoints, profileStats, type ProgressData } from '@/features/achievements/achievements';
+import { LevelBadge, XpBar } from '@/features/achievements/LevelBadge';
 import { ProfileDetail } from '@/features/achievements/ProfileDetail';
 import { loadProgress } from '@/features/achievements/progress';
 import { ProfileEditor } from '@/features/players/ProfileEditor';
@@ -30,7 +31,8 @@ export default function ProfilesPage() {
   }, [profiles]);
 
   const stats = useMemo(
-    () => new Map(profiles.map((p) => [p.id, data ? profileStats(p.id, data) : { games: 0, wins: 0 }])),
+    () =>
+      new Map(profiles.map((p) => [p.id, data ? profileStats(p.id, data) : { games: 0, wins: 0, xp: 0 }])),
     [profiles, data],
   );
   const overall = useMemo(() => {
@@ -80,7 +82,7 @@ export default function ProfilesPage() {
       )}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {profiles.map((p) => {
-          const s = stats.get(p.id) ?? { games: 0, wins: 0 };
+          const s = stats.get(p.id) ?? { games: 0, wins: 0, xp: 0 };
           return (
             <li key={p.id}>
               <button
@@ -88,8 +90,15 @@ export default function ProfilesPage() {
                 onClick={() => setViewing(p)}
                 className="flex w-full flex-col items-center gap-1 rounded-card bg-surface p-4 shadow-pop transition-transform active:scale-[0.97]"
               >
-                <Avatar id={p.avatarId} color={colorById(p.colorId).hex} size={72} />
-                <span className="w-full truncate text-center font-display text-lg">{p.name}</span>
+                <span className="relative">
+                  <Avatar id={p.avatarId} color={colorById(p.colorId).hex} size={72} />
+                  <LevelBadge
+                    xp={s.xp}
+                    className="absolute -bottom-1 left-1/2 -translate-x-1/2 shadow-pop-sm"
+                  />
+                </span>
+                <span className="mt-1 w-full truncate text-center font-display text-lg">{p.name}</span>
+                <XpBar xp={s.xp} thin className="w-full" />
                 <span className="text-xs text-ink-soft">
                   {t.profile.gamesPlayed(s.games)} · {t.profile.wins(s.wins)}
                 </span>

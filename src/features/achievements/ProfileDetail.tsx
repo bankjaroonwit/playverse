@@ -5,6 +5,8 @@ import { colorById } from '@/core/players';
 import type { Profile } from '@/core/storage';
 import { Avatar, Button, Sheet, cx } from '@/ui';
 import { ACHIEVEMENTS, profileStats, unlockedAchievements, type ProgressData } from './achievements';
+import { LevelBadge, XpBar } from './LevelBadge';
+import { gameRecords, levelFor, nemesis } from './progression';
 
 /** Player Profiles detail (docs/UX_SPECIFICATION.md §2 #9): stats, achievements, high scores, history. */
 export function ProfileDetail({
@@ -21,6 +23,7 @@ export function ProfileDetail({
   const { t, l } = useI18n();
   const titleId = useId();
   const [picked, setPicked] = useState<string | null>(null);
+  const [allGames, setAllGames] = useState(false);
   if (!profile || !data) return null;
   const s = profileStats(profile.id, data);
   const got = new Set(unlockedAchievements(profile.id, data));
@@ -35,6 +38,9 @@ export function ProfileDetail({
     .filter((h) => h.players.some((p) => p.profileId === profile.id))
     .sort((a, b) => b.playedAt - a.playedAt)
     .slice(0, 8);
+  const records = gameRecords(profile.id, data.history);
+  const rival = nemesis(profile.id, data.history);
+  const lv = levelFor(s.xp);
 
   return (
     <Sheet open onClose={onClose} labelledBy={titleId} className="max-h-[88dvh] overflow-y-auto">
@@ -48,6 +54,16 @@ export function ProfileDetail({
             {t.profile.gamesPlayed(s.games)} · {t.profile.wins(s.wins)}
           </p>
         </div>
+      </div>
+
+      <div className="mt-3 rounded-2xl bg-surface-2 px-3 py-2.5">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <LevelBadge xp={s.xp} showRank className="text-sm" />
+          <span className="text-xs text-ink-soft tabular-nums">
+            {t.profiles.xp(lv.into, lv.need)} · {t.profiles.totalXp(s.xp)}
+          </span>
+        </div>
+        <XpBar xp={s.xp} />
       </div>
 
       <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-ink-soft">
@@ -85,6 +101,58 @@ export function ProfileDetail({
           {l(ACHIEVEMENTS.find((a) => a.id === picked)!.description)}
           {got.has(picked) ? ' ✅' : ''}
         </p>
+      )}
+
+      {rival && (
+        <div className="mt-4 flex items-center gap-3 rounded-2xl border-2 border-line px-3 py-2">
+          <span className="text-2xl">😤</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs text-ink-soft">{t.profiles.nemesis}</span>
+            <span className="block truncate font-display">{rival.name}</span>
+          </span>
+          <Avatar id={rival.avatarId} color={colorById(rival.colorId).hex} size={34} />
+          <span className="text-sm text-ink-soft tabular-nums">
+            {t.profiles.nemesisLine(rival.lostTo, rival.beat)}
+          </span>
+        </div>
+      )}
+
+      {records.length > 0 && (
+        <>
+          <h3 className="mt-4 mb-2 text-lg">{t.profiles.perGame}</h3>
+          <ul className="flex flex-col gap-1.5">
+            {(allGames ? records : records.slice(0, 5)).map((r) => {
+              const g = registry.get(r.gameId);
+              const pct = r.versus ? r.wins / r.versus : 0;
+              return (
+                <li key={r.gameId} className="flex items-center gap-2 text-sm">
+                  <span className="w-6 text-center text-lg">{g?.emoji ?? '🎮'}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{g ? l(g.name) : r.gameId}</span>
+                    {r.versus > 0 && (
+                      <span className="mt-0.5 block h-1 overflow-hidden rounded-pill bg-surface-2">
+                        <span className="block h-full bg-mint" style={{ width: `${pct * 100}%` }} />
+                      </span>
+                    )}
+                  </span>
+                  <span className="text-xs text-ink-soft tabular-nums">
+                    {t.profiles.plays(r.plays)} ·{' '}
+                    {r.versus > 0 ? t.profiles.winRate(r.wins, r.versus) : t.profiles.soloOnly}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+          {records.length > 5 && (
+            <button
+              type="button"
+              onClick={() => setAllGames(!allGames)}
+              className="mt-1 text-sm font-medium text-pop-ink"
+            >
+              {allGames ? t.profiles.showLess : t.profiles.showAll(records.length)}
+            </button>
+          )}
+        </>
       )}
 
       <h3 className="mt-4 mb-2 text-lg">{t.profiles.highScores}</h3>

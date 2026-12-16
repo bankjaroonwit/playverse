@@ -3,6 +3,7 @@ import { placementPoints } from '@/core/score';
 import type { DailyRecord, HighScoreTable, HistoryEntry, TournamentRecord } from '@/core/storage';
 import { longestStreak } from '@/features/daily-challenge/daily';
 import { champions } from '@/features/tournament/tournament';
+import { levelFor, profileXp } from './progression';
 
 /**
  * Achievements (Stage 5). Derived from saved records every time — nothing extra is stored,
@@ -32,6 +33,18 @@ export interface ProfileStats {
   dailyDays: number;
   dailyBestStreak: number;
   records: number;
+  xp: number;
+  level: number;
+  /** Games started between midnight and 5 am (local time). */
+  nightGames: number;
+  /** Most games played on one calendar day. */
+  bestDay: number;
+  /** Most plays of a single game. */
+  mostOneGame: number;
+  /** Different people played with (profiles by id, guests by name). */
+  people: number;
+  /** How many of solo, pass & play and same screen were played. */
+  modes: number;
 }
 
 export interface Achievement {
@@ -166,6 +179,63 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
     'Hold the #1 high score of any game',
     (s) => s.records >= 1,
   ),
+  A('level-5', '⭐', 'นักเล่นตัวจริง', 'Rising star', 'ถึงเลเวล 5', 'Reach level 5', (s) => s.level >= 5),
+  A('level-10', '🔥', 'ตัวตึง', 'Hotshot', 'ถึงเลเวล 10', 'Reach level 10', (s) => s.level >= 10),
+  A('level-20', '👑', 'ปรมาจารย์', 'Grandmaster', 'ถึงเลเวล 20', 'Reach level 20', (s) => s.level >= 20),
+  A(
+    'unstoppable',
+    '🌪️',
+    'หยุดไม่อยู่',
+    'Unstoppable',
+    'ชนะเพื่อนติดกัน 5 เกม',
+    'Win 5 games in a row against friends',
+    (s) => s.bestWinStreak >= 5,
+  ),
+  A(
+    'specialist',
+    '🎯',
+    'ผู้เชี่ยวชาญ',
+    'Specialist',
+    'เล่นเกมเดิมครบ 20 ครั้ง',
+    'Play the same game 20 times',
+    (s) => s.mostOneGame >= 20,
+  ),
+  A(
+    'marathon',
+    '🏃',
+    'มาราธอน',
+    'Marathon',
+    'เล่น 10 เกมในวันเดียว',
+    'Play 10 games in one day',
+    (s) => s.bestDay >= 10,
+  ),
+  A(
+    'night-owl',
+    '🦉',
+    'นกฮูกราตรี',
+    'Night owl',
+    'เล่นเกมตอนเที่ยงคืนถึงตี 5',
+    'Play a game between midnight and 5 am',
+    (s) => s.nightGames >= 1,
+  ),
+  A(
+    'social',
+    '🤝',
+    'เพื่อนเยอะ',
+    'Social butterfly',
+    'เล่นกับคนไม่ซ้ำกัน 10 คน',
+    'Play with 10 different people',
+    (s) => s.people >= 10,
+  ),
+  A(
+    'all-modes',
+    '🔀',
+    'เล่นได้ทุกแบบ',
+    'Mode master',
+    'เล่นครบทั้งคนเดียว ผลัดกันเล่น และจอเดียวกัน',
+    'Play solo, pass & play and same screen',
+    (s) => s.modes >= 3,
+  ),
 ];
 
 /** Is this a win that counts (at least two players, sole or shared first place)? */
@@ -185,9 +255,21 @@ export function profileStats(profileId: string, data: ProgressData): ProfileStat
   let biggestParty = 0;
   const games = new Set<string>();
   const cats = new Set<string>();
+  const perGame = new Map<string, number>();
+  const perDay = new Map<string, number>();
+  const people = new Set<string>();
+  const modes = new Set<string>();
+  let nightGames = 0;
   for (const h of mine) {
     const me = h.players.find((p) => p.profileId === profileId)!;
     games.add(h.gameId);
+    perGame.set(h.gameId, (perGame.get(h.gameId) ?? 0) + 1);
+    const at = new Date(h.playedAt);
+    const day = at.toDateString();
+    perDay.set(day, (perDay.get(day) ?? 0) + 1);
+    if (at.getHours() < 5) nightGames += 1;
+    if (h.mode === 'solo' || h.mode === 'passAndPlay' || h.mode === 'sameScreen') modes.add(h.mode);
+    for (const o of h.players) if (o.id !== me.id) people.add(o.profileId ?? `guest:${o.name}`);
     const cat = data.categories[h.gameId];
     if (cat) cats.add(cat);
     biggestParty = Math.max(biggestParty, h.players.length);
@@ -211,7 +293,15 @@ export function profileStats(profileId: string, data: ProgressData): ProfileStat
   const dailyDates = data.daily
     .filter((d) => d.entries.some((e) => e.profileId === profileId))
     .map((d) => d.date);
+  const xp = profileXp(profileId, data);
   return {
+    xp,
+    level: levelFor(xp).level,
+    nightGames,
+    bestDay: Math.max(0, ...perDay.values()),
+    mostOneGame: Math.max(0, ...perGame.values()),
+    people: people.size,
+    modes: modes.size,
     games: mine.length,
     wins,
     distinctGames: games.size,
