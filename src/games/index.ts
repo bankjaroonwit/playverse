@@ -111,5 +111,6 @@ export const manifests: GameManifest[] = [
   snakesLadders,
   thaiTycoon,
   onTheDot,
-  ...devManifests,
+  // Test fixtures: only in dev builds (or VITE_DEV_GAMES=1), so production doesn't ship them.
+  ...(import.meta.env.DEV || import.meta.env.VITE_DEV_GAMES === '1' ? devManifests : []),
 ];

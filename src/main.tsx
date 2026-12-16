@@ -25,7 +25,9 @@ window.addEventListener('vite:preloadError', (event) => {
 
 // Offline play: install the service worker that keeps every game on the device.
 // It updates itself in the background whenever a new version is deployed.
-if (import.meta.env.PROD) registerSW({ immediate: true });
+// Registered after the page has loaded, so caching every game (a few MB) never
+// competes with the first screen on a slow connection.
+if (import.meta.env.PROD) registerSW();
 
 bootstrap();
 // Intro jingle, menu clicks and menu music (audio unlocks on the first tap).

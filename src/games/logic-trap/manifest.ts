@@ -1,5 +1,5 @@
 import type { GameManifest } from '@/core/game/contract';
-import { ATTEMPTS_SETTING } from '../_shared/AttemptRunner';
+import { ATTEMPTS_SETTING } from '../_shared/attemptSetting';
 
 export const logicTrap: GameManifest = {
   id: 'logic-trap',
