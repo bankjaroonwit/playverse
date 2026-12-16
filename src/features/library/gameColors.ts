@@ -55,6 +55,7 @@ const COVER: Record<string, string> = {
   'eight-ball': '#4ade80',
   'snakes-ladders': '#fcd34d',
   'thai-tycoon': '#fca5a5',
+  'on-the-dot': '#7dd3fc',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

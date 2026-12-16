@@ -1321,6 +1321,41 @@ const ART: Record<string, ReactNode> = {
       <circle cx="100" cy="66" r="6" fill="#22d3ee" {...W} strokeWidth={2} />
     </>
   ),
+  'on-the-dot': (
+    <>
+      {/* A stopwatch, a glowing "5.00" target and a big stop button */}
+      <rect x="49" y="8" width="16" height="8" rx="2" fill={SUN} {...W} strokeWidth={2} />
+      <path d="M82 22 L88 16" {...W} strokeWidth={4} />
+      <circle cx="57" cy="54" r="34" fill={PAPER} {...W} strokeWidth={3} />
+      <circle cx="57" cy="54" r="27" fill="#0b1026" {...W} strokeWidth={2} />
+      <path d="M57 54 L57 33 A21 21 0 0 1 76 47 Z" fill="#38bdf8" opacity={0.55} />
+      {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((k) => (
+        <path
+          key={k}
+          d={`M${57 + Math.sin((k * Math.PI) / 6) * 23} ${54 - Math.cos((k * Math.PI) / 6) * 23} L${57 + Math.sin((k * Math.PI) / 6) * 26} ${54 - Math.cos((k * Math.PI) / 6) * 26}`}
+          stroke="#e0f2fe"
+          strokeWidth={1.6}
+        />
+      ))}
+      <path d="M57 54 L74 44" stroke={PINK} strokeWidth={3} strokeLinecap="round" />
+      <circle cx="57" cy="54" r="3.5" fill={SUN} {...W} strokeWidth={1.5} />
+      <rect x="98" y="16" width="52" height="26" rx="8" fill="#0b1026" {...W} />
+      <Txt x={124} y={35} size={16} fill="#fde047">
+        5.00
+      </Txt>
+      <circle cx="124" cy="68" r="18" fill={RED} {...W} strokeWidth={3} />
+      <circle cx="124" cy="68" r="12" fill="#ff6b6b" opacity={0.7} />
+      <Txt x={124} y={72} size={10} fill="#fff">
+        STOP
+      </Txt>
+      <path
+        d="M98 58 L92 54 M96 68 L89 68 M98 78 L92 82"
+        stroke={I}
+        strokeWidth={2.5}
+        strokeLinecap="round"
+      />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
