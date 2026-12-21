@@ -54,7 +54,7 @@ export function profileXp(profileId: string, data: ProgressData): number {
     xp += XP.tournamentFinished;
     if (champions(t).includes(me.id)) xp += XP.tournamentWon;
   }
-  return xp;
+  return Math.max(0, xp + (data.admin?.xp[profileId] ?? 0));
 }
 
 /** XP needed to go from `level` to the next one: 100, 150, 200… */

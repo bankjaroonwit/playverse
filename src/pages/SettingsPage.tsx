@@ -8,6 +8,7 @@ import { usePlayers } from '@/stores/players';
 import { useSettings } from '@/stores/settings';
 import { Button, Card, Chip, Icon, cx } from '@/ui';
 import { PageHeader } from './PageHeader';
+import { secretTap } from '@/features/admin/secretTap';
 
 const LOCALE_LABEL = { th: 'ไทย', en: 'English' } as const;
 
@@ -124,7 +125,8 @@ export default function SettingsPage() {
         )}
       </Card>
 
-      <p className="text-center text-sm text-ink-soft">
+      {/* Tapping the version seven times opens the admin console. */}
+      <p className="select-none text-center text-sm text-ink-soft" onClick={secretTap}>
         {t.settings.version} {__APP_VERSION__}
       </p>
     </div>

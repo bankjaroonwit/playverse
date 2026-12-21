@@ -3,6 +3,7 @@ import { placementPoints } from '@/core/score';
 import type { DailyRecord, HighScoreTable, HistoryEntry, TournamentRecord } from '@/core/storage';
 import { longestStreak } from '@/features/daily-challenge/daily';
 import { champions } from '@/features/tournament/tournament';
+import type { AdminGrants } from '@/stores/admin';
 import { levelFor, profileXp } from './progression';
 
 /**
@@ -17,6 +18,8 @@ export interface ProgressData {
   highScores: readonly HighScoreTable[];
   /** gameId → category, for "play every category". */
   categories: Readonly<Record<string, string>>;
+  /** Admin console grants (bonus XP, granted achievements), when any. */
+  admin?: Readonly<AdminGrants>;
 }
 
 export interface ProfileStats {
@@ -321,7 +324,8 @@ export function profileStats(profileId: string, data: ProgressData): ProfileStat
 /** Ids of the achievements a profile has unlocked, in display order. */
 export function unlockedAchievements(profileId: string, data: ProgressData): string[] {
   const s = profileStats(profileId, data);
-  return ACHIEVEMENTS.filter((a) => a.unlocked(s)).map((a) => a.id);
+  const granted = new Set(data.admin?.achievements[profileId] ?? []);
+  return ACHIEVEMENTS.filter((a) => granted.has(a.id) || a.unlocked(s)).map((a) => a.id);
 }
 
 export function achievementById(id: string): Achievement | undefined {

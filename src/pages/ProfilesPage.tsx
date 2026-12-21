@@ -7,6 +7,7 @@ import { LevelBadge, XpBar } from '@/features/achievements/LevelBadge';
 import { ProfileDetail } from '@/features/achievements/ProfileDetail';
 import { loadProgress } from '@/features/achievements/progress';
 import { ProfileEditor } from '@/features/players/ProfileEditor';
+import { useAdmin } from '@/stores/admin';
 import { usePlayers } from '@/stores/players';
 import { Avatar, Button, Card, cx } from '@/ui';
 import { PageHeader } from './PageHeader';
@@ -15,6 +16,8 @@ import { PageHeader } from './PageHeader';
 export default function ProfilesPage() {
   const { t } = useI18n();
   const profiles = usePlayers((s) => s.profiles);
+  // Recompute when the admin console grants XP or achievements.
+  const grants = useAdmin((s) => s.grants);
   const [data, setData] = useState<ProgressData | null>(null);
   const [editing, setEditing] = useState<Profile | null>(null);
   const [viewing, setViewing] = useState<Profile | null>(null);
@@ -28,7 +31,7 @@ export default function ProfilesPage() {
     return () => {
       alive = false;
     };
-  }, [profiles]);
+  }, [profiles, grants]);
 
   const stats = useMemo(
     () =>

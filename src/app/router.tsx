@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Outlet } from 'react-router';
+import { AdminRoot } from '@/features/admin/AdminRoot';
 import HomePage from '@/pages/HomePage';
 import { AppShell, PageFallback } from './AppShell';
 import { ErrorPage } from './ErrorPage';
@@ -23,6 +24,12 @@ export const router = createBrowserRouter(
   [
     {
       errorElement: <ErrorPage />,
+      element: (
+        <>
+          <Outlet />
+          <AdminRoot />
+        </>
+      ),
       children: [
         {
           element: <AppShell />,

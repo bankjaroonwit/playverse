@@ -1,5 +1,6 @@
 import { registry } from '@/app/registry';
 import { dailyRepo, highScoresRepo, historyRepo, tournamentsRepo } from '@/core/storage';
+import { useAdmin } from '@/stores/admin';
 import type { ProgressData } from './achievements';
 
 /** Everything achievements are computed from, read from local storage. */
@@ -17,5 +18,6 @@ export async function loadProgress(): Promise<ProgressData> {
     daily,
     highScores,
     categories: Object.fromEntries(games.map((g) => [g.id, g.category])),
+    admin: useAdmin.getState().grants,
   };
 }
