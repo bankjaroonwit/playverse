@@ -7,10 +7,20 @@ export const SONG_LANGS = ['mix', 'th', 'intl'] as const;
 export type SongLang = (typeof SONG_LANGS)[number];
 
 /**
- * 'tiktok' and 'genz' are not genres of their own: they pick the songs flagged as TikTok
- * hits, and the hits of 2005–2015 (when Gen Z were kids).
+ * 'new', 'tiktok' and 'genz' are not genres of their own: they pick the hits of 2026,
+ * the songs flagged as TikTok hits, and the hits of 2005–2015 (when Gen Z were kids).
  */
-export const SONG_GENRES = ['all', 'tiktok', 'genz', 'pop', 'rock', 'hiphop', 'country', 'kpop'] as const;
+export const SONG_GENRES = [
+  'all',
+  'new',
+  'tiktok',
+  'genz',
+  'pop',
+  'rock',
+  'hiphop',
+  'country',
+  'kpop',
+] as const;
 export type SongGenre = (typeof SONG_GENRES)[number];
 
 const opt = (value: string, th: string, en: string) => ({ value, label: { th, en } });
@@ -33,6 +43,7 @@ export const GENRE_SETTING = {
   label: { th: 'แนวเพลง', en: 'Genre' },
   options: [
     opt('all', 'ทุกแนว', 'All'),
+    opt('new', '🆕 ฮิตปี 2026', '🆕 2026 hits'),
     opt('tiktok', '🔥 ฮิต TikTok วัยรุ่น', '🔥 TikTok hits'),
     opt('genz', '🧒 เพลงวัยเด็ก Gen Z (2005–2015)', '🧒 Gen Z childhood (2005–2015)'),
     opt('pop', 'ป๊อป', 'Pop'),

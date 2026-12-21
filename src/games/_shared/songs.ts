@@ -1,7 +1,7 @@
 /**
- * Song catalogue for the music games (680 songs; first 215 checked 2026-12-03, 225
+ * Song catalogue for the music games (725 songs; first 215 checked 2026-12-03, 225
  * added 2026-12-05, 167 TikTok / teen hits and
- * 73 Gen Z childhood hits added 2026-12-07).
+ * 73 Gen Z childhood hits added 2026-12-07, 45 hits of 2026 added 2026-12-22).
  *
  * - International: Billboard Year-End Hot 100 top songs, 1980–2025 (2–4 per year),
  *   plus well-known rock, hip-hop / R&B, pop and K-pop hits (year = release year).
@@ -32,6 +32,8 @@ export interface Song {
   tiktok?: boolean;
   /** A hit of 2005–2015, when Gen Z were kids (the "Gen Z childhood" setting). */
   genz?: boolean;
+  /** A hit of 2026 (the "2026 hits" setting). */
+  fresh?: boolean;
 }
 
 const S = (
@@ -855,6 +857,68 @@ const ALSO_GENZ = new Set<number>([
   1793010582, // กอด
 ]);
 
+/**
+ * Hits of 2026, added 2026-12-22 (year = the year they were hits, so some came out in
+ * late 2025). International: Billboard Year-End Hot 100 of 2026 (Christmas songs left
+ * out), TikTok's 2026 top global songs and Spotify Wrapped 2026 Thailand's top
+ * international songs. Thai: Spotify Wrapped 2026 Thailand (top songs, top local
+ * songs, genre winners, top albums) plus songs that passed 10 million YouTube views
+ * fastest in 2026. Matched on Apple Music Thailand like the rest, each with a preview.
+ */
+const N = (...args: Parameters<typeof S>): Song => ({ ...S(...args), fresh: true });
+const NT = (...args: Parameters<typeof S>): Song => ({ ...N(...args), tiktok: true });
+
+const FRESH: Song[] = [
+  // ── Thai ──
+  N('กลัวว่าฉันจะไม่เสียใจ (Fear)', 'PURPEECH', 'th', 'pop', 1803381114, 2026),
+  NT('ดาวตก (Wish)', 'WANYAi ft. Z9', 'th', 'pop', 6806216615, 2026),
+  N('Living Death', 'PUN', 'th', 'pop', 1801128046, 2026),
+  N('ฝากให้เขารัก', "Yes'sir Days", 'th', 'pop', 1822223781, 2026),
+  N('กลัวความเสียใจ', 'Saran ft. Pearpilincys', 'th', 'hiphop', 1860003749, 2026),
+  N('แก้บน', 'ก้านตอง ทุ่งเงิน', 'th', 'country', 1834961335, 2026),
+  N('ใจฉันตามเธอไป', 'YOUNGOHM', 'th', 'hiphop', 1844797800, 2026),
+  N('Benz ดำ', 'YOUNGOHM', 'th', 'hiphop', 1844797576, 2026),
+  NT('ไม่ได้เลวขนาดนั้น', 'PORZAX', 'th', 'pop', 6811966461, 2026),
+  NT('แอ๊ดคาราบาว', 'GUNNER ft. YOUNGGU', 'th', 'hiphop', 6821884240, 2026),
+  // ── International ──
+  N("Choosin' Texas", 'Ella Langley', 'intl', 'country', 1844932150, 2026),
+  N('Man I Need', 'Olivia Dean', 'intl', 'pop', 1817609509, 2026),
+  N('I Just Might', 'Bruno Mars', 'intl', 'pop', 1866732800, 2026),
+  N('So Easy (To Fall In Love)', 'Olivia Dean', 'intl', 'pop', 1817609507, 2026),
+  N('The Fate of Ophelia', 'Taylor Swift', 'intl', 'pop', 1842897454, 2026),
+  N('Dracula', 'Tame Impala & JENNIE', 'intl', 'pop', 1842444457, 2026),
+  N('Be Her', 'Ella Langley', 'intl', 'country', 1869436845, 2026),
+  N('Folded', 'Kehlani', 'intl', 'hiphop', 1885055409, 2026),
+  N('Opalite', 'Taylor Swift', 'intl', 'pop', 1843998672, 2026),
+  N('Risk It All', 'Bruno Mars', 'intl', 'pop', 1866732797, 2026),
+  N('drop dead', 'Olivia Rodrigo', 'intl', 'pop', 1889992113, 2026),
+  N('Stateside', 'PinkPantheress & Zara Larsson', 'intl', 'pop', 1843595808, 2026),
+  N('Midnight Sun', 'Zara Larsson', 'intl', 'pop', 1817499251, 2026),
+  N('Janice STFU', 'Drake', 'intl', 'hiphop', 6769649576, 2026),
+  NT('Babydoll', 'Dominic Fike', 'intl', 'pop', 1438243880, 2026),
+  NT('hate that i made you love me', 'Ariana Grande', 'intl', 'pop', 6763656725, 2026),
+  NT('back to friends', 'sombr', 'intl', 'rock', 1786481197, 2026),
+  N('Earrings', 'Malcolm Todd', 'intl', 'pop', 1738257931, 2026),
+  N('WHERE IS MY HUSBAND!', 'RAYE', 'intl', 'pop', 1838737598, 2026),
+  N('YUKON', 'Justin Bieber', 'intl', 'pop', 1825994651, 2026),
+  N('stupid song', 'Olivia Rodrigo', 'intl', 'pop', 1889992115, 2026),
+  N('The Great Divide', 'Noah Kahan', 'intl', 'rock', 1872241462, 2026),
+  N('SWIM', 'BTS', 'intl', 'kpop', 1868482073, 2026),
+  N('American Girls', 'Harry Styles', 'intl', 'pop', 1870984036, 2026),
+  N('TIT FOR TAT', 'Tate McRae', 'intl', 'pop', 1854871778, 2026),
+  NT('Raindance', 'Dave & Tems', 'intl', 'hiphop', 1847992612, 2026),
+  N('When Did You Get Hot?', 'Sabrina Carpenter', 'intl', 'pop', 1865855014, 2026),
+  N('Dai Dai', 'Shakira & Burna Boy', 'intl', 'pop', 6768469976, 2026),
+  N('Beat It Up', 'NCT DREAM', 'intl', 'kpop', 1849135854, 2026),
+  N('BOTH SIDES', 'NCT JNJM', 'intl', 'kpop', 1875871528, 2026),
+  N('Rockstar', 'LISA', 'intl', 'kpop', 1799316832, 2026),
+  NT('REDRED', 'CORTIS', 'intl', 'kpop', 1887671067, 2026),
+  N('FEVER DREAM', 'Alex Warren', 'intl', 'pop', 1879983789, 2026),
+  N('Mr. Know It All', 'Teddy Swims', 'intl', 'pop', 1889387207, 2026),
+  N('Hit the Wall', 'Gracie Abrams', 'intl', 'pop', 6766750846, 2026),
+  N('Homewrecker', 'sombr', 'intl', 'rock', 1871595253, 2026),
+];
+
 export const SONGS: readonly Song[] = [
   ...CATALOGUE.map((s) => ({
     ...s,
@@ -863,6 +927,7 @@ export const SONGS: readonly Song[] = [
   })),
   ...TIKTOK,
   ...GENZ,
+  ...FRESH,
 ];
 
 /** A Gen Z childhood hit: flagged, or an international chart hit of 2005–2015. */
@@ -876,7 +941,13 @@ export function songsIn(lang: SongLang, genre: SongGenre): Song[] {
     (s) =>
       (lang === 'mix' || s.lang === lang) &&
       (genre === 'all' ||
-        (genre === 'tiktok' ? !!s.tiktok : genre === 'genz' ? isGenZ(s) : s.genre === genre)),
+        (genre === 'new'
+          ? !!s.fresh
+          : genre === 'tiktok'
+            ? !!s.tiktok
+            : genre === 'genz'
+              ? isGenZ(s)
+              : s.genre === genre)),
   );
 }
 

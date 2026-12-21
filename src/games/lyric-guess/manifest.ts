@@ -33,6 +33,40 @@ export const lyricGuess: GameManifest = {
       default: '45',
     },
   ],
+  modifiers: [
+    {
+      id: 'skip',
+      name: { th: 'ข้ามคำ', en: 'Skip it' },
+      description: {
+        th: 'คำเว้นคำ (เพลงไทยคือวลีเว้นวลี) ถูกขีดฆ่า ดีเจพูดได้แค่คำที่เหลือ',
+        en: 'Every other word is crossed out: the DJ may only say the rest.',
+      },
+    },
+    {
+      id: 'backwards',
+      name: { th: 'พูดถอยหลัง', en: 'Backwards' },
+      description: {
+        th: 'ดีเจต้องอ่านเนื้อเพลงจากท้ายขึ้นต้น ทั้งบรรทัดและคำ',
+        en: 'The DJ reads the lyrics from the last word to the first.',
+      },
+    },
+    {
+      id: 'bleep',
+      name: { th: 'คำต้องห้าม', en: 'Bleep' },
+      description: {
+        th: 'บางคำถูกเซ็นเซอร์เป็น ███ ดีเจต้องพูดว่า "ตื๊ด!" แทน',
+        en: 'Some words are censored ███: the DJ says "beep!" instead.',
+      },
+    },
+    {
+      id: 'freeze',
+      name: { th: 'หยุด!', en: 'Freeze!' },
+      description: {
+        th: 'กลางรอบจะมีจอฟ้าขึ้นว่า "หยุด!" ดีเจต้องเงียบ 2.5 วิ ทั้งที่เวลายังเดิน',
+        en: 'Mid-round a "FREEZE!" screen flashes up: the DJ goes silent for 2.5 s while the clock keeps running.',
+      },
+    },
+  ],
   sessionLengthSec: [180, 900],
   load: () => import('./index'),
 };

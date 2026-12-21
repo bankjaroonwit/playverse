@@ -147,6 +147,10 @@ describe('song language and genre', () => {
     expect(songsIn('th', 'tiktok').length).toBeGreaterThanOrEqual(MIN_POOL);
     expect(songsIn('intl', 'tiktok').length).toBeGreaterThanOrEqual(60);
     expect(songsIn('th', 'genz').length).toBeGreaterThanOrEqual(MIN_POOL);
+    // 2026 hits: too few Thai ones alone, so a Thai + 2026 game takes both languages.
+    expect(songsIn('mix', 'new').length).toBeGreaterThanOrEqual(40);
+    expect(songsIn('th', 'new').length).toBeGreaterThanOrEqual(10);
+    expect(songPool('th', 'new').every((s) => s.fresh)).toBe(true);
     expect(songsIn('intl', 'genz').length).toBeGreaterThanOrEqual(100);
     const main = [
       ['th', 'pop'],

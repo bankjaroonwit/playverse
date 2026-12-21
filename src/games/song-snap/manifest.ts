@@ -27,6 +27,40 @@ export const songSnap: GameManifest = {
       default: '10',
     },
   ],
+  modifiers: [
+    {
+      id: 'wonky',
+      name: { th: 'เสียงเพี้ยน', en: 'Wonky speed' },
+      description: {
+        th: 'ทุกเพลงเล่นเร็วแบบเสียงชิปมังก์ หรือช้าแบบเสียงยาน (เฉลยเป็นเพลงจริง)',
+        en: 'Every song plays sped up like a chipmunk or slowed right down (the reveal is the real song).',
+      },
+    },
+    {
+      id: 'reverse',
+      name: { th: 'เล่นถอยหลัง', en: 'Backwards' },
+      description: {
+        th: 'บางเพลงเล่นย้อนกลับ ฟังทำนองกลับหัวให้ออก',
+        en: 'Some songs play backwards: work out the tune in reverse.',
+      },
+    },
+    {
+      id: 'muffle',
+      name: { th: 'ข้างห้องเปิดเพลง', en: 'Through the wall' },
+      description: {
+        th: 'เสียงอู้อี้เหมือนได้ยินผ่านกำแพง เหลือแต่เบสกับจังหวะ',
+        en: 'Muffled as if from next door: just the bass and the beat.',
+      },
+    },
+    {
+      id: 'tiny',
+      name: { th: 'แวบเดียว', en: 'Blink' },
+      description: {
+        th: 'ฟังแค่ 1 วิ (4 แต้ม) ฟังเพิ่มได้ 3 วิ และ 6 วิ',
+        en: 'Only 1 second (4 points); more is 3 s, then 6 s.',
+      },
+    },
+  ],
   sessionLengthSec: [120, 900],
   load: () => import('./index'),
 };
