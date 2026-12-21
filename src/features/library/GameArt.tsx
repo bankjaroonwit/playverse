@@ -1356,6 +1356,56 @@ const ART: Record<string, ReactNode> = {
       />
     </>
   ),
+  'missing-piece': (
+    <>
+      {/* A song's waveform with a hole in it, a puzzle piece dropping in, and clips A–D */}
+      <rect x="8" y="14" width="144" height="52" rx="12" fill="#2a1745" {...W} />
+      {[16, 22, 28, 34, 40, 46, 52, 58, 64, 100, 106, 112, 118, 124, 130, 136, 142].map((x, i) => {
+        const h = [10, 18, 26, 16, 30, 22, 12, 24, 18, 14, 28, 20, 32, 16, 24, 12, 20][i]!;
+        return (
+          <rect key={x} x={x - 2} y={40 - h / 2} width="4" height={h} rx="2" fill={i % 3 ? PINK : SUN} />
+        );
+      })}
+      <rect
+        x="70"
+        y="22"
+        width="24"
+        height="36"
+        rx="5"
+        fill="none"
+        stroke={SUN}
+        strokeWidth={2.5}
+        strokeDasharray="4 3"
+      />
+      <g transform="rotate(-14 84 14)">
+        <path d="M74 4 h7 a4 4 0 1 1 6 0 h7 v8 a4 4 0 1 0 0 6 v8 h-20 z" fill={SUN} {...W} strokeWidth={2} />
+      </g>
+      <path
+        d="M82 30 L82 46 M76 40 L82 47 L88 40"
+        stroke="#fff"
+        strokeWidth={2.5}
+        strokeLinecap="round"
+        fill="none"
+      />
+      {['A', 'B', 'C', 'D'].map((l, i) => (
+        <g key={l}>
+          <rect
+            x={22 + i * 31}
+            y="72"
+            width="24"
+            height="18"
+            rx="6"
+            fill={i === 2 ? SUN : PAPER}
+            {...W}
+            strokeWidth={2}
+          />
+          <Txt x={34 + i * 31} y={85} size={11}>
+            {l}
+          </Txt>
+        </g>
+      ))}
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
