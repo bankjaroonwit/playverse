@@ -53,6 +53,8 @@ import { onTheDot } from './on-the-dot/manifest';
 import { missingPiece } from './missing-piece/manifest';
 import { mysteryAuction } from './mystery-auction/manifest';
 import { fastCashier } from './fast-cashier/manifest';
+import { chickenCross } from './chicken-cross/manifest';
+import { blackjack } from './blackjack/manifest';
 
 /**
  * Registry source: every game's manifest. Implementations are lazy-loaded via manifest.load().
@@ -117,6 +119,8 @@ export const manifests: GameManifest[] = [
   missingPiece,
   mysteryAuction,
   fastCashier,
+  chickenCross,
+  blackjack,
   // Test fixtures: only in dev builds (or VITE_DEV_GAMES=1), so production doesn't ship them.
   ...(import.meta.env.DEV || import.meta.env.VITE_DEV_GAMES === '1' ? devManifests : []),
 ];

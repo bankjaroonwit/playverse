@@ -1,0 +1,43 @@
+const th = {
+  howTo: 'แตะปุ่มของตัวเองเพื่อก้าวทีละช่อง ใครถึงเส้นชัยก่อนได้ 3 แต้ม\nระวังรถ รถไฟ และคลอง (ต้องลงเรือ!) เหยียบเพื่อนให้ถอยได้',
+  soloHowTo: 'แตะจอเพื่อก้าวทีละช่อง แข่งกับไก่คอม 3 ตัว\nระวังรถ รถไฟ และคลอง (ต้องลงเรือ!)',
+  target: (n: number) => `ถึง ${n} แต้มก่อนชนะ`,
+  step: 'ก้าว!',
+  finish: 'เส้นชัย',
+  round: (n: number) => `รอบ ${n}`,
+  go: 'ไป!',
+  goal: (name: string) => `${name} ถึงแล้ว!`,
+  wins: (name: string) => `${name} ชนะ!`,
+  close: 'เฉียด!',
+  slip: 'ลื่น!',
+  bump: 'เหยียบ!',
+  bark: 'โฮ่ง!',
+  hit: ['โครม!', 'ปลิว!', 'แอ๊ก!'],
+  splash: 'ตูม!',
+  bite: 'งับ!',
+  train: 'รถไฟมา!',
+  bots: ['ไก่ฟ้า', 'ไก่ชน', 'ไก่แจ้'],
+};
+const en: typeof th = {
+  howTo:
+    'Tap your own button to hop one row. First to the finish gets 3 points.\nMind the cars, the train and the canal (catch a boat!). Land on friends to shove them back.',
+  soloHowTo:
+    'Tap anywhere to hop one row. Race 3 computer chickens.\nMind the cars, the train and the canal (catch a boat!).',
+  target: (n: number) => `First to ${n} points wins`,
+  step: 'Hop!',
+  finish: 'FINISH',
+  round: (n: number) => `Round ${n}`,
+  go: 'Go!',
+  goal: (name: string) => `${name} made it!`,
+  wins: (name: string) => `${name} wins!`,
+  close: 'Phew!',
+  slip: 'Whoops!',
+  bump: 'Boing!',
+  bark: 'WOOF!',
+  hit: ['BONK!', 'WHEEE!', 'SQUAWK!'],
+  splash: 'SPLASH!',
+  bite: 'CHOMP!',
+  train: 'Train!',
+  bots: ['Blue', 'Rowdy', 'Tiny'],
+};
+export const TEXT = { th, en } as const;

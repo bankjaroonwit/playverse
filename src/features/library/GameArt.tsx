@@ -1466,6 +1466,83 @@ const ART: Record<string, ReactNode> = {
       <path d="M24 58 V66 L30 70 M20 50 h8" fill="none" {...W} stroke={ORANGE} />
     </>
   ),
+  'chicken-cross': (
+    <>
+      {/* A startled chicken mid-hop over a road, a car bearing down, feathers in the air */}
+      <rect x="0" y="52" width="160" height="38" fill="#57534e" />
+      <path d="M0 52 H160" {...W} />
+      <path
+        d="M6 71 h18 M42 71 h18 M78 71 h18 M114 71 h18 M150 71 h10"
+        {...W}
+        stroke={PAPER}
+        strokeWidth={3}
+      />
+      <path d="M96 58 L102 44 H130 L138 58 Z" fill={BLUE} {...W} />
+      <path
+        d="M103 56 L107 48 H116 V56 Z M120 48 H128 L133 56 H120 Z"
+        fill={PAPER}
+        {...W}
+        strokeWidth={1.8}
+      />
+      <rect x="86" y="57" width="64" height="16" rx="6" fill={BLUE} {...W} />
+      <circle cx="91" cy="64" r="3" fill={SUN} {...W} strokeWidth={1.8} />
+      <circle cx="101" cy="74" r="7" fill={I} />
+      <circle cx="136" cy="74" r="7" fill={I} />
+      <circle cx="101" cy="74" r="3" fill={PAPER} />
+      <circle cx="136" cy="74" r="3" fill={PAPER} />
+      <path d="M38 60 l-4 9 M52 60 l4 9" {...W} stroke={ORANGE} strokeWidth={3} />
+      <path d="M28 44 Q12 40 12 26 Q24 30 32 38 Z M62 44 Q78 40 78 26 Q66 30 58 38 Z" fill="#fff" {...W} />
+      <circle cx="45" cy="46" r="17" fill="#fff" {...W} />
+      <circle cx="39" cy="15" r="5" fill={RED} {...W} strokeWidth={2} />
+      <circle cx="46" cy="12" r="6" fill={RED} {...W} strokeWidth={2} />
+      <circle cx="53" cy="15" r="5" fill={RED} {...W} strokeWidth={2} />
+      <circle cx="45" cy="27" r="13" fill="#fff" {...W} />
+      <circle cx="40" cy="25" r="2.6" fill={I} />
+      <circle cx="51" cy="25" r="2.6" fill={I} />
+      <path d="M41 30 h9 l-4.500 8 z" fill={SUN} {...W} strokeWidth={2} />
+      <path
+        d="M84 14 q8 -6 12 2 q-7 4 -12 -2 M16 62 q6 -7 11 0 q-6 5 -11 0"
+        fill="#fff"
+        {...W}
+        strokeWidth={1.8}
+      />
+    </>
+  ),
+  blackjack: (
+    <>
+      {/* An ace and a king fanned out, a 21 burst and a stack of chips */}
+      <g transform="rotate(-10 48 50)">
+        <rect x="24" y="14" width="46" height="66" rx="7" fill="#fff" {...W} />
+        <Txt x={35} y={32} size={16}>
+          A
+        </Txt>
+        <Txt x={48} y={64} size={32}>
+          ♠
+        </Txt>
+      </g>
+      <g transform="rotate(9 84 50)">
+        <rect x="62" y="14" width="46" height="66" rx="7" fill="#fff" {...W} />
+        <Txt x={73} y={32} size={16} fill={RED}>
+          K
+        </Txt>
+        <Txt x={86} y={64} size={32} fill={RED}>
+          ♥
+        </Txt>
+      </g>
+      <path
+        d="M130 6 l5 9 10 -3 -2 10 10 4 -8 7 5 9 -10 0 -3 10 -8 -7 -8 7 -3 -10 -10 0 5 -9 -8 -7 10 -4 -2 -10 10 3 z"
+        fill={SUN}
+        {...W}
+      />
+      <Txt x={129} y={35} size={16}>
+        21
+      </Txt>
+      <ellipse cx="132" cy="82" rx="19" ry="7" fill={BLUE} {...W} />
+      <ellipse cx="132" cy="75" rx="19" ry="7" fill={PINK} {...W} />
+      <ellipse cx="132" cy="68" rx="19" ry="7" fill={PURPLE} {...W} />
+      <ellipse cx="132" cy="68" rx="9" ry="3" fill="#fff" {...W} strokeWidth={1.8} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {

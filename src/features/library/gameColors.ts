@@ -59,6 +59,8 @@ const COVER: Record<string, string> = {
   'missing-piece': '#f0abfc',
   'mystery-auction': '#fdba74',
   'fast-cashier': '#86efac',
+  'chicken-cross': '#bef264',
+  blackjack: '#6ee7b7',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {
