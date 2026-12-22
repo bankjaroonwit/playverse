@@ -213,6 +213,7 @@ async function playthrough(
 const TIMED_RUNS = new Set([
   'aim-panic',
   'clickageddon',
+  'fast-cashier',
   'logic-trap',
   'number-mayhem',
   'rage-quit',
@@ -253,9 +254,15 @@ describe('multiplayer playthroughs (2+ players, start to results)', () => {
         // Each player's turn runs from their handoff to the next one (or the end).
         const runMs = Number(c.game.settings!.find((x) => x.id === 'time')!.options[0]!.value) * 1000;
         const starts = r.handoffAt;
-        const runs = starts.map((t, i) => (starts[i + 1] ?? r.gameMs) - t);
-        expect(runs.length, 'every player should get a run').toBeGreaterThanOrEqual(c.players - 1);
-        for (const ms of runs) expect(ms, "a player's run was cut short").toBeGreaterThanOrEqual(runMs * 0.3);
+        if (c.mode === 'sameScreen') {
+          // Everyone runs at once, with no handoffs: the session lasts one full run.
+          expect(r.gameMs, 'the shared run was cut short').toBeGreaterThanOrEqual(runMs);
+        } else {
+          const runs = starts.map((t, i) => (starts[i + 1] ?? r.gameMs) - t);
+          expect(runs.length, 'every player should get a run').toBeGreaterThanOrEqual(c.players - 1);
+          for (const ms of runs)
+            expect(ms, "a player's run was cut short").toBeGreaterThanOrEqual(runMs * 0.3);
+        }
       }
       // Everyone-at-once games keep the phone in the middle: no handoffs to check.
       if (c.mode !== 'sameScreen' && !ALL_AT_ONCE.has(c.game.id)) {

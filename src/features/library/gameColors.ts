@@ -57,6 +57,8 @@ const COVER: Record<string, string> = {
   'thai-tycoon': '#fca5a5',
   'on-the-dot': '#7dd3fc',
   'missing-piece': '#f0abfc',
+  'mystery-auction': '#fdba74',
+  'fast-cashier': '#86efac',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

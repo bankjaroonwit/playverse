@@ -1406,6 +1406,66 @@ const ART: Record<string, ReactNode> = {
       ))}
     </>
   ),
+  'mystery-auction': (
+    <>
+      {/* A question-mark box with a diamond and a bomb peeking out, a gavel and a falling price */}
+      <path d="M46 34 L58 20 L70 34 L58 48 Z" fill="#7dd3fc" {...W} />
+      <path d="M46 34 H70 M58 20 L53 34 L58 48 L63 34 Z" fill="none" {...W} strokeWidth={1.6} />
+      <circle cx="90" cy="35" r="12" fill="#374151" {...W} />
+      <path d="M96 25 q4 -9 11 -5" fill="none" {...W} />
+      <circle cx="108" cy="20" r="3.5" fill={ORANGE} {...W} strokeWidth={1.8} />
+      <path d="M36 44 L112 44 L118 34 L132 40 L120 52 Z" fill="#d97706" {...W} />
+      <path d="M36 44 L30 34 L16 40 L28 52 Z" fill="#d97706" {...W} />
+      <rect x="30" y="44" width="88" height="44" rx="4" fill="#f59e0b" {...W} />
+      <path d="M30 56 H118" {...W} strokeWidth={1.8} />
+      <Txt x={74} y={82} size={26} fill="#fff">
+        ?
+      </Txt>
+      <g transform="rotate(28 136 66)">
+        <rect x="133" y="60" width="6" height="30" rx="3" fill="#92400e" {...W} strokeWidth={2} />
+        <rect x="122" y="48" width="28" height="15" rx="4" fill="#b45309" {...W} />
+      </g>
+      <path d="M12 8 V24 M6 18 L12 25 L18 18" fill="none" {...W} stroke={RED} strokeWidth={3} />
+      <circle cx="30" cy="16" r="8" fill={SUN} {...W} strokeWidth={2} />
+    </>
+  ),
+  'fast-cashier': (
+    <>
+      {/* A till with its drawer open, a note flying out, coins, and a clock ticking */}
+      <g transform="rotate(-14 38 26)">
+        <rect x="12" y="14" width="52" height="26" rx="3" fill={RED} {...W} />
+        <circle cx="38" cy="27" r="8" fill={PAPER} {...W} strokeWidth={2} />
+        <path d="M18 20 h6 M52 34 h6" {...W} strokeWidth={2} />
+      </g>
+      <rect x="74" y="14" width="46" height="18" rx="4" fill={I} {...W} />
+      <Txt x={97} y={28} size={13} fill={GREEN}>
+        37฿
+      </Txt>
+      <path d="M60 38 H126 L134 66 H52 Z" fill={BLUE} {...W} />
+      {[0, 1, 2].map((r) =>
+        [0, 1, 2].map((c) => (
+          <rect
+            key={`${r}${c}`}
+            x={70 + c * 15 - r}
+            y={42 + r * 7.5}
+            width="10"
+            height="5"
+            rx="1.5"
+            fill={c === 2 ? SUN : PAPER}
+            {...W}
+            strokeWidth={1.4}
+          />
+        )),
+      )}
+      <rect x="44" y="66" width="98" height="20" rx="4" fill={PURPLE} {...W} />
+      {[56, 76, 96].map((x, i) => (
+        <circle key={x} cx={x} cy="74" r="7" fill={i === 1 ? PAPER : SUN} {...W} strokeWidth={2} />
+      ))}
+      <rect x="110" y="69" width="24" height="10" rx="2" fill={GREEN} {...W} strokeWidth={2} />
+      <circle cx="24" cy="66" r="13" fill={PAPER} {...W} />
+      <path d="M24 58 V66 L30 70 M20 50 h8" fill="none" {...W} stroke={ORANGE} />
+    </>
+  ),
 };
 
 export function hasArt(id: string): boolean {
