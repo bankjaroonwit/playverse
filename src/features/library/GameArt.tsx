@@ -1466,6 +1466,41 @@ const ART: Record<string, ReactNode> = {
       <path d="M24 58 V66 L30 70 M20 50 h8" fill="none" {...W} stroke={ORANGE} />
     </>
   ),
+  'snake-turf': (
+    <>
+      {/* A crowned snake coiled round the golden patch, another one charging at its body */}
+      <ellipse cx="62" cy="52" rx="34" ry="25" fill={SUN} {...W} strokeDasharray="9 6" />
+      <path d="M18 70 Q4 34 40 20 Q86 6 100 40 Q108 72 66 76" fill="none" {...W} strokeWidth={19} />
+      <path
+        d="M18 70 Q4 34 40 20 Q86 6 100 40 Q108 72 66 76"
+        fill="none"
+        {...W}
+        stroke={BLUE}
+        strokeWidth={14}
+      />
+      <path
+        d="M18 70 Q4 34 40 20 Q86 6 100 40 Q108 72 66 76"
+        fill="none"
+        {...W}
+        stroke={PAPER}
+        strokeWidth={5}
+        strokeDasharray="1 13"
+      />
+      <ellipse cx="60" cy="72" rx="14" ry="11" fill={BLUE} {...W} />
+      <path d="M46 74 h-9 l-5 -4 M37 74 l-5 4" fill="none" {...W} stroke={RED} strokeWidth={2.5} />
+      <circle cx="55" cy="67" r="4.5" fill={PAPER} {...W} strokeWidth={2} />
+      <circle cx="54" cy="67" r="1.8" fill={I} />
+      <path d="M54 59 L51 46 L58 52 L63 43 L68 52 L75 46 L71 60 Z" fill={SUN} {...W} />
+      <path d="M160 22 Q146 14 136 30" fill="none" {...W} strokeWidth={18} />
+      <path d="M160 22 Q146 14 136 30" fill="none" {...W} stroke={ORANGE} strokeWidth={13} />
+      <ellipse cx="131" cy="36" rx="12" ry="10" fill={ORANGE} {...W} />
+      <circle cx="127" cy="32" r="4.5" fill={PAPER} {...W} strokeWidth={2} />
+      <circle cx="126" cy="33" r="1.8" fill={I} />
+      <path d="M118 52 l6 5 M122 62 h8 M112 60 l3 8" fill="none" {...W} />
+      <circle cx="140" cy="70" r="7" fill={RED} {...W} />
+      <path d="M140 63 q1 -5 6 -5" fill="none" {...W} />
+    </>
+  ),
   'chicken-cross': (
     <>
       {/* A startled chicken mid-hop over a road, a car bearing down, feathers in the air */}
