@@ -97,6 +97,26 @@ export const CSS = `
 .wd-paper { position: absolute; left: 50%; top: 34%; width: 0; height: 0; pointer-events: none; z-index: 11; }
 .wd-paper i { position: absolute; width: 9px; height: 14px; border-radius: 2px; animation: wd-paper 1.9s cubic-bezier(.15,.7,.4,1) both; }
 
+.wd-now { text-align: center; font-size: 15px; font-weight: 600; color: #ffe066; min-height: 22px; animation: wd-pop .4s cubic-bezier(.3,1.8,.5,1); }
+.wd-buzzers { display: flex; gap: 7px; flex: none; }
+.wd-app .wd-buzz { position: relative; flex: 1 1 0; min-width: 0; min-height: 88px; padding: 4px; border-radius: 18px; background: var(--c); color: var(--on); box-shadow: 0 6px 0 rgba(0,0,0,.45), inset 0 0 0 3px rgba(255,255,255,.35); touch-action: none; font-weight: 700; font-size: 17px; line-height: 1.25; transition: transform .07s, opacity .2s, filter .2s; }
+.wd-buzz span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.wd-buzz b { display: block; font-size: 24px; line-height: 1.15; } .wd-buzz em { display: block; font-style: normal; white-space: nowrap; }
+.wd-buzz.ready { animation: wd-ready 1.1s ease-in-out infinite alternate; }
+.wd-app .wd-buzz.mine { transform: scale(1.05); box-shadow: 0 0 0 4px #fff, 0 0 30px 8px var(--c); }
+.wd-app .wd-buzz.wait { opacity: .35; }
+.wd-app .wd-buzz.gone { background: #34374f; color: #9a9db5; }
+.wd-buzz.gone b { visibility: hidden; }
+.wd-buzz.gone::after { content: '❌'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 30px; padding-bottom: 8px; animation: wd-stamp .3s both; }
+.wd-wave { position: absolute; inset: 0; z-index: 5; pointer-events: none; box-shadow: inset 0 0 0 6px var(--c), inset 0 0 60px var(--c); animation: wd-fade .15s both; }
+.wd-splash { position: absolute; bottom: 60px; left: var(--x); width: 80px; height: 80px; margin: -40px; border-radius: 50%; background: var(--c); z-index: 5; pointer-events: none; animation: wd-splash .55s ease-out both; }
+.wd-count { display: inline-block; min-width: 30px; padding: 0 8px; border-radius: 12px; background: #fff; color: #b91c1c; animation: wd-pop .3s cubic-bezier(.3,1.8,.5,1); }
+.wd-over.miss .wd-flash { background: #ff8fa3; }
+.wd-over.miss { background: rgba(120,10,30,.82); animation: wd-fade .1s both, wd-shake .5s ease-out; }
+.wd-board { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; }
+.wd-info .wd-board span { background: var(--c); color: var(--on); font-weight: 600; }
+@keyframes wd-ready { to { filter: brightness(1.18); } }
+@keyframes wd-splash { from { transform: scale(.3); opacity: .9; } to { transform: scale(12); opacity: 0; } }
 @keyframes wd-bob { 50% { transform: translateY(-7px) rotate(4deg); } }
 @keyframes wd-pulse { to { transform: scale(1.06); } }
 @keyframes wd-in { from { opacity: 0; transform: translateY(14px) scale(.7); } }
@@ -124,6 +144,7 @@ export const CSS = `
 
 @media (max-height: 640px) {
   .wd-card { padding: 10px 12px; } .wd-card ol { font-size: 13.5px; margin-bottom: 6px; } .wd-card li { padding: 1px 0; } .wd-card .wd-mod { font-size: 13px; padding: 3px 8px; margin-bottom: 4px; }
+  .wd-app .wd-buzz { min-height: 64px; font-size: 14px; } .wd-buzz b { font-size: 17px; } .wd-now { font-size: 13px; min-height: 18px; }
   .wd-tags span { font-size: 11px; padding: 0 6px; }
   .wd-over.done { gap: 5px; padding: 10px; } .wd-over.done .wd-mug { width: 112px; } .wd-over.done .wd-pts { font-size: 34px; } .wd-over.done .wd-info { gap: 3px; font-size: 13.5px; } .wd-over.done .wd-btn { min-height: 46px; }
   .wd-root { gap: 4px; padding: 5px; } .wd-crime { font-size: 16px; min-height: 22px; }

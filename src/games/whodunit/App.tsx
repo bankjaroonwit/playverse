@@ -4,6 +4,7 @@ import type { GameAppProps } from '../_shared/react';
 import { CaseView, type Outcome } from './CaseView';
 import { CSS } from './css';
 import { levelOf, makeCase, type Case } from './logic';
+import { RaceView } from './RaceView';
 import { TEXT } from './text';
 
 interface Turn {
@@ -17,7 +18,9 @@ export function Whodunit({ ctx, life }: GameAppProps) {
   const rounds = Number(ctx.settings.cases ?? '3');
   const seconds = Number(ctx.settings.time ?? '60');
   const passing = ctx.mode === 'passAndPlay';
-  const count = ctx.players.length;
+  const racing = ctx.mode === 'sameScreen';
+  /** Cases per round: one each, or a single one everyone races for. */
+  const count = racing ? 1 : ctx.players.length;
   const [mods] = useState(() => ({
     liar: ctx.modifiers.includes('liar'),
     disguise: ctx.modifiers.includes('disguise'),
@@ -49,9 +52,12 @@ export function Whodunit({ ctx, life }: GameAppProps) {
     };
   }, [turn, started, ctx, count]);
 
+  const add = (id: string, points: number) => {
+    solved.current++;
+    setScores((s) => ({ ...s, [id]: (s[id] ?? 0) + points }));
+  };
   const onScored = (o: Outcome) => {
-    if (o.right) solved.current++;
-    setScores((s) => ({ ...s, [player.id]: (s[player.id] ?? 0) + o.points }));
+    if (o.right) add(player.id, o.points);
   };
 
   const onNext = () => {
@@ -76,7 +82,22 @@ export function Whodunit({ ctx, life }: GameAppProps) {
           <div>🕵️</div>
           {t.howTo}
         </div>
-      ) : turn.stage === 'handoff' ? null : (
+      ) : turn.stage === 'handoff' ? null : racing ? (
+        <RaceView
+          key={turn.n}
+          ctx={ctx}
+          t={t}
+          file={turn.file}
+          crime={crimes[turn.n % crimes.length]!}
+          round={turn.n + 1}
+          rounds={rounds}
+          scores={scores}
+          limitMs={limitMs}
+          mods={mods}
+          onScored={add}
+          onNext={onNext}
+        />
+      ) : (
         <CaseView
           key={turn.n}
           ctx={ctx}

@@ -38,6 +38,8 @@ export interface Mods {
   disguise: boolean;
 }
 
+export type CaseMods = Mods & { blur: boolean; rush: boolean };
+
 export interface Case {
   suspects: Suspect[];
   culprit: number;
@@ -73,6 +75,10 @@ export const startClues = (m: Mods) => (m.liar ? 3 : m.disguise ? 2 : 1);
 
 /** Points for a right accusation with `shown` clues open. */
 export const worth = (c: Pick<Case, 'start'>, shown: number) => TOP - STEP * (shown - c.start);
+
+/** Race: clues open by themselves, evenly, with a double wait after the last one. */
+export const raceShown = (elapsedMs: number, limitMs: number, start: number) =>
+  Math.min(CLUES, start + Math.floor((elapsedMs * (CLUES - start + 2)) / limitMs));
 
 export const speedBonus = (leftMs: number, limitMs: number) =>
   Math.round(SPEED_BONUS * Math.max(0, Math.min(1, leftMs / limitMs)));

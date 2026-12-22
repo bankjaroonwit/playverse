@@ -9,6 +9,7 @@ import {
   levelOf,
   makeCase,
   possible,
+  raceShown,
   speedBonus,
   worth,
   type Level,
@@ -110,6 +111,16 @@ describe('whodunit: points and levels', () => {
     expect(speedBonus(60_000, 60_000)).toBe(50);
     expect(speedBonus(30_000, 60_000)).toBe(25);
     expect(speedBonus(-5, 60_000)).toBe(0);
+  });
+
+  it('opens race clues one by one and leaves time after the last', () => {
+    for (const start of [1, 2, 3]) {
+      expect(raceShown(0, 60_000, start)).toBe(start);
+      const seen = Array.from({ length: 601 }, (_, i) => raceShown(i * 100, 60_000, start));
+      expect([...new Set(seen)]).toEqual(Array.from({ length: CLUES - start + 1 }, (_, i) => start + i));
+      const last = seen.indexOf(CLUES) * 100;
+      expect(60_000 - last).toBeGreaterThan(15_000);
+    }
   });
 
   it('gets harder through the session', () => {

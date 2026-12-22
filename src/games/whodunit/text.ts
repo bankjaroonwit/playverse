@@ -1,4 +1,4 @@
-import type { Clue } from './logic';
+import type { CaseMods, Clue } from './logic';
 
 /** Emoji of the loot + what happened. */
 const crimesTh: [string, string][] = [
@@ -115,6 +115,16 @@ const th = {
   sure: (n: number) => `จับเบอร์ ${n} แน่นะ?`,
   arrest: 'จับเลย!',
   drum: 'คนร้ายคือ...',
+  raceRules: ['คำใบ้โผล่เองเรื่อย ๆ ยิ่งช้าแต้มยิ่งลด', 'รู้ตัวคนร้ายแล้ว รีบกดปุ่มสีของตัวเอง', 'แตะหน้าคนร้ายให้ทัน ผิดหมดสิทธิ์คดีนี้'],
+  raceRush: 'คำใบ้โผล่เร็วขึ้นเท่าตัว',
+  now: (n: number) => `ชี้ถูกตอนนี้ได้ ${n}`,
+  buzz: 'รู้แล้ว!',
+  outNow: 'หมดสิทธิ์',
+  aimFor: (name: string) => `${name} ชี้เลย!`,
+  notHim: (n: number) => `ไม่ใช่เบอร์ ${n}!`,
+  tooSlow: 'ชี้ไม่ทัน!',
+  caughtBy: (name: string) => `${name} จับได้!`,
+  nobody: 'ไม่มีใครจับได้!',
   right: 'จับได้แล้ว!',
   wrong: 'จับผิดตัว!',
   late: 'หมดเวลา!',
@@ -159,6 +169,20 @@ const en: typeof th = {
   sure: (n) => `Arrest number ${n}?`,
   arrest: 'Arrest!',
   drum: 'The culprit is...',
+  raceRules: [
+    'Clues pop up by themselves; points keep dropping',
+    'Know who it is? Hit your colour first',
+    'Tap the culprit in time. Wrong and you are out of this case',
+  ],
+  raceRush: 'Clues pop up twice as fast',
+  now: (n) => `${n} points right now`,
+  buzz: 'I know!',
+  outNow: 'Out',
+  aimFor: (name) => `${name}, point!`,
+  notHim: (n) => `Not number ${n}!`,
+  tooSlow: 'Too slow!',
+  caughtBy: (name) => `${name} got them!`,
+  nobody: 'Nobody got them!',
   right: 'Got them!',
   wrong: 'Wrong one!',
   late: "Time's up!",
@@ -180,3 +204,21 @@ const en: typeof th = {
 
 export const TEXT = { th, en };
 export type Text = typeof th;
+
+/** What the troublemakers mean for this case: full sentences for the briefing, short tags for play. */
+export function warnings(t: Text, mods: CaseMods, race = false) {
+  const on = (list: (string | false)[]) => list.filter((x): x is string => !!x);
+  return {
+    notes: on([
+      mods.liar && `🤥 ${t.liar}`,
+      mods.disguise && `🥸 ${t.disguise}`,
+      mods.blur && `🔍 ${t.blur}`,
+      mods.rush && `⏰ ${race ? t.raceRush : t.rush}`,
+    ]),
+    tags: on([
+      mods.liar && `🤥 ${t.tags.liar}`,
+      mods.disguise && `🥸 ${t.tags.disguise}`,
+      mods.blur && `🔍 ${t.tags.blur}`,
+    ]),
+  };
+}

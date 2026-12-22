@@ -7,12 +7,13 @@ export const whodunit: GameManifest = {
   emoji: '🕵️',
   name: { th: 'ใครคือคนร้าย', en: 'Whodunit' },
   description: {
-    th: 'ผู้ต้องสงสัย 12 คน คนร้ายมีคนเดียว! อ่านคำใบ้ กากบาทคนที่ไม่ใช่ แล้วชี้ตัวให้ถูก ยิ่งใช้คำใบ้น้อยยิ่งได้แต้มเยอะ แต่ชี้ผิดได้ศูนย์ เล่นคนเดียวหรือผลัดกันไขคดี 2–8 คน',
-    en: 'Twelve suspects, one culprit! Read the clues, cross out who it cannot be and make your accusation. Fewer clues pay more, but a wrong accusation pays nothing. Solo or pass & play for 2–8.',
+    th: 'ผู้ต้องสงสัย 12 คน คนร้ายมีคนเดียว! อ่านคำใบ้ กากบาทคนที่ไม่ใช่ แล้วชี้ตัวให้ถูก ยิ่งใช้คำใบ้น้อยยิ่งได้แต้มเยอะ แต่ชี้ผิดได้ศูนย์ เล่นคนเดียว ผลัดกันไขคดี 2–8 คน หรือแย่งกันชี้ตัวบนจอเดียว 2–4 คน',
+    en: 'Twelve suspects, one culprit! Read the clues, cross out who it cannot be and make your accusation. Fewer clues pay more, but a wrong accusation pays nothing. Solo, pass & play for 2–8, or race to accuse on one screen for 2–4.',
   },
   category: 'brain',
   modes: {
     solo: { minPlayers: 1, maxPlayers: 1 },
+    sameScreen: { minPlayers: 2, maxPlayers: 4 },
     passAndPlay: { minPlayers: 2, maxPlayers: 8 },
   },
   orientations: ['portrait'],
@@ -24,7 +25,7 @@ export const whodunit: GameManifest = {
   settings: [
     {
       id: 'cases',
-      label: { th: 'จำนวนคดีต่อคน', en: 'Cases per player' },
+      label: { th: 'จำนวนคดี', en: 'Cases' },
       options: [opt('3', '3 คดี', '3 cases'), opt('5', '5 คดี', '5 cases'), opt('10', '10 คดี', '10 cases')],
       default: '3',
     },
