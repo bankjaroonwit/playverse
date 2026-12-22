@@ -1466,6 +1466,38 @@ const ART: Record<string, ReactNode> = {
       <path d="M24 58 V66 L30 70 M20 50 h8" fill="none" {...W} stroke={ORANGE} />
     </>
   ),
+  whodunit: (
+    <>
+      {/* A police line-up: two crossed out, the masked one caught under the magnifying glass */}
+      <path d="M0 22 H160 M0 44 H160 M0 66 H160" fill="none" stroke={PAPER} strokeWidth={3} />
+      <path d="M4 98 Q4 76 24 76 Q44 76 44 98 Z" fill={GREEN} {...W} />
+      <circle cx="24" cy="58" r="17" fill="#f3c190" {...W} />
+      <path d="M7 56 Q6 36 24 36 Q42 36 41 56 Q34 46 24 46 Q14 46 7 56 Z" fill={ORANGE} {...W} />
+      <path d="M17 60 v2 M31 60 v2 M19 69 h10" fill="none" {...W} />
+      <path d="M116 98 Q116 76 136 76 Q156 76 156 98 Z" fill={SUN} {...W} />
+      <circle cx="136" cy="58" r="17" fill="#ffe0bd" {...W} />
+      <path d="M119 52 Q119 34 136 34 Q153 34 153 52 Z" fill={BLUE} {...W} />
+      <path d="M129 60 v2 M143 60 v2 M131 70 q5 -4 10 0" fill="none" {...W} />
+      <path
+        d="M8 42 L40 74 M40 42 L8 74 M120 42 L152 74 M152 42 L120 74"
+        fill="none"
+        {...W}
+        stroke={RED}
+        strokeWidth={6}
+      />
+      <path d="M52 98 Q52 74 78 74 Q104 74 104 98 Z" fill={I} {...W} />
+      <path d="M58 82 H98 M54 91 H102" fill="none" stroke={PAPER} strokeWidth={4} />
+      <path d="M98 62 L116 84" fill="none" {...W} strokeWidth={11} />
+      <path d="M98 62 L116 84" fill="none" {...W} stroke={ORANGE} strokeWidth={6} />
+      <circle cx="78" cy="42" r="31" fill={PAPER} {...W} strokeWidth={5} />
+      <circle cx="78" cy="44" r="21" fill="#f3c190" {...W} />
+      <path d="M57 40 Q56 20 78 20 Q100 20 99 40 Q88 30 78 30 Q68 30 57 40 Z" fill={PURPLE} {...W} />
+      <path d="M57 38 Q78 34 99 38 L97 48 Q86 54 78 47 Q70 54 59 48 Z" fill={I} {...W} />
+      <circle cx="69" cy="44" r="3.5" fill={PAPER} />
+      <circle cx="87" cy="44" r="3.5" fill={PAPER} />
+      <path d="M69 55 Q80 63 89 53" fill="none" {...W} />
+    </>
+  ),
   'snake-turf': (
     <>
       {/* A crowned snake coiled round the golden patch, another one charging at its body */}

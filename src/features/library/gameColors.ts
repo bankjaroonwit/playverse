@@ -62,6 +62,7 @@ const COVER: Record<string, string> = {
   'chicken-cross': '#bef264',
   blackjack: '#6ee7b7',
   'snake-turf': '#d9f99d',
+  whodunit: '#c7d2fe',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {
