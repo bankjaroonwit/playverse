@@ -46,8 +46,8 @@ export const lyricGuess: GameManifest = {
       id: 'backwards',
       name: { th: 'พูดถอยหลัง', en: 'Backwards' },
       description: {
-        th: 'ดีเจต้องอ่านเนื้อเพลงจากท้ายขึ้นต้น ทั้งบรรทัดและคำ',
-        en: 'The DJ reads the lyrics from the last word to the first.',
+        th: 'เนื้อเพลงบนจอดีเจถูกเรียงกลับหลัง ทั้งบรรทัดและคำ',
+        en: "The lyrics on the DJ's screen run from the last word to the first.",
       },
     },
     {

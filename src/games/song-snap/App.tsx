@@ -47,7 +47,6 @@ const T = {
     backwards: '⏪ ถอยหลัง',
     muffled: '🧱 เสียงอู้อี้',
     tiny: '⚡ แวบเดียว',
-    pts: 'แต้ม',
   },
   en: {
     howTo:
@@ -83,7 +82,6 @@ const T = {
     backwards: '⏪ Backwards',
     muffled: '🧱 Muffled',
     tiny: '⚡ Blink',
-    pts: 'pts',
   },
 };
 
@@ -128,9 +126,6 @@ export function SongSnap({ ctx, life }: GameAppProps) {
   const [fx, setFx] = useState<ClipFx>(() => rollFx(ctx.rng, mods));
   const [choices, setChoices] = useState<Song[]>([]);
   const [outcome, setOutcome] = useState<{ id?: string; points: number; wrong?: boolean } | null>(null);
-  const [scores, setScores] = useState<Record<string, number>>(() =>
-    Object.fromEntries(ctx.players.map((p) => [p.id, 0])),
-  );
   const [bars, setBars] = useState<number[]>(() => Array<number>(BARS).fill(0));
   const [spinning, setSpinning] = useState(false);
   const [plays, setPlays] = useState(0);
@@ -215,7 +210,6 @@ export function SongSnap({ ctx, life }: GameAppProps) {
     if (seat !== null && !wrong) {
       const p = ctx.players[seat]!;
       totals.current = addPoints(totals.current, { [p.id]: points });
-      setScores({ ...totals.current });
       ctx.reportScore(p.id, points);
       ctx.audio.play(stage === 0 ? 'win' : 'score');
       ctx.haptics.vibrate('success');
@@ -308,17 +302,6 @@ export function SongSnap({ ctx, life }: GameAppProps) {
       <div className={`ss-stage${shake ? (shake % 2 ? ' ss-shake' : ' ss-shake2') : ''}`}>
         <div className="ss-top">
           <span className="ss-chip">{t.song(round + 1, rounds)}</span>
-          {!solo &&
-            ctx.players.map((p) => (
-              <span key={p.id} className="ss-chip" style={{ borderColor: p.color.hex }}>
-                <i style={{ background: p.color.hex }} /> {p.name} <b>{scores[p.id] ?? 0}</b>
-              </span>
-            ))}
-          {solo && (
-            <span className="ss-chip" style={{ color: '#fde047' }}>
-              {scores[ctx.players[0]!.id] ?? 0} {t.pts}
-            </span>
-          )}
         </div>
         {badges.length > 0 && step !== 'reveal' && (
           <div className="ss-badges">
@@ -541,11 +524,9 @@ const CSS = `
 .ss-howto { font-family: Mitr, Kanit, sans-serif; font-size: clamp(16px, 4.6vmin, 22px); max-width: 420px; line-height: 1.45; }
 .ss-howto.small { font-size: 15px; color: #fde047; }
 .ss-bob { animation: ss-bob .8s ease-in-out infinite alternate; }
-.ss-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; padding: 10px 12px 16px; overflow-y: auto; text-align: center; }
+.ss-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 10px; padding: 10px 12px 16px; overflow-x: hidden; overflow-y: auto; text-align: center; }
 .ss-top { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; font-size: 14px; }
 .ss-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); white-space: nowrap; }
-.ss-chip i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
-.ss-chip b { color: #fde047; }
 .ss-badges { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
 .ss-badge { padding: 2px 10px; border-radius: 999px; background: linear-gradient(#ff8a00, #e52e2e); font-family: Mitr, Kanit, sans-serif; font-size: 13px; animation: ss-pop .4s cubic-bezier(.3,1.8,.5,1) both, ss-wobble 1.4s ease-in-out .4s infinite; }
 .ss-vinyl { position: relative; width: clamp(130px, 38vmin, 220px); aspect-ratio: 1; border-radius: 50%; flex: none;
@@ -566,7 +547,7 @@ const CSS = `
 .ss-ready::after { content: ''; position: absolute; inset: -12px; border-radius: 50%; border: 3px solid #ff4d8d; animation: ss-halo 1.3s ease-out infinite; }
 .ss-title { font-family: Mitr, Kanit, sans-serif; font-size: clamp(20px, 6vmin, 28px); animation: ss-pop .35s cubic-bezier(.3,1.8,.5,1) both; text-shadow: 0 0 14px rgba(255,77,141,.7); }
 .ss-hint { color: #c4b5fd; max-width: 300px; }
-.ss-choices { display: grid; gap: 8px; width: min(92vw, 400px); }
+.ss-choices { display: grid; gap: 8px; width: min(100%, 400px); }
 .ss-choice { font-family: Kanit, sans-serif; text-align: left; padding: 10px 12px; border-radius: 14px; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff; font-size: 16px; cursor: pointer; touch-action: manipulation; animation: ss-slide .35s ease-out both; }
 .ss-choice span { color: #c4b5fd; font-size: 14px; }
 .ss-choice:active { transform: scale(.97); background: rgba(255,255,255,.2); }

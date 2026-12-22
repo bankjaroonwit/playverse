@@ -65,11 +65,10 @@ const T = {
     freeze: '🥶 หยุด! ห้ามพูด!',
     freezeSub: 'นิ่งไว้จนกว่าจะหาย',
     skipRule: '✂️ ข้ามคำที่ขีดฆ่า พูดแค่คำที่เหลือ',
-    backRule: '🔄 อ่านจากท้ายขึ้นต้น',
+    backRule: '🔄 เนื้อเพลงกลับหลังให้แล้ว อ่านตามที่เห็นเลย',
     bleepRule: '🤐 ตรง ███ ให้พูดว่า "ตื๊ด!"',
     freezeRule: '🥶 ถ้าขึ้นว่า "หยุด!" ต้องเงียบทันที',
     djPlus: 'ดีเจ +1',
-    sec: 'วิ',
   },
   en: {
     howTo:
@@ -99,11 +98,10 @@ const T = {
     freeze: '🥶 FREEZE! Not a word!',
     freezeSub: 'Stay silent until it’s gone',
     skipRule: '✂️ Skip the crossed-out words, say only the rest',
-    backRule: '🔄 Read from the end to the start',
+    backRule: '🔄 The lyrics are already reversed: read them as shown',
     bleepRule: '🤐 Say "beep!" for every ███',
     freezeRule: '🥶 When "FREEZE!" shows, go silent at once',
     djPlus: 'DJ +1',
-    sec: 's',
   },
 };
 
@@ -145,9 +143,6 @@ export function LyricGuess({ ctx, life }: GameAppProps) {
   const [timedOut, setTimedOut] = useState(false);
   const [note, setNote] = useState('');
   const [freezes, setFreezes] = useState<number[]>([]);
-  const [scores, setScores] = useState<Record<string, number>>(() =>
-    Object.fromEntries(ctx.players.map((p) => [p.id, 0])),
-  );
   const [bursts, setBursts] = useState<Fx[]>([]);
   const [shake, setShake] = useState(0);
   const fxSeq = useRef(0);
@@ -242,7 +237,6 @@ export function LyricGuess({ ctx, life }: GameAppProps) {
       const points = lyricPoints(ctx.timer.now() - startedAt);
       const djId = ctx.players[dj]!.id;
       totals.current = addPoints(totals.current, { [p.id]: points, [djId]: 1 });
-      setScores({ ...totals.current });
       ctx.reportScore(p.id, points);
       ctx.reportScore(djId, 1);
       ctx.audio.play(points >= 3 ? 'win' : 'score');
@@ -309,14 +303,6 @@ export function LyricGuess({ ctx, life }: GameAppProps) {
           </span>
           <span className="lg-chip">{t.round(round + 1, schedule.length)}</span>
         </div>
-        <div className="lg-scores">
-          {ctx.players.map((p) => (
-            <span key={p.id} className="lg-score" style={{ borderColor: p.color.hex }}>
-              {p.name} <b>{scores[p.id] ?? 0}</b>
-            </span>
-          ))}
-        </div>
-
         <div
           className={`lg-secret${step === 'reveal' ? ' shown' : ''}`}
           key={`s${song.itunes}${step === 'reveal'}`}
@@ -332,7 +318,7 @@ export function LyricGuess({ ctx, life }: GameAppProps) {
             <div>{style}</div>
           </div>
         )}
-        {step !== 'reveal' && rules.length > 0 && (
+        {step === 'brief' && rules.length > 0 && (
           <div className="lg-rules">
             {rules.map((r) => (
               <span key={r}>{r}</span>
@@ -649,12 +635,9 @@ const CSS = `
 .lg-rule { color: #fde047; font-size: 15px; }
 .lg-mic { font-size: clamp(30px, 10vmin, 48px); position: relative; z-index: 1; }
 .lg-mic.big { font-size: 80px; animation: lg-bob .8s ease-in-out infinite alternate; }
-.lg-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 8px; padding: 10px 12px 16px; overflow-y: auto; text-align: center; }
+.lg-stage { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 8px; padding: 10px 12px 16px; overflow-x: hidden; overflow-y: auto; text-align: center; }
 .lg-top { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; font-family: Mitr, Kanit, sans-serif; font-size: 14px; }
 .lg-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 4px; border-radius: 999px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); }
-.lg-scores { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; font-size: 13px; }
-.lg-score { padding: 1px 8px; border-radius: 999px; border: 2px solid; background: rgba(0,0,0,.3); }
-.lg-score b { color: #fde047; }
 .lg-secret { padding: 6px 18px; border-radius: 16px; border: 3px dashed rgba(255,255,255,.55); background: rgba(0,0,0,.35); animation: lg-pop .45s cubic-bezier(.3,1.6,.5,1) both; }
 .lg-secret.shown { border: 3px solid #fde047; box-shadow: 0 0 24px rgba(253,224,71,.45); animation: lg-slam .5s cubic-bezier(.2,1.8,.4,1) both; }
 .lg-small { font-size: 12px; color: #c4b5fd; }
@@ -663,7 +646,7 @@ const CSS = `
 .lg-style { padding: 4px 14px; border-radius: 14px; background: linear-gradient(135deg, #ffd60a, #ff9f1c); color: #231942; font-family: Mitr, Kanit, sans-serif; font-size: 17px; animation: lg-pop .4s cubic-bezier(.3,1.8,.5,1) .1s both; }
 .lg-style .lg-small { color: #5b4f7a; }
 .lg-rules { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #fde047; }
-.lg-lyrics { width: min(94vw, 420px); flex: 0 1 auto; min-height: 100px; max-height: 32%; overflow-y: auto; padding: 8px 12px; border-radius: 16px; background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.25); font-size: 16px; line-height: 1.6; }
+.lg-lyrics { width: min(100%, 420px); flex: 0 1 auto; min-height: 100px; max-height: 32%; overflow-y: auto; padding: 8px 12px; border-radius: 16px; background: rgba(255,255,255,.07); border: 2px solid rgba(255,255,255,.25); font-size: 16px; line-height: 1.6; }
 .lg-lyrics.tall { max-height: 40%; }
 .lg-lines div { animation: lg-slide .35s ease-out both; font-size: 17px; }
 .lg-skip { opacity: .4; text-decoration-thickness: 2px; text-decoration-color: #ff4d8d; }
@@ -699,9 +682,9 @@ const CSS = `
 .lg-art { width: 64px; height: 64px; border-radius: 50%; border: 3px solid #fff; animation: lg-pop .5s cubic-bezier(.3,1.6,.5,1) both; }
 .lg-art.spin { animation: lg-spin 3s linear infinite; }
 .lg-note { color: #ff9cc2; font-size: 14px; }
-.lg-freeze { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; pointer-events: none;
+.lg-freeze { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center; pointer-events: none;
   background: radial-gradient(circle, rgba(125,211,252,.55), rgba(14,116,144,.85)); animation: lg-fade-in .15s ease-out both; }
-.lg-freeze b { font-family: Mitr, Kanit, sans-serif; font-size: clamp(34px, 12vmin, 64px); text-shadow: 0 4px 0 #0c4a6e, 0 0 30px #e0f2fe; animation: lg-slam .4s cubic-bezier(.2,1.8,.4,1) both, lg-jitter .1s steps(2) .4s infinite; }
+.lg-freeze b { font-family: Mitr, Kanit, sans-serif; font-size: clamp(28px, 9.5vmin, 64px); text-shadow: 0 4px 0 #0c4a6e, 0 0 30px #e0f2fe; animation: lg-slam .4s cubic-bezier(.2,1.8,.4,1) both, lg-jitter .1s steps(2) .4s infinite; }
 .lg-freeze span { font-size: 18px; }
 .lg-ring { position: absolute; left: 50%; top: 45%; width: 50vmin; height: 50vmin; margin: -25vmin; border-radius: 50%; border: 6px solid; pointer-events: none; animation: lg-ring .8s ease-out both; }
 .lg-burst { position: absolute; left: 50%; top: 45%; pointer-events: none; }
