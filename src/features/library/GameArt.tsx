@@ -1466,6 +1466,32 @@ const ART: Record<string, ReactNode> = {
       <path d="M24 58 V66 L30 70 M20 50 h8" fill="none" {...W} stroke={ORANGE} />
     </>
   ),
+  'pipe-rush': (
+    <>
+      {/* Water racing down a bent pipe into a tub with a duck, one joint still to turn */}
+      <path d="M36 0 V26 Q36 48 58 48 H92 Q116 48 116 60 V64" fill="none" stroke={I} strokeWidth={27} />
+      <path d="M36 0 V26 Q36 48 58 48 H92 Q116 48 116 60 V64" fill="none" stroke={PAPER} strokeWidth={21} />
+      <path d="M36 0 V26 Q36 48 58 48 H92 Q104 48 110 53" fill="none" stroke={BLUE} strokeWidth={13} />
+      <path
+        d="M36 4 V26 Q38 46 58 47 H90"
+        fill="none"
+        stroke="#bfe3ff"
+        strokeWidth={3}
+        strokeDasharray="8 9"
+      />
+      <path d="M20 16 H52 V26 H20 Z M66 32 H76 V64 H66 Z M100 58 H132 V68 H100 Z" fill={ORANGE} {...W} />
+      <path d="M84 90 Q80 76 92 74 H104 Q110 72 111 66 Q117 84 106 92 H88 Z" fill={SUN} {...W} />
+      <circle cx="91" cy="68" r="9" fill={SUN} {...W} />
+      <circle cx="89" cy="66" r="1.8" fill={I} />
+      <path d="M83 66 l-9 3 l9 4 Z" fill={ORANGE} {...W} />
+      <path d="M70 84 H146 V91 H142 Q141 100 132 100 H86 Q75 100 74 91 H70 Z" fill={PAPER} {...W} />
+      <path d="M8 60 H46 V94 H8 Z" fill={GREEN} {...W} />
+      <path d="M27 60 V68 Q27 77 36 77 H46" fill="none" stroke={I} strokeWidth={15} />
+      <path d="M27 60 V68 Q27 77 36 77 H46" fill="none" stroke={PAPER} strokeWidth={9} />
+      <path d="M140 12 l3 7 7 1 -5 5 1 7 -6 -4 -6 4 1 -7 -5 -5 7 -1 Z" fill={SUN} {...W} />
+      <path d="M82 14 q7 10 0 14 q-7 -4 0 -14 Z M104 22 q5 7 0 10 q-5 -3 0 -10 Z" fill={BLUE} {...W} />
+    </>
+  ),
   whodunit: (
     <>
       {/* A police line-up: two crossed out, the masked one caught under the magnifying glass */}
