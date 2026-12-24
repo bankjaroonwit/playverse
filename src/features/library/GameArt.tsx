@@ -1466,6 +1466,106 @@ const ART: Record<string, ReactNode> = {
       <path d="M24 58 V66 L30 70 M20 50 h8" fill="none" {...W} stroke={ORANGE} />
     </>
   ),
+  'parking-jam': (
+    <>
+      {/* A pink taxi hemmed in by parked cars, with the open gate just ahead */}
+      <path d="M4 6 H122 V94 H4 Z" fill="#94a3b8" {...W} />
+      <path d="M122 38 H160 V66 H122 Z" fill="#94a3b8" />
+      <path
+        d="M34 6 V32 M64 6 V32 M94 6 V32 M34 70 V94 M64 70 V94 M94 70 V94"
+        fill="none"
+        stroke={PAPER}
+        strokeWidth={2.5}
+      />
+      <path
+        d="M72 52 H150 M142 44 l9 8 -9 8"
+        fill="none"
+        {...W}
+        stroke={SUN}
+        strokeWidth={5}
+        strokeDasharray="10 7"
+      />
+      <g transform="translate(12 40)">
+        <rect x={0} y={0} width={48} height={24} rx={7} fill={PINK} {...W} />
+        <path d="M31 4 h5 q5 8 0 16 h-5 Z M12 4 h-4 q-3 8 0 16 h4 Z" fill="#cfe8ff" {...W} strokeWidth={2} />
+        <rect x={17} y={7} width={13} height={10} rx={2.5} fill={SUN} {...W} strokeWidth={2} />
+      </g>
+      <g transform="translate(92 9) rotate(90)">
+        <rect x={0} y={0} width={46} height={24} rx={7} fill={BLUE} {...W} />
+        <path d="M29 4 h5 q5 8 0 16 h-5 Z M12 4 h-4 q-3 8 0 16 h4 Z" fill="#cfe8ff" {...W} strokeWidth={2} />
+      </g>
+      <g transform="translate(120 70) rotate(90)">
+        <rect x={0} y={0} width={34} height={24} rx={7} fill={GREEN} {...W} />
+        <path d="M17 4 h5 q5 8 0 16 h-5 Z M12 4 h-4 q-3 8 0 16 h4 Z" fill="#cfe8ff" {...W} strokeWidth={2} />
+      </g>
+      <g transform="translate(10 72)">
+        <rect x={0} y={0} width={46} height={24} rx={7} fill={ORANGE} {...W} />
+        <path d="M29 4 h5 q5 8 0 16 h-5 Z M12 4 h-4 q-3 8 0 16 h4 Z" fill="#cfe8ff" {...W} strokeWidth={2} />
+      </g>
+      <g transform="translate(8 10)">
+        <rect x={0} y={0} width={48} height={24} rx={7} fill={PURPLE} {...W} />
+        <path d="M31 4 h5 q5 8 0 16 h-5 Z M12 4 h-4 q-3 8 0 16 h4 Z" fill="#cfe8ff" {...W} strokeWidth={2} />
+      </g>
+      <path d="M122 30 v10 M122 66 v10" fill="none" {...W} strokeWidth={7} />
+      <path d="M124 34 L146 12" fill="none" {...W} strokeWidth={8} />
+      <path d="M124 34 L146 12" fill="none" {...W} stroke={RED} strokeWidth={4} strokeDasharray="6 6" />
+    </>
+  ),
+  'safe-cracker': (
+    <>
+      {/* A safe with a big wheel, a row of gems for its code, and clue lamps */}
+      <path d="M26 94 h16 v6 h-16 Z M88 94 h16 v6 h-16 Z" fill={I} />
+      <rect x={12} y={8} width={106} height={87} rx={10} fill="#64748b" {...W} />
+      <rect x={21} y={17} width={88} height={69} rx={7} fill="#a8b5c6" {...W} />
+      <rect x={28} y={23} width={74} height={21} rx={6} fill={I} />
+      <circle cx={39} cy={33.5} r={6.5} fill={RED} />
+      <path d="M50 27 h13 v13 h-13 Z" fill={BLUE} />
+      <path d="M75 26 l8 14 h-16 Z" fill={GREEN} />
+      <path d="M92 26 l7 7.5 -7 7.5 -7 -7.5 Z" fill={SUN} />
+      <circle cx={65} cy={66} r={15} fill={PAPER} {...W} strokeWidth={5} />
+      <path d="M65 47 V85 M48.5 56.5 L81.5 75.5 M81.5 56.5 L48.5 75.5" fill="none" {...W} strokeWidth={5} />
+      <circle cx={65} cy={66} r={5} fill={SUN} {...W} />
+      <circle cx={133} cy={24} r={7} fill={GREEN} {...W} />
+      <circle cx={133} cy={44} r={7} fill={GREEN} {...W} />
+      <circle cx={133} cy={64} r={7} fill={PAPER} {...W} stroke={SUN} strokeWidth={5} />
+      <circle cx={133} cy={84} r={7} fill={PAPER} {...W} />
+    </>
+  ),
+  'laser-mirror': (
+    <>
+      {/* A red beam bouncing off two mirrors into a glowing crystal */}
+      <path d="M0 0 H160 V100 H0 Z" fill="#312e81" />
+      <path
+        d="M40 0 V100 M80 0 V100 M120 0 V100 M0 33 H160 M0 67 H160"
+        fill="none"
+        stroke="#4c46b0"
+        strokeWidth={2}
+      />
+      <path
+        d="M30 78 H84 V24 H128"
+        fill="none"
+        stroke={RED}
+        strokeWidth={13}
+        strokeLinejoin="round"
+        opacity={0.4}
+      />
+      <path d="M30 78 H84 V24 H128" fill="none" stroke="#ff8a94" strokeWidth={5} strokeLinejoin="round" />
+      <path d="M6 64 H28 L36 71 V85 L28 92 H6 Z" fill={PAPER} {...W} />
+      <circle cx={18} cy={78} r={6} fill={RED} {...W} />
+      <path d="M70 92 L98 64 M70 38 L98 10" fill="none" {...W} strokeWidth={11} />
+      <path d="M70 92 L98 64 M70 38 L98 10" fill="none" {...W} stroke="#cfe8ff" strokeWidth={5} />
+      <path d="M136 4 L152 18 L146 42 H126 L120 18 Z" fill={SUN} {...W} />
+      <path d="M120 18 H152 M136 4 L130 18 L136 42 L142 18 Z" fill="none" {...W} strokeWidth={2} />
+      <path
+        d="M112 8 l-6 -4 M110 26 l-8 2 M114 46 l-6 6 M136 52 v8 M154 48 l4 6"
+        fill="none"
+        {...W}
+        stroke={SUN}
+        strokeWidth={4}
+      />
+      <path d="M124 74 h26 v20 h-26 Z M124 84 h26 M137 74 v10 M131 84 v10 M143 84 v10" fill={ORANGE} {...W} />
+    </>
+  ),
   'pipe-rush': (
     <>
       {/* Water racing down a bent pipe into a tub with a duck, one joint still to turn */}

@@ -64,6 +64,9 @@ const COVER: Record<string, string> = {
   'snake-turf': '#d9f99d',
   whodunit: '#c7d2fe',
   'pipe-rush': '#bae6fd',
+  'parking-jam': '#fbcfe8',
+  'safe-cracker': '#99f6e4',
+  'laser-mirror': '#ddd6fe',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {
