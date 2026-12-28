@@ -67,6 +67,7 @@ const COVER: Record<string, string> = {
   'parking-jam': '#fbcfe8',
   'safe-cracker': '#99f6e4',
   'laser-mirror': '#ddd6fe',
+  'reverse-talk': '#f5d0fe',
 };
 
 export function coverColor(game: Pick<GameManifest, 'id' | 'category'>): string {

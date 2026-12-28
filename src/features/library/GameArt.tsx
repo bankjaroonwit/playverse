@@ -1466,6 +1466,36 @@ const ART: Record<string, ReactNode> = {
       <path d="M24 58 V66 L30 70 M20 50 h8" fill="none" {...W} stroke={ORANGE} />
     </>
   ),
+  'reverse-talk': (
+    <>
+      {/* A talking mouth, its sound wave running backwards into a puzzled ear */}
+      <path d="M6 50 Q22 26 38 38 Q54 26 70 50 Q54 80 38 80 Q22 80 6 50 Z" fill={RED} {...W} />
+      <path d="M16 50 Q38 42 60 50 Q50 68 38 68 Q26 68 16 50 Z" fill={I} {...W} />
+      <path d="M22 48.5 Q38 44 54 48.5 L51 54 H25 Z" fill={PAPER} />
+      <path d="M28 65 Q38 56 48 65 Q38 71 28 65 Z" fill={PINK} />
+      <path
+        d="M80 42 V58 M88 32 V68 M96 40 V60 M104 24 V76 M112 36 V64"
+        fill="none"
+        {...W}
+        stroke={PURPLE}
+        strokeWidth={5}
+      />
+      <path
+        d="M124 60 Q116 22 138 20 Q158 22 152 46 Q150 56 144 62 Q142 78 132 76 Q124 74 124 60 Z"
+        fill="#ffe0bd"
+        {...W}
+      />
+      <path d="M130 44 Q128 30 138 30 Q147 31 144 43 Q138 46 138 54" fill="none" {...W} />
+      <path
+        d="M112 94 H62 M76 84 L62 94 L76 100 M96 84 L82 94"
+        fill="none"
+        {...W}
+        stroke={ORANGE}
+        strokeWidth={5}
+      />
+      <path d="M84 8 q8 -8 14 0 q2 6 -6 9 v3 M92 25 v1" fill="none" {...W} stroke={BLUE} strokeWidth={4} />
+    </>
+  ),
   'parking-jam': (
     <>
       {/* A pink taxi hemmed in by parked cars, with the open gate just ahead */}
