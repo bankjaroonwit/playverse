@@ -7,8 +7,8 @@ export const reverseTalk: GameManifest = {
   emoji: '⏪',
   name: { th: 'พูดกลับหลัง', en: 'Backwards Talk' },
   description: {
-    th: 'คนหนึ่งพูดคำลับใส่มือถือ แล้วมือถือเล่นเสียงกลับหลังให้เพื่อนทายว่าคำอะไร ฟังน้อยครั้งยิ่งได้แต้มเยอะ คนพูดชัดก็ได้แต้มด้วย มีคำกว่า 200 คำ ต้องอนุญาตให้ใช้ไมค์ เสียงอยู่ในเครื่องนี้เท่านั้น เล่นได้ 2–8 คน',
-    en: 'One player says a secret word into the phone, and the phone plays it backwards for the others to guess. Fewer listens, more points. Over 200 words. Needs the microphone; recordings never leave this phone. 2–8 players.',
+    th: 'พูดคำลับปกติ 1 ครั้ง ฟังเสียงตัวเองย้อนกลับ แล้วพูดเลียนเสียงย้อนนั้น เกมจะย้อนเสียงเลียนของเราให้เพื่อนทายว่าคำอะไร ยิ่งเลียนเหมือนยิ่งทายง่าย มีคำกว่า 200 คำ ต้องอนุญาตให้ใช้ไมค์ เสียงอยู่ในเครื่องนี้เท่านั้น เล่นได้ 2–8 คน',
+    en: 'Say a secret word, hear yourself backwards, then copy that backwards sound. The game turns your copy around and the others guess the word. Over 200 words. Needs the microphone; recordings never leave this phone. 2–8 players.',
   },
   category: 'party',
   modes: { passAndPlay: { minPlayers: 2, maxPlayers: 8 } },
@@ -49,20 +49,23 @@ export const reverseTalk: GameManifest = {
     {
       id: 'once',
       name: { th: 'ฟังครั้งเดียว', en: 'One listen' },
-      description: { th: 'เล่นเสียงได้แค่ครั้งเดียว ห้ามฟังซ้ำ', en: 'The clip plays once. No repeats.' },
+      description: {
+        th: 'ทั้งคนเลียนเสียงและคนทาย ฟังได้แค่คนละครั้ง ห้ามฟังซ้ำ',
+        en: 'One listen for the copier and one for the guessers. No repeats.',
+      },
     },
     {
       id: 'warp',
       name: { th: 'เสียงเพี้ยน', en: 'Warped voice' },
       description: {
-        th: 'เสียงกลับหลังกลายเป็นกระรอกจิ๋วหรือยักษ์ทุ้มแบบสุ่ม',
-        en: 'The backwards voice turns into a chipmunk or a giant, at random.',
+        th: 'เสียงที่ให้ทายกลายเป็นกระรอกจิ๋วหรือยักษ์ทุ้มแบบสุ่ม',
+        en: 'The clip to guess turns into a chipmunk or a giant, at random.',
       },
     },
     {
       id: 'cave',
       name: { th: 'ถ้ำก้อง', en: 'Echo cave' },
-      description: { th: 'เสียงก้องซ้อนกันเหมือนอยู่ในถ้ำ', en: 'The clip echoes as if in a cave.' },
+      description: { th: 'เสียงที่ให้ทายก้องซ้อนกันเหมือนอยู่ในถ้ำ', en: 'The clip echoes as if in a cave.' },
     },
     {
       id: 'phrase',

@@ -13,6 +13,9 @@ export const CSS = `
 .rt-micbox { --lv: 0; position: relative; flex: none; width: 136px; height: 136px; display: grid; place-items: center; }
 .rt-micbox i { position: absolute; inset: 12px; border-radius: 50%; background: #f472b6; opacity: 0; } .rt-micbox.on i { opacity: .35; transform: scale(calc(1 + var(--lv) * .45)); transition: transform .07s; } .rt-micbox.on i + i { opacity: .2; transform: scale(calc(1.08 + var(--lv) * .9)); }
 .rt-mic { position: relative; width: 108px; height: 108px; border-radius: 50%; border: 5px solid #1e1033; background: linear-gradient(#fb7185, #be123c); font-size: 48px; line-height: 1; color: #fff; box-shadow: 0 6px 0 #1e1033; } .rt-micbox.idle .rt-mic { animation: rt-pulse .7s ease-in-out infinite alternate; } .rt-micbox.on .rt-mic { background: #1e1033; border-color: #fb7185; }
+.rt-micbox.locked { opacity: .4; } .rt-micbox.locked .rt-mic { animation: none; }
+.rt-steps { display: flex; gap: 6px; } .rt-steps span { padding: 3px 12px; border-radius: 12px; font-size: 14px; font-weight: 600; background: rgba(0,0,0,.35); opacity: .6; } .rt-steps .on { opacity: 1; background: #db2777; } .rt-steps .done { opacity: 1; background: #15803d; }
+.rt-trio { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 340px; } .rt-trio .rt-btn { padding: 4px 8px; font-size: 15px; }
 .rt-live { color: #fda4af; animation: rt-pulse .4s ease-in-out infinite alternate; }
 .rt-bar { width: 220px; flex: none; height: 8px; border-radius: 4px; background: #fb7185; animation: rt-bar linear both; }
 .rt-problem { display: flex; flex-direction: column; gap: 8px; align-items: center; max-width: 360px; padding: 10px 14px; border-radius: 16px; font-size: 15px; line-height: 1.45; white-space: pre-line; background: #7f1d1d; border: 2px solid #fca5a5; animation: rt-shake .4s linear; }
@@ -20,7 +23,7 @@ export const CSS = `
 .rt-btn.main { background: linear-gradient(#fde047, #f59e0b); font-size: 20px; min-height: 54px; } .rt-btn.huge { min-height: 68px; font-size: 22px; } .rt-btn.busy { opacity: 1; background: #f9a8d4; }
 .rt-cat { padding: 2px 16px; border-radius: 12px; background: #db2777; font-weight: 600; }
 .rt-wave { flex: none; width: 100%; max-width: 340px; height: 84px; display: flex; align-items: center; gap: 3px; padding: 6px 10px; box-sizing: border-box; border-radius: 18px; background: rgba(0,0,0,.35); } .rt-wave i { flex: 1; border-radius: 3px; background: #c4b5fd; }
-.rt-wave.on i { animation: rt-hit .32s ease-out both; } .rt-wave.on.forward i { animation-name: rt-hit2; }
+.rt-wave.on i { animation: rt-hit .32s ease-out both; } .rt-wave.on.other i { animation-name: rt-hit2; }
 .rt-worth { color: #fde047; font-weight: 600; animation: rt-pop .3s cubic-bezier(.3,1.8,.5,1); }
 .rt-people { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .rt-people button { min-height: 48px; max-width: 160px; padding: 4px 16px; border-radius: 16px; border: 3px solid #1e1033; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: 0 4px 0 #1e1033; animation: rt-in .3s ease-out both; }
 .rt-pair, .rt-gain { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; } .rt-gain span { padding: 4px 14px; border-radius: 13px; border: 2px solid #1e1033; font-weight: 700; animation: rt-pop .5s cubic-bezier(.3,1.8,.5,1) .4s both; }

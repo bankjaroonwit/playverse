@@ -5,7 +5,7 @@ import type { GameAppProps } from '../_shared/react';
 import { loadRecent, pickFresh, rememberRecent } from '../_shared/recent';
 import { CSS } from './css';
 import { SPEAK_PTS, backwards, peaks, pointsFor, rolesFor, tidy, type Clip } from './logic';
-import { TEXT } from './text';
+import { TEXT, type Text } from './text';
 import { playClip, record, type Recording } from './voice';
 import { WORDS, type Word } from './words';
 
@@ -15,15 +15,18 @@ const SLOW = 0.7;
 const BARS = 36;
 const RECENT = 'reverse-talk';
 
-type Step = 'handoff' | 'pick' | 'record' | 'check' | 'guess' | 'reveal';
+/** say: the word, normally. copy: hear it backwards and imitate that. guess: the imitation, turned around. */
+type Step = 'handoff' | 'pick' | 'say' | 'copy' | 'check' | 'guess' | 'reveal';
 type Mic = 'idle' | 'opening' | 'on' | 'working';
+/** A recording and the same thing backwards, with the bars drawn for the backwards one. */
 interface Voice {
-  forward: Clip;
-  back: Clip;
+  said: Clip;
+  turned: Clip;
   bars: number[];
 }
+type Which = 'word' | 'model' | 'copy' | 'result';
 interface Playing {
-  which: 'forward' | 'back';
+  which: Which;
   ms: number;
   id: number;
 }
@@ -55,7 +58,10 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
   const [word, setWord] = useState<Word | null>(null);
   const [mic, setMic] = useState<Mic>('idle');
   const [problem, setProblem] = useState<string | null>(null);
-  const [voice, setVoice] = useState<Voice | null>(null);
+  /** The word said normally, and the speaker's imitation of it backwards. */
+  const [model, setModel] = useState<Voice | null>(null);
+  const [copy, setCopy] = useState<Voice | null>(null);
+  const [heard, setHeard] = useState(0);
   const [listens, setListens] = useState(0);
   const [playing, setPlaying] = useState<Playing | null>(null);
   const [secs, setSecs] = useState(limit);
@@ -135,12 +141,20 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
       ctx.audio.play('miss');
       return;
     }
-    const back = backwards(clip);
-    setVoice({ forward: clip, back, bars: peaks(back, BARS) });
-    setStep('check');
+    const turned = backwards(clip);
+    const voice = { said: clip, turned, bars: peaks(turned, BARS) };
+    if (step === 'say') {
+      setModel(voice);
+      setHeard(0);
+      setStep('copy');
+    } else {
+      setCopy(voice);
+      setStep('check');
+    }
     ctx.audio.play('score');
   };
   const startRec = async () => {
+    if (playing) return;
     setProblem(null);
     setMic('opening');
     const id = ++take.current;
@@ -171,13 +185,11 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
     };
   }, [mic, ctx, stopLater]);
 
-  const play = (which: 'forward' | 'back', rate = 1) => {
-    if (!voice || playing) return;
-    const { ms, stop } = playClip(
-      which === 'back' ? voice.back : voice.forward,
-      rate,
-      which === 'back' && has('cave'),
-    );
+  const play = (which: Which, rate = 1) => {
+    const voice = which === 'word' || which === 'model' ? model : copy;
+    if (!voice || playing || mic !== 'idle') return;
+    const clip = which === 'word' || which === 'copy' ? voice.said : voice.turned;
+    const { ms, stop } = playClip(clip, rate, which === 'result' && has('cave'));
     const id = ++soundId.current;
     sound.current = { stop };
     setPlaying({ which, ms, id });
@@ -244,7 +256,9 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
     left.current = limit * 1000;
     setSecs(limit);
     setWord(null);
-    setVoice(null);
+    setModel(null);
+    setCopy(null);
+    setHeard(0);
     setProblem(null);
     setListens(0);
     setWinner(null);
@@ -257,13 +271,19 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
   const choose = (w: Word) => {
     setWord(w);
     rememberRecent(RECENT, [w.id], 120);
-    setStep('record');
+    setStep('say');
     ctx.audio.play('click');
   };
   const hear = (slow: boolean) => {
     if (playing) return;
     setListens((x) => x + 1);
-    play('back', warp * (slow ? SLOW : 1));
+    play('result', warp * (slow ? SLOW : 1));
+    ctx.haptics.vibrate('light');
+  };
+  const hearModel = (slow: boolean) => {
+    if (playing || mic !== 'idle') return;
+    setHeard((x) => x + 1);
+    play('model', slow ? SLOW : 1);
     ctx.haptics.vibrate('light');
   };
 
@@ -282,6 +302,35 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
 
   const winnerPlayer = players.find((p) => p.id === winner);
   const spent = once && listens > 0;
+  const micButton = (locked: boolean) => (
+    <>
+      <div ref={meter} className={`rt-micbox ${mic}${locked ? ' locked' : ''}`}>
+        <i />
+        <i />
+        <button
+          type="button"
+          className="rt-mic"
+          aria-label={mic === 'on' ? t.recording : t.rec}
+          disabled={locked || mic === 'opening' || mic === 'working'}
+          onClick={() => void (mic === 'on' ? stopRec() : startRec())}
+        >
+          {mic === 'on' ? '⏹' : mic === 'idle' ? '🎤' : '⏳'}
+        </button>
+      </div>
+      <b className={mic === 'on' ? 'rt-live' : undefined}>
+        {mic === 'on' ? t.recording : mic === 'opening' ? t.opening : mic === 'working' ? t.working : t.rec}
+      </b>
+      {mic === 'on' && <div className="rt-bar" style={{ animationDuration: `${MAX_REC_MS}ms` }} />}
+      {problem && (
+        <div className="rt-problem">
+          {problem}
+          <button type="button" className="rt-btn" onClick={next}>
+            {t.skip}
+          </button>
+        </div>
+      )}
+    </>
+  );
   return (
     <div data-full-motion className="rt-app">
       <style>{CSS}</style>
@@ -312,43 +361,43 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
         </div>
       )}
 
-      {step === 'record' && word && (
+      {step === 'say' && word && (
         <div className="rt-body">
-          <small>{t.yourWord}</small>
+          <Steps at={1} t={t} />
           <div className="rt-secret">{word[ctx.locale]}</div>
           <p>{t.cover}</p>
-          <div ref={meter} className={`rt-micbox ${mic}`}>
-            <i />
-            <i />
+          {micButton(false)}
+          <small>{t.private}</small>
+        </div>
+      )}
+
+      {step === 'copy' && word && model && (
+        <div className="rt-body">
+          <Steps at={2} t={t} />
+          <p>{t.copy}</p>
+          <Wave bars={model.bars} playing={playing} />
+          <div className="rt-pair">
             <button
               type="button"
-              className="rt-mic"
-              aria-label={mic === 'on' ? t.recording : t.rec}
-              disabled={mic === 'opening' || mic === 'working'}
-              onClick={() => void (mic === 'on' ? stopRec() : startRec())}
+              className="rt-btn main"
+              disabled={!!playing || mic !== 'idle' || (once && heard > 0)}
+              onClick={() => hearModel(false)}
             >
-              {mic === 'on' ? '⏹' : mic === 'idle' ? '🎤' : '⏳'}
+              {playing ? t.playing : `⏪ ${t.hearModel}`}
             </button>
-          </div>
-          <b className={mic === 'on' ? 'rt-live' : undefined}>
-            {mic === 'on'
-              ? t.recording
-              : mic === 'opening'
-                ? t.opening
-                : mic === 'working'
-                  ? t.working
-                  : t.rec}
-          </b>
-          {mic === 'on' && <div className="rt-bar" style={{ animationDuration: `${MAX_REC_MS}ms` }} />}
-          {problem && (
-            <div className="rt-problem">
-              {problem}
-              <button type="button" className="rt-btn" onClick={next}>
-                {t.skip}
+            {!once && (
+              <button
+                type="button"
+                className="rt-btn"
+                disabled={!!playing || mic !== 'idle'}
+                onClick={() => hearModel(true)}
+              >
+                {t.slow}
               </button>
-            </div>
-          )}
-          <small>{t.private}</small>
+            )}
+          </div>
+          {micButton(!heard || !!playing)}
+          {!heard && <small>{t.hearFirst}</small>}
         </div>
       )}
 
@@ -364,8 +413,8 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
             type="button"
             className="rt-btn"
             onClick={() => {
-              setVoice(null);
-              setStep('record');
+              setCopy(null);
+              setStep('copy');
             }}
           >
             🎤 {t.again}
@@ -373,18 +422,18 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
         </div>
       )}
 
-      {step === 'guess' && word && voice && (
+      {step === 'guess' && word && copy && (
         <div className="rt-body">
           <div className="rt-cat">{t.cats[word.cat]}</div>
           <h2>{t.from(speaker.name)}</h2>
-          <Wave voice={voice} playing={playing} />
+          <Wave bars={copy.bars} playing={playing} />
           <button
             type="button"
             className={`rt-btn main huge${playing ? ' busy' : ''}`}
             disabled={!!playing || spent}
             onClick={() => hear(false)}
           >
-            {playing ? t.playing : `⏪ ${t.listen}`}
+            {playing ? t.playing : `🔊 ${t.listen}`}
           </button>
           {!once && listens > 0 && (
             <button type="button" className="rt-btn" disabled={!!playing} onClick={() => hear(true)}>
@@ -419,7 +468,7 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
         </div>
       )}
 
-      {step === 'reveal' && word && voice && (
+      {step === 'reveal' && word && model && copy && (
         <div className={`rt-body ${winner ? 'won' : 'lost'}`}>
           {winner && <Confetti />}
           <h2>
@@ -427,14 +476,29 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
           </h2>
           <small>{t.answer}</small>
           <div className="rt-secret show">{word[ctx.locale]}</div>
-          <Wave voice={voice} playing={playing} />
-          <div className="rt-pair">
-            <button type="button" className="rt-btn" disabled={!!playing} onClick={() => play('forward')}>
-              {t.forward}
-            </button>
-            <button type="button" className="rt-btn" disabled={!!playing} onClick={() => play('back', warp)}>
-              {t.backward}
-            </button>
+          <Wave
+            bars={(playing?.which === 'word' || playing?.which === 'model' ? model : copy).bars}
+            playing={playing}
+          />
+          <div className="rt-trio">
+            {(
+              [
+                ['word', t.playWord],
+                ['model', t.playModel],
+                ['copy', t.playCopy],
+                ['result', t.playResult],
+              ] as const
+            ).map(([which, label]) => (
+              <button
+                key={which}
+                type="button"
+                className={`rt-btn${playing?.which === which ? ' busy' : ''}`}
+                disabled={!!playing}
+                onClick={() => play(which, which === 'result' ? warp : 1)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
           {winnerPlayer && (
             <div className="rt-gain">
@@ -455,22 +519,36 @@ export function ReverseTalk({ ctx, life }: GameAppProps) {
   );
 }
 
-/** The backwards clip as bars; a light sweeps across while it plays (from the right for the real voice). */
-function Wave({ voice, playing }: { voice: Voice; playing: Playing | null }) {
+function Steps({ at, t }: { at: 1 | 2; t: Text }) {
   return (
-    <div key={playing?.id ?? 0} className={`rt-wave${playing ? ` on ${playing.which}` : ''}`} aria-hidden>
-      {voice.bars.map((h, i) => {
-        const k = playing?.which === 'forward' ? BARS - 1 - i : i;
-        return (
-          <i
-            key={i}
-            style={{
-              height: `${8 + h * 92}%`,
-              animationDelay: playing ? `${(k / BARS) * playing.ms}ms` : undefined,
-            }}
-          />
-        );
-      })}
+    <div className="rt-steps">
+      {[t.step1, t.step2].map((label, i) => (
+        <span key={label} className={i + 1 === at ? 'on' : i + 1 < at ? 'done' : undefined}>
+          {i + 1 < at ? '✓' : i + 1} {label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** A clip as bars; a light sweeps across while it plays (from the right when it runs the other way). */
+function Wave({ bars, playing }: { bars: readonly number[]; playing: Playing | null }) {
+  const other = playing?.which === 'word' || playing?.which === 'copy';
+  return (
+    <div
+      key={playing?.id ?? 0}
+      className={`rt-wave${playing ? ' on' : ''}${other ? ' other' : ''}`}
+      aria-hidden
+    >
+      {bars.map((h, i) => (
+        <i
+          key={i}
+          style={{
+            height: `${8 + h * 92}%`,
+            animationDelay: playing ? `${((other ? BARS - 1 - i : i) / BARS) * playing.ms}ms` : undefined,
+          }}
+        />
+      ))}
     </div>
   );
 }
