@@ -1466,6 +1466,58 @@ const ART: Record<string, ReactNode> = {
       <path d="M24 58 V66 L30 70 M20 50 h8" fill="none" {...W} stroke={ORANGE} />
     </>
   ),
+  'mosquito-net': (
+    <>
+      {/* A kitten asleep under a hand-drawn net, mosquitoes closing in by moonlight */}
+      <path d="M0 0 H160 V100 H0 Z" fill="#312e81" />
+      <circle cx={132} cy={20} r={11} fill="#fef3c7" />
+      <path d="M0 84 H160 V100 H0 Z" fill={GREEN} {...W} />
+      <path d="M61 52 L64 36 L75 45 M99 52 L96 36 L85 45" fill={ORANGE} {...W} />
+      <circle cx={80} cy={62} r={22} fill={ORANGE} {...W} />
+      <ellipse cx={80} cy={71} rx={11} ry={8} fill={PAPER} />
+      <path d="M66 59 q5 5 10 0 M84 59 q5 5 10 0 M80 67 v3 M75 71 q3 4 5 0 q3 4 5 0" fill="none" {...W} />
+      <path d="M38 84 Q34 20 80 22 Q126 20 122 84" fill="none" {...W} strokeWidth={9} />
+      <path
+        d="M38 84 Q34 20 80 22 Q126 20 122 84"
+        fill="none"
+        stroke={PAPER}
+        strokeWidth={5}
+        strokeLinecap="round"
+      />
+      <path
+        d="M38 84 Q34 20 80 22 Q126 20 122 84"
+        fill="none"
+        stroke={BLUE}
+        strokeWidth={3}
+        strokeDasharray="3 6"
+      />
+      <g transform="translate(20 34) scale(1 1)">
+        <path
+          d="M-2 -3 q-8 -12 -12 -5 q2 7 12 5 M2 -3 q2 -13 9 -9 q2 7 -9 9"
+          fill={PAPER}
+          {...W}
+          strokeWidth={2}
+        />
+        <path d="M-4 3 l-4 7 M1 4 l-2 7 M5 3 l1 7" fill="none" {...W} strokeWidth={2} />
+        <path d="M-13 2 q9 -7 19 -2 q-4 6 -19 2 Z" fill="#64748b" {...W} strokeWidth={2} />
+        <circle cx={9} cy={-1} r={5} fill="#64748b" {...W} strokeWidth={2} />
+        <path d="M13 1 l9 4" fill="none" {...W} stroke={RED} strokeWidth={3} />
+      </g>
+      <g transform="translate(142 52) scale(-1 1)">
+        <path
+          d="M-2 -3 q-8 -12 -12 -5 q2 7 12 5 M2 -3 q2 -13 9 -9 q2 7 -9 9"
+          fill={PAPER}
+          {...W}
+          strokeWidth={2}
+        />
+        <path d="M-4 3 l-4 7 M1 4 l-2 7 M5 3 l1 7" fill="none" {...W} strokeWidth={2} />
+        <path d="M-13 2 q9 -7 19 -2 q-4 6 -19 2 Z" fill="#64748b" {...W} strokeWidth={2} />
+        <circle cx={9} cy={-1} r={5} fill="#64748b" {...W} strokeWidth={2} />
+        <path d="M13 1 l9 4" fill="none" {...W} stroke={RED} strokeWidth={3} />
+      </g>
+      <path d="M92 30 h6 l-6 7 h6 M103 36 h4 l-4 5 h4" fill="none" stroke={PAPER} strokeWidth={2} />
+    </>
+  ),
   'reverse-talk': (
     <>
       {/* A talking mouth, its sound wave running backwards into a puzzled ear */}

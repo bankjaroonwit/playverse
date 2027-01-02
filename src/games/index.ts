@@ -62,6 +62,7 @@ import { parkingJam } from './parking-jam/manifest';
 import { safeCracker } from './safe-cracker/manifest';
 import { laserMirror } from './laser-mirror/manifest';
 import { reverseTalk } from './reverse-talk/manifest';
+import { mosquitoNet } from './mosquito-net/manifest';
 
 /**
  * Registry source: every game's manifest. Implementations are lazy-loaded via manifest.load().
@@ -135,6 +136,7 @@ export const manifests: GameManifest[] = [
   safeCracker,
   laserMirror,
   reverseTalk,
+  mosquitoNet,
   // Test fixtures: only in dev builds (or VITE_DEV_GAMES=1), so production doesn't ship them.
   ...(import.meta.env.DEV || import.meta.env.VITE_DEV_GAMES === '1' ? devManifests : []),
 ];
